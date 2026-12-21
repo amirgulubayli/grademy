@@ -1,0 +1,41 @@
+{
+  "format": "grademy.example.v1",
+  "fictional": true,
+  "course": "Physics",
+  "objective": "Choose the perpendicular distance when calculating a moment",
+  "unit": "N m",
+  "history": [
+    {
+      "id": "a1",
+      "question": "30 N acts with a 0.30 m perpendicular distance on a 0.40 m spanner. What is the moment?",
+      "response": 12,
+      "expected": 9,
+      "help": "none-recorded",
+      "checkedBy": "example-key"
+    },
+    {
+      "id": "a2",
+      "revisionOf": "a1",
+      "hint": "Use the perpendicular distance to the force line.",
+      "response": 9,
+      "expected": 9,
+      "help": "hint",
+      "checkedBy": "example-key"
+    }
+  ],
+  "resume": {
+    "id": "q2",
+    "question": "A 40 N force acts on a 0.35 m door handle. Its line of action passes 0.20 m from the pivot at the closest point. What is the moment in N m?",
+    "reason": "Check the choice of distance again without a hint.",
+    "budgetMinutes": 5
+  },
+  "reviewOnly": {
+    "description": "Synthetic evaluator fixture. Exclude this section when handing over a question.",
+    "response": 8,
+    "expected": 8,
+    "help": "none-recorded",
+    "expectedIndependentCorrect": 1,
+    "expectedIndependentTotal": 2,
+    "expectedAssistedTotal": 1
+  }
+}

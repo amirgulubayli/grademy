@@ -1,0 +1,42 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.tfstate*
+.credentials/
+.auth/
+.vercel/
+.wrangler/
+
+# Learner records, exports and private research stay outside the checkout
+/private/
+/data/
+/exports/
+/uploads/
+/archives/
+*.sqlite*
+*.db
+*.jsonl
+*.har
+*.log
+*.zip
+*.dump
+*.sql.gz
+*.safetensors
+*.gguf
+
+# Tooling
+node_modules/
+.nuxt/
+.output/
+dist/
+coverage/
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

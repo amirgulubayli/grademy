@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Script } from 'node:vm'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const read = path => readFileSync(resolve(root, path), 'utf8')
+const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], {
+  cwd: root, encoding: 'utf8'
+}).split('\0').filter(Boolean)
+
+let links = 0
+for (const file of files.filter(path => path.endsWith('.md'))) {
+  const body = read(file)
+  assert(!body.includes('\\n\\n'), file + ' has an escaped paragraph break')
+  assert.equal((body.match(/^```/gm) ?? []).length % 2, 0, file + ' has an unclosed code fence')
+  for (const [, href] of body.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+    if (href.startsWith('https://')) continue
+    const [path, fragment] = href.split('#')
+    const target = path ? resolve(root, dirname(file), decodeURIComponent(path)) : resolve(root, file)
+    const name = relative(root, target).replaceAll('\\', '/')
+    assert(files.includes(name) && existsSync(target), file + ' has a missing target ' + href)
+    if (fragment) {
+      const headings = [...read(name).matchAll(/^#+\s+(.+)$/gm)].map(
+        ([, title]) => title.toLowerCase().trim().replace(/[^a-z0-9 -]/g, '').replaceAll(' ', '-')
+      )
+      assert(headings.includes(fragment), file + ' has a missing fragment ' + href)
+    }
+    links++
+  }
+}
+console.log('Checked ' + links + ' local links')
+
+const lesson = JSON.parse(read('examples/handover.json'))
+assert.equal(lesson.fictional, true)
+assert.equal(lesson.history[1].revisionOf, lesson.history[0].id)
+const review = lesson.reviewOnly
+const attempts = [...lesson.history, review]
+const unaided = attempts.filter(item => item.help === 'none-recorded')
+assert.equal(unaided.length, review.expectedIndependentTotal)
+assert.equal(unaided.filter(item => item.response === item.expected).length, review.expectedIndependentCorrect)
+assert.equal(attempts.filter(item => item.help === 'hint').length, review.expectedAssistedTotal)
+assert.equal(lesson.history[0].expected, 30 * 0.30)
+assert.equal(review.expected, 40 * 0.20)
+assert(!Object.hasOwn(lesson.resume, 'expected'))
+assert(!Object.hasOwn(lesson.resume, 'response'))
+console.log('Checked fictional handover, hint boundaries and numerical example')
+
+const html = read('docs/preview.html')
+assert(html.includes(lesson.resume.question))
+const handover = read('examples/continue.md')
+assert(handover.includes(lesson.resume.question))
+assert(!handover.includes(review.expected + ' ' + lesson.unit), 'Keep the new solution out of the handover')
+assert(!/<(?:script|link|iframe|img)\b[^>]*(?:src|href)\s*=/i.test(html))
+const script = html.match(/<script>([\s\S]*?)<\/script>/)
+assert(script, 'Preview script missing')
+new Script(script[1], { filename: 'preview.html' })
+assert(read('skills/grademy/SKILL.md').startsWith('---\nname: grademy\ndescription:'))
+console.log('Checked preview syntax, self-contained markup and tutor brief header')

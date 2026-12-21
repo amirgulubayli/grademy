@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>grademy · A lesson across two assistants</title>
+<style>
+:root {
+  --ink: var(--foreground, #241b17);
+  --quiet: var(--muted-foreground, #6d625c);
+  --line: var(--border, #e7ddd2);
+  --paper: var(--card, #fff);
+  --berry: var(--chart-1, #943962);
+  --accent-ink: #291c15;
+  --coral: #ff8679;
+  color: var(--ink);
+  font: 15px/1.46 Nunito, var(--font-sans, "Segoe UI"), system-ui, sans-serif;
+}
+* { box-sizing: border-box }
+body { margin: 0 auto; max-width: 960px }
+h1,h2,p { margin: 0 }
+h1 { font-size: clamp(23px,4.4vw,31px); line-height: 1.16; font-weight: 760; text-wrap: balance }
+h2 { font-size: 17px; line-height: 1.35 }
+p { max-width: 68ch }
+small,.muted,footer { color: var(--quiet); font-size: 13px; line-height: 1.5 }
+button,select { cursor: pointer; color: inherit; border: 1px solid var(--line); background: var(--paper); font: inherit; font-weight: 620; border-radius: 8px; padding: 9px 13px; min-height: 42px }
+button:hover:not(:disabled) { border-color: currentColor }
+button:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--ring, #9f3865); outline-offset: 2px }
+button:disabled { cursor: default }
+.primary { color: var(--accent-ink); background: var(--coral); border-color: transparent }
+.plain { background: transparent; border: 0; padding-inline: 4px; text-decoration: underline; text-underline-offset: 4px }
+header,footer,.line,.actions,.brand,.bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+header,footer,.line { justify-content: space-between }
+header { padding: 10px 0 }
+.brand { font-size: 25px; font-weight: 850; line-height: 1.2 }
+.brand small { font-weight: 500; border-left: 1px solid var(--line); padding-left: 10px }
+header .plain,footer button { font-size: 13px }
+nav { display: flex; border-bottom: 1px solid var(--line); gap: clamp(8px,4vw,34px); margin-bottom: 20px }
+nav button { border: 0; border-radius: 0; background: transparent; color: var(--quiet); border-bottom: 3px solid transparent; padding: 8px 0; font-size: 14px }
+nav [aria-current] { color: var(--ink); border-color: var(--coral) }
+main { display: grid; gap: 16px }
+section { border: 1px solid var(--line); padding: 16px; border-radius: var(--radius, 16px); background: var(--paper); display: grid; gap: 14px }
+.warm { background: color-mix(in srgb, var(--paper) 85%, #ffd99b); border-color: color-mix(in srgb, var(--line) 76%, #efc18b) }
+.intro { display: grid; gap: 6px }
+.timeline { display: flex; align-items:center; gap: 10px; font-weight: 650; font-size: 13px; flex-wrap: wrap }
+.dot { width: 9px; height: 9px; display: inline-block; background: #41916c; border-radius: 50%; margin-right: 6px }
+.arrow { color: var(--quiet) }
+.split { display: grid; grid-template-columns: 1fr 0.94fr; gap: 16px; align-items: center }
+.prompt { display: grid; gap: 12px; align-content: start }
+figure { margin: 0; padding: 10px; background: #fff9ef; border-radius: 10px; color: var(--accent-ink) }
+svg { display: block; width: 100%; max-height: 210px; font-family: inherit }
+figcaption { font-size: 12px; color: #624b39; text-align: center; padding: 3px 4px }
+.options { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px }
+.options button { padding: 10px 3px; font-variant-numeric: tabular-nums; font-size: 16px }
+.picked { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor }
+.note { padding: 12px 14px; border-radius: 9px; font-size: 14px; background: #fff0bf; color: #372714 }
+.yes { background: #dcf6e6; color: #16472b }
+.no { background: #ffe3d9; color: #752d21 }
+.steps { display: grid; gap: 12px }
+.stat { font-weight: 780; font-size: 24px; font-variant-numeric: tabular-nums }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line) }
+.row:first-child { border-top: 0 }
+.label { font-weight: 650 }
+.tag { display: inline-block; background: #ffedbc; color: #593d18; border-radius: 6px; padding: 4px 8px; font-size: 13px; font-weight: 650 }
+.timeline .tag { background: #d9f3e4; color: #214630 }
+details { border-top: 1px solid var(--line) }
+summary { padding: 14px 0; cursor: pointer; font-weight: 670 }
+details p { margin-bottom: 10px }
+.strip { height: 13px; display: flex; gap: 4px; width: 100%; margin: 5px 0 }
+.strip i { flex: 1; background: #b45782; border-radius: 4px }
+.strip i.miss { background: repeating-linear-gradient(125deg,#e6b8ac 0 5px,#f9ded4 5px 10px) }
+.strip i.help { background: #e5bd4d }
+.bar { justify-content: space-between; gap: 6px }
+select { max-width: 100% }
+blockquote { margin: 0; border-left: 3px solid var(--coral); padding-left: 14px; user-select: text }
+footer { padding: 9px 0; border-top: 1px solid var(--line); margin-top: 16px }
+footer .plain { min-height: 36px }
+[hidden] { display: none !important }
+@media(max-width:560px) {
+  .brand { font-size: 21px; gap: 7px }
+  .brand small, header .plain { font-size: 12px }
+  .split { grid-template-columns: 1fr; gap: 12px }
+  .split figure { grid-row: 1 }
+  svg { max-height: 155px }
+  nav { justify-content: space-between; margin-bottom: 16px }
+  nav button { font-size: 13px }
+  button, select, summary { min-height: 44px }
+  .timeline { gap: 7px; font-size: 12px }
+  .line, .row { gap: 8px }
+  .label { font-size: 14px }
+  footer { gap: 4px }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">grademy <small>Design preview</small></div>
+  <button class="plain" data-page="Setup">Try setup</button>
+</header>
+<nav aria-label="Example student dashboard">
+  <button data-page="Today" aria-current="page">Today</button>
+  <button data-page="Progress">Progress</button>
+  <button data-page="History">History</button>
+  <button data-page="Sharing">Sharing</button>
+</nav>
+<main id="view" aria-live="polite"></main>
+<footer><span>Fictional lesson · No accounts connected</span><button class="plain" id="reset">Reset example</button></footer>
+<noscript>This offline walkthrough needs JavaScript. The teaching example in the README works as plain text.</noscript>
+<script>
+const view = document.querySelector('#view')
+const state = {}
+const question = 'A 40 N force acts on a 0.35 m door handle. Its line of action passes 0.20 m from the pivot at the closest point. What is the moment in N m?'
+const promptText = 'Help me study with grademy. If you have an authorised connection, check my current work and continue it. Otherwise show the official connection option if available. Let me decide whether to sign in. If you cannot connect, begin a portable lesson here. Ask only for the subject or material you need. Teach one idea, ask one question and wait. Keep hints separate from independent work. End with a short handover if nothing was saved.'
+const diagram = `<figure>
+  <svg viewBox="0 0 272 191" role="img" aria-labelledby="title desc">
+    <title id="title">Door handle and force</title>
+    <desc id="desc">A handle rises from a pivot on the left. The force pulls vertically down on the right. The length is 0.35 metres. The horizontal separation is 0.20 metres.</desc>
+    <defs><pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r=".8" fill="#e6daca"/></pattern></defs>
+    <rect width="272" height="191" fill="url(#dots)"/>
+    <g stroke-width="1.4" fill="none" stroke="#877361">
+      <path d="M60 157H160V13" stroke-dasharray="4 4"/>
+      <path d="M150 157V147H160M60 163V172M160 163V172M60 168H160"/>
+    </g>
+    <path d="M60 157L160 13" stroke="#35291e" stroke-width="14" stroke-linecap="round"/>
+    <path d="M60 157L160 13" stroke="#f6ca69" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="60" cy="157" r="10" stroke="#332719" stroke-width="2" fill="#fff"/>
+    <circle cx="60" cy="157" r="4" fill="#332719"/>
+    <path d="M160 13V106M153 97L160 107L167 97" stroke="#b23e33" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+    <g font-size="14" fill="#37281f" font-weight="650">
+      <text x="9" y="144">Pivot</text><text x="174" y="74" fill="#a2362e">40 N</text>
+      <text x="84" y="188">0.20 m</text><text transform="translate(80,102) rotate(-55)">0.35 m</text>
+    </g>
+  </svg>
+  <figcaption>Same saved diagram in either assistant</figcaption>
+</figure>`
+function reset() {
+  Object.assign(state, {host:'Claude', answer:null, hint:false, role:'Parent', shared:false, page:'Today'})
+  render()
+}
+function go(page) {
+  state.page = page
+  render()
+}
+function intro(title, description) {
+  return `<div class="intro"><h1>${title}</h1><p class="muted">${description}</p></div>`
+}
+function today() {
+  const done = state.answer !== null
+  const correct = state.answer === 8
+  const next = state.host === 'Claude' ? 'ChatGPT' : 'Claude'
+  return intro('One last check on moments', 'Physics · 5 minutes · Paper tomorrow') + `
+  <section class="warm">
+    <div class="timeline"><span><i class="dot"></i>Monday · ChatGPT</span><span class="arrow">→</span><span>Thursday · ${state.host}</span></div>
+    <p>Last time you used the full length of the spanner. You found the right answer after a hint. Try the same idea on a door handle.</p>
+  </section>
+  <section>
+    <div class="line"><h2>${done ? 'Your answer' : 'Continue in ' + state.host}</h2>
+      <button class="plain" id="switch">Switch to ${next} ↗</button></div>
+    <div class="split">
+    <div class="prompt">
+      <p>${question}</p>
+      <div class="options" aria-label="Answers in newton metres">${[14,8,6].map(n => `<button data-answer="${n}" class="${state.answer===n?'picked':''}" ${done?'disabled':''}>${n} N m</button>`).join('')}</div>
+      ${done ? '' : state.hint ? '<p class="note">Which distance meets the vertical line of force at a right angle?</p>' : '<button class="plain" id="hint">Give me a hint</button>'}
+    </div>${diagram}</div>
+    ${done ? `<div class="note ${correct?'yes':'no'}"><strong>${correct?'Correct.':state.answer===14?'You used the length of the handle.':'Check the distance again.'}</strong> The perpendicular distance is 0.20 m, so the moment is 40 × 0.20 = 8 N m. ${state.hint?'This check used a hint.':'No hint recorded.'}</div>
+      <div class="line"><span class="muted">Added to example history · ${state.author}</span><button class="primary" data-page="Progress">See what changed →</button></div>` : ''}
+  </section>`
+}
+function evidence() {
+  const done = state.answer !== null
+  const free = done && !state.hint
+  const pass = state.answer === 8
+  const correct = Number(free && pass)
+  const total = 1 + Number(free)
+  const supported = 1 + Number(done && state.hint)
+  const message = !done ? 'Try a new example without the earlier hint.' : !pass ? 'Review which length meets the force at a right angle.' : state.hint ? 'Try a different example without help before the paper.' : 'Check recall again next week with a new example.'
+  return {done,free,pass,correct,total,supported,message}
+}
+function progress() {
+  const e = evidence()
+  return intro('Your progress','Physics · Moments · This week') + `
+  <section>
+    <div class="bar"><h2>Correct without a recorded hint</h2><span class="stat">${e.correct} of ${e.total}</span></div>
+    <div class="strip" aria-hidden="true"><i class="miss"></i>${e.free?'<i class="'+(e.pass?'':'miss')+'"></i>':''}</div>
+    <p class="muted">Monday · Incorrect${e.free?'　 /　 Thursday · '+(e.pass?'Correct':'Incorrect'):''}</p>
+    <div class="row"><div><strong>Checks with help</strong><div class="muted">Counted separately</div></div><b>${e.supported}</b></div>
+    <div class="row"><div><strong>Retention</strong><div class="muted">Requires a later, unaided check</div></div><span class="tag">Not established</span></div>
+    <button data-page="History">Inspect the attempts →</button>
+  </section>
+  <section class="warm"><h2>What to do next</h2><p>${e.message}</p><small>The sample is too small to predict an exam grade.</small></section>`
+}
+function history() {
+  const e = evidence()
+  return intro('Your history','Physics · Two sessions · Original answers preserved') + `
+  <section>
+    <div><h2>Thursday · ${e.done?state.author:state.host}</h2>
+    <p class="muted">Door handle · ${e.done?'Checked':'In progress'}</p></div>
+    <p>${question}</p>
+    ${e.done?`<p class="note ${e.pass?'yes':'no'}">Your answer was <strong>${state.answer} N m</strong>. ${e.pass?'Correct.':'The correct moment is 8 N m.'} ${state.hint?'Hint used.':'No hint recorded.'}</p>`:''}
+    <button class="primary" data-page="Today">${e.done?'View worked answer':'Resume this question'} →</button>
+    <details open><summary>Monday · ChatGPT · Spanner</summary>
+    <p>30 N acts with a 0.30 m perpendicular distance on a 0.40 m spanner. What is the moment?</p>
+    <div class="row"><span>First answer · 12 N m</span><span class="tag">Incorrect</span></div>
+    <p class="muted">Hint given · Use the perpendicular distance to the force line.</p>
+    <div class="row"><span>Revision · 9 N m</span><strong>With help</strong></div>
+    </details>
+  </section>`
+}
+function sharing() {
+  const e = evidence()
+  const projections = {
+    Friend: ['Study goal','Physics revision before tomorrow’s paper.','Scores, answers and study notes stay private.'],
+    Parent: ['A way to help','Ask them to show you where the force acts on a door handle.','This view excludes marks, answers, personal notes and conversations.'],
+    Tutor: ['For your next session',e.message,'This tutor has topic access only. No original answers or unrelated courses.'],
+    Teacher: ['Class assignment','No assigned work has been submitted.','Private revision does not appear in the class record.']
+  }
+  const data = projections[state.role]
+  return intro('Share your progress','Preview the exact information someone would receive.') + `
+  <div class="line"><label for="role">Preview as</label><select id="role">${Object.keys(projections).map(r=>`<option ${r===state.role?'selected':''}>${r}</option>`).join('')}</select></div>
+  <section class="warm"><h2>${data[0]}</h2><p>${data[1]}</p></section>
+  <p>${data[2]}</p>
+  <div class="line"><span class="muted">${state.shared?'Example access active · No invitation sent':'Only you have access in this example'}</span><button id="share" class="primary">${state.shared?'Revoke example access':'Simulate approval'}</button></div>`
+}
+function setup() {
+  return intro('Studying with AI optimized for free','Try a portable lesson now. Account linking is planned.') + `
+  <section class="warm"><h2>1. Open your usual AI</h2><p>Try the prompt in a conversation you control. You can use the teaching method even without a connection.</p></section>
+  <section><h2>2. Start with one request</h2><blockquote id="prompt">${promptText}</blockquote>
+  <div class="line"><button id="copy" class="primary">Copy setup prompt</button><span class="muted" id="copied"></span></div></section>
+  <section><h2>3. Keep the next question</h2><p>In this preview, take the handover to your next chat yourself. A connected account would save it for you.</p>
+  <button data-page="Today">Explore the example lesson →</button></section>`
+}
+function render() {
+  for (const button of document.querySelectorAll('header button,nav button')) {
+    if (button.dataset.page === state.page) button.setAttribute('aria-current','page')
+    else button.removeAttribute('aria-current')
+  }
+  view.innerHTML = {Today:today, Progress:progress, History:history, Sharing:sharing, Setup:setup}[state.page]()
+}
+document.addEventListener('click', async event => {
+  const el = event.target.closest('button')
+  if (!el || el.disabled) return
+  if (el.id === 'copy') {
+    const message = document.querySelector('#copied')
+    try {
+      await navigator.clipboard.writeText(promptText)
+      message.textContent = 'Copied. Paste it into your AI.'
+    } catch {
+      const range = document.createRange()
+      range.selectNodeContents(document.querySelector('#prompt'))
+      window.getSelection().removeAllRanges()
+      window.getSelection().addRange(range)
+      message.textContent = 'Text selected. Use your device’s Copy command.'
+    }
+    return
+  }
+  if (el.dataset.page) go(el.dataset.page)
+  else if (el.id === 'reset') reset()
+  else {
+    if (el.id === 'hint') state.hint = true
+    if (el.id === 'switch') state.host = state.host === 'Claude' ? 'ChatGPT' : 'Claude'
+    if (el.id === 'share') state.shared = !state.shared
+    if (el.dataset.answer && state.answer === null) {
+      state.answer = Number(el.dataset.answer)
+      state.author = state.host
+    }
+    render()
+  }
+  if (el.dataset.page || el.id === 'reset') {
+    const heading = view.querySelector('h1')
+    heading.tabIndex = -1
+    heading.focus({preventScroll:true})
+  } else if (el.dataset.answer) view.querySelector('.primary')?.focus({preventScroll:true})
+  else if (el.id === 'hint') view.querySelector('[data-answer]')?.focus({preventScroll:true})
+  else if (el.id) view.querySelector('#'+el.id)?.focus({preventScroll:true})
+})
+document.addEventListener('change', event => {
+  if (event.target.id !== 'role') return
+  state.role = event.target.value
+  state.shared = false
+  render()
+  view.querySelector('#role').focus({preventScroll:true})
+})
+reset()
+</script>
+</body>
+</html>
