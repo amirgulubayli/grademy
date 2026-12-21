@@ -2,13 +2,15 @@
 
 **Study in the AI you already use. Pick up the exact question you left unfinished, even in another AI.**
 
-[Landing page and dashboard](docs/mockup.html) · [Try a lesson](#try-a-lesson) · [Lesson walkthrough](docs/preview.html) · [Read the plan](PLAN.md) · [Contribute](CONTRIBUTING.md)
+[Dashboard](docs/dashboard.html) · [Landing page](docs/mockup.html) · [Try a lesson](#try-a-lesson) · [Lesson walkthrough](docs/preview.html) · [Read the plan](PLAN.md) · [Contribute](CONTRIBUTING.md)
 
 > **Design preview** · You can try the teaching prompt and explore the interactive example today. The hosted service, installable plugins, automatic sync and self-hosted server are planned. No accounts or network requests are used by the example.
 
 ## Explore the design
 
-Open [the site mockup](docs/mockup.html) in a browser after downloading the repository. It runs offline. Try **Open dashboard**, **Resume lesson** and **Switch role**. The example uses fictional records. Sign-in, connections and invitations are simulated. Reloading the file resets the example.
+Open the [dashboard](docs/dashboard.html) in a browser after downloading the repository. Select a metric, compare weeks, then choose **Continue** to try a question. See how a hint affects your results in **Overview** and **History**. Use the name at the top to switch roles.
+
+The [landing page](docs/mockup.html) explains how a lesson can carry over between AI tools. Choose **Sign in** there to open the same dashboard. Both files work offline with fictional records. Sign-in, connections and invitations are simulated. Reload to reset the example.
 
 ## One mistake, two study sessions
 

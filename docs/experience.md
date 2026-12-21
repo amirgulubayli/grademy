@@ -1,6 +1,6 @@
 # Experience specification
 
-[Plan](../PLAN.md) · [Interactive example](preview.html) · [Teaching](teaching.md) · [Sharing](trust.md)
+[Plan](../PLAN.md) · [Landing page](mockup.html) · [Dashboard](dashboard.html) · [Interactive example](preview.html) · [Teaching](teaching.md) · [Sharing](trust.md)
 
 ## The public entry
 
@@ -12,7 +12,7 @@ Keep the first screen focused on one promise, one demonstration and two choices.
 >
 > **Get Started**　 **See us on GitHub**
 
-Get Started scrolls to the guide on the same page. The second action opens the canonical public repository. Keep Sign in in the header. The next section demonstrates the same question across two hosts with a visible saved timestamp. Follow with supported connections, what stays private and self-hosting. Publish availability per tested plan and region. Until verified, label the demonstration and keep the launch claims out of public copy.
+Get Started scrolls to the guide on the same page. The second action opens the canonical public repository. Keep Sign in in the header. It leads to a separate dashboard. Keep student statistics off the public page. The next section demonstrates the same question across two hosts with a visible saved timestamp. Follow with supported connections, what stays private and self-hosting. Publish availability per tested plan and region. Until verified, label the demonstration and keep the launch claims out of public copy.
 
 ### Two ways in, one account
 
@@ -82,11 +82,11 @@ This is a logical organisation. If a host lacks folders, provide short conversat
 
 ## A small website with detailed views
 
-**Today** is for deciding. Show one continuation or recommended activity, a short reason, expected duration and the nearest real deadline. Offer **Continue**, **Something else** and **Why this?**. If a timed paper is running, show the live deadline and resume it. Under that, show today's other commitments as a short agenda. Never manufacture urgency. A click to view Today has no side effects.
+**Overview** combines progress and what to do next. Show study time, questions, independent accuracy and active days above one chart. Changing the selected metric redraws the chart for the same period. Give each subject a row of daily squares, then show one recommended activity, its reason, expected duration and the nearest real deadline. Offer **Continue**, **Something else** and **Why this?**. If a timed paper is running, show the live deadline and resume it. Under that, show today's other commitments as a short agenda. Never manufacture urgency. Opening Overview has no side effects.
 
 **Subjects** is for organising. Search the student's courses. A subject opens on the current topic, with a collapsible outline, source list, deadlines, notes, saved visuals and papers. Show what comes from an official source, what the learner changed and what still needs checking. A material can be replaced without silently rewriting an old question.
 
-**Progress** is for analysis. Default to the current subject and a recent period. Offer date, objective and evidence filters. Use a chart with actual counts and a matching accessible table. Clicking any value opens the underlying attempts in History.
+**Progress details** open from Overview or a subject. Default to a recent period. Offer date, objective and evidence filters. Use a chart with actual counts and a matching accessible table. Clicking any value opens the underlying attempts in History.
 
 | Measure | Definition and display |
 | --- | --- |
@@ -97,14 +97,18 @@ This is a logical organisation. If a host lacks folders, provide short conversat
 | Next week | Compare remaining activities with available blocks. Show a range, its assumptions and the option to edit availability. |
 | Course readiness | Show evidence by topic and exam conditions. Keep grade predictions out until calibrated on comparable papers. |
 
-**History** is for retrieval. Search by phrase, subject, source, date, artifact type, provider and help level. Compact chronological rows expand into the question, source version, original answer, marks, annotations, hints and the next step. Distinguish incomplete, submitted, awaiting review, checked and superseded items. Show **Resume**, **Improve this answer**, **Try a fresh version** or **Ask my AI** according to state. Pins and exports must preserve the original. Papers are a saved filter here and within a subject.
+**History** is for retrieval. Search by phrase, subject, source, date, artifact type, provider and help level. Compact chronological rows expand into the question, source version, original answer, marks, annotations, hints and the next step. Distinguish incomplete, submitted, awaiting review, checked and superseded items. Show **Resume**, **Improve this answer**, **Try a fresh version** or **Ask my AI** according to state. Pins and exports must preserve the original. Completed papers also appear in their subject and in Papers.
 
-**Account** holds connections, workspace instructions, preferences, sharing, data, notification quiet hours and instance status. Show which hosts have access, last successful sync, what was exchanged and how to disconnect. When someone also supports learners, place the workspace switcher here and in the header.
+**Papers** keeps new practice and submitted papers together. Choose a subject, duration and whether notes are allowed. Preview the question coverage before starting.
+
+**Sharing** shows what a friend, parent, tutor or teacher can see before an invitation goes out. Include the current access list and an action to revoke each grant.
+
+**Account** holds connections, workspace instructions, preferences, data, notification quiet hours and instance status. Show which hosts have access, last successful sync, what was exchanged and how to disconnect. When someone also supports learners, place the workspace switcher here and in the header.
 
 ## Visual direction
 
 Use the lowercase grademy wordmark, warm paper (`#FFF8EF`), dark ink (`#241B17`), white work surfaces and Nunito with a rounded system fallback. Use coral for the primary public action, berry for progress, mint for confirmed outcomes and butter for a hint. Label every state in words. Use the existing six-stroke brand asset only after checking redistribution rights.
 
-Aim for an editorial landing page and a precise activity log. One strong typographic heading, thin rules, compact action rows, no grid of unrelated metrics. Keep the key question in view. Use a four-item rail on desktop and compact single-column navigation on mobile. Put filters in a sheet, open an attempt full-width on a phone and restore list position on return.
+Aim for an editorial landing page and a precise activity log. One strong typographic heading, thin rules, compact action rows, no grid of unrelated metrics. Keep the key question in view. Use a single bottom bar for Overview, Subjects, Papers, History and Sharing on desktop and mobile. Keep the account switcher beside the wordmark. Separate rows with fine rules and align figures by column. Keep charts and totals directly on the page. Put filters in a sheet, open an attempt full-width on a phone and restore list position on return.
 
 Test at 360, 390 and 1280 pixels, 200% zoom, keyboard only and reduced motion. Aim for 44px touch targets, visible focus, readable equations and a text equivalent for every chart. A resuming user should never have to dismiss a feature tour.
