@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {
+  notebookFormats,
+  notebookPrompt,
+  notebookTransfer,
+  type NotebookFormat,
+} from '../src/domain/notebook'
 import { repo, setupFor } from '../src/web/setup'
 
 const hosted = {
@@ -38,11 +44,32 @@ test('Laptop, loopback and reverse proxy setups keep secrets in the desktop clie
   }
 })
 
-test('Manual handovers do not ask Gemini or NotebookLM to connect a server', () => {
-  for (const host of ['Gemini', 'NotebookLM']) {
-    const { prompt, portable } = setupFor(host, { ...hosted, promptOnly: host === 'Gemini' })
+test('A plain tutor can teach without credentials or a server', () => {
+  for (const host of ['ChatGPT', 'Claude', 'Gemini']) {
+    const { prompt, portable } = setupFor(host, { ...hosted, promptOnly: true })
     assert.ok(portable)
     assert.match(prompt, /summary I can copy.*next unanswered question/)
+    assert.match(prompt, /exam-style questions or a full mock paper/)
     assert.doesNotMatch(prompt, /get_study_context|OAuth|MCP|https:/)
   }
+})
+
+test('NotebookLM starts with an offline-capable guide and a separate format prompt', () => {
+  const { prompt, portable } = setupFor('NotebookLM', hosted)
+  assert.equal(portable, true)
+  assert.equal(prompt, notebookPrompt('Quiz'))
+  const prompts = new Set<string>()
+  for (const name of Object.keys(notebookFormats) as NotebookFormat[]) {
+    const value = notebookPrompt(name)
+    prompts.add(value)
+    assert.ok(value.includes(name) && value.includes(notebookFormats[name]))
+    assert.match(value, /Learning guide in Markdown.+worked example.+practice questions/)
+    assert.match(value, /ask before using get_course and get_study_brief/)
+    assert.match(value, /Do not upload, save or share anything/)
+    assert.doesNotMatch(value, /create_source|private-code|private-invite|https:|OAuth|MCP/)
+  }
+  assert.equal(prompts.size, 6)
+  assert.match(notebookTransfer, /preview the exact guide and destination.+explicit approval.+create_source/)
+  assert.match(notebookTransfer, /Never export the raw study brief/)
+  assert.match(notebookTransfer, /Add sources manually/)
 })

@@ -30,6 +30,13 @@ const tabs = [
   { id: 'history', name: 'History', Icon: Clock },
   { id: 'sharing', name: 'Sharing', Icon: Users },
 ]
+// Keep existing role values and private grants intact. Both roles have the same teaching tools.
+const teachingTabs = [
+  { id: 'learners', name: 'Learners', Icon: Users },
+  { id: 'classes', name: 'Classes', Icon: BookOpen },
+  { id: 'assignments', name: 'Assignments', Icon: LayoutGrid },
+  tabs[4],
+]
 const workspaces = {
   student: tabs,
   parent: [
@@ -37,16 +44,8 @@ const workspaces = {
     { id: 'updates', name: 'Updates', Icon: ChartNoAxesCombined },
     tabs[4],
   ],
-  tutor: [
-    { id: 'learners', name: 'Learners', Icon: Users },
-    { id: 'sessions', name: 'Sessions', Icon: Clock },
-    tabs[4],
-  ],
-  teacher: [
-    { id: 'classes', name: 'Classes', Icon: BookOpen },
-    { id: 'assignments', name: 'Assignments', Icon: LayoutGrid },
-    tabs[4],
-  ],
+  tutor: teachingTabs,
+  teacher: teachingTabs,
 }
 const inviteFromHash = () => {
   const token = new URLSearchParams(location.hash.slice(1)).get('invite')
@@ -181,9 +180,10 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [fresh, profile])
-  const [raw, id] = hash.slice(1).split('/')
+  const [route, id] = hash.slice(1).split('/')
   const role = data?.profile.role || profile.role
   const home = workspaces[role]
+  const raw = route === 'sessions' && home === teachingTabs ? 'learners' : route
   const personal = raw === 'papers' || tabs.slice(0, 4).some((t) => t.id === raw)
   const pages = personal ? tabs : home
   const page = raw.startsWith('invite=')
@@ -192,7 +192,9 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
       ? 'history'
       : pages.some((t) => t.id === raw)
         ? raw
-        : home[0].id
+        : role === 'teacher'
+          ? 'classes'
+          : home[0].id
   useEffect(() => {
     document.title = (pages.find((t) => t.id === page)?.name || 'Study') + ' · grademy'
   }, [page, pages])

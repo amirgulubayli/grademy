@@ -39,7 +39,16 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     await expect(link('Open Claude')).toHaveAttribute('href', 'https://claude.ai/new')
     await button('NotebookLM').click()
     await button('View prompt').click()
-    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/notebook sources/)
+    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/Learning guide in Markdown/)
+    await page.getByLabel('NotebookLM format').selectOption('Audio Overview')
+    await expect(page.getByLabel('Suggested prompt')).toHaveCount(0)
+    await button('View prompt').click()
+    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/Audio Overview/)
+    await button('Copy the prompt').click()
+    await expect
+      .poll(async () => page.evaluate(() => navigator.clipboard.readText()))
+      .toContain('spoken walkthrough')
+    await fits(page, 'NotebookLM audio guide')
     await expect(page.locator('.server-url')).toHaveCount(0)
     await page.getByText('Bring your progress into NotebookLM', { exact: true }).click()
     await button('Copy transfer prompt').click()
@@ -90,6 +99,11 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     await page.getByText('Where do you study?').waitFor()
     await snap('setup-phone')
     await link('Create a free account').click()
+    await expect(page.getByLabel('How will you use grademy?').locator('option')).toHaveText([
+      'I’m studying',
+      'I’m a parent',
+      'I’m a teacher or tutor',
+    ])
     await page.locator('[name=name]').fill('Alex Sample')
     await page.locator('[name=adult]').check()
     const cdp = await context.newCDPSession(page)

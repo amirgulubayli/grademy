@@ -31,7 +31,8 @@ export function Summary({ subject, items }: { subject: Subject; items: Work[] })
       <summary>Study summary</summary>
       <div className="stack">
         <p className="dim">
-          Review this before you share it. Paste it as a source in NotebookLM or bring it into another chat.
+          Review this before sharing it with your AI. Use it alongside course materials to make a full
+          learning guide.
         </p>
         <textarea
           aria-label="Study summary"
@@ -49,8 +50,8 @@ export function Summary({ subject, items }: { subject: Subject; items: Work[] })
             <Download size={15} />
             Download Markdown
           </button>
-          <a className="textlink" href={homes.NotebookLM} target="_blank" rel="noreferrer">
-            Open NotebookLM <ArrowUpRight size={14} />
+          <a className="textlink" href="/setup?ai=NotebookLM" target="_blank" rel="noreferrer">
+            Make a NotebookLM guide <ArrowUpRight size={14} />
           </a>
         </div>
         <small>

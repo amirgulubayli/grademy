@@ -30,18 +30,19 @@ function useConnections() {
 export function Account() {
   const { data, open } = useStudy()
   const { profile } = data
+  const roleName = profile.role === 'teacher' || profile.role === 'tutor' ? 'teaching' : profile.role
   const { busy, error, run } = useTask()
   return (
     <Modal title={profile.name} close={() => open(null)}>
       <div className="stack">
         <small>
-          Signed in · {profile.role} · {profile.id.slice(0, 8)}
+          Signed in · {roleName} · {profile.id.slice(0, 8)}
         </small>
         <div className="list">
           {profile.role !== 'student' && (
             <>
               <Entry
-                title={'My ' + profile.role + ' workspace'}
+                title={'My ' + roleName + ' workspace'}
                 detail="Open the study records shared with you"
                 run={() => {
                   location.hash = ''
@@ -145,11 +146,9 @@ export function Preferences() {
           <label>
             Role
             <select name="role" defaultValue={p.role}>
-              {['student', 'parent', 'tutor', 'teacher'].map((role) => (
-                <option key={role} value={role}>
-                  {role[0].toUpperCase() + role.slice(1)}
-                </option>
-              ))}
+              <option value="student">Student</option>
+              <option value="parent">Parent</option>
+              <option value={p.role === 'tutor' ? 'tutor' : 'teacher'}>Teacher or tutor</option>
             </select>
           </label>
         </div>

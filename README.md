@@ -43,7 +43,7 @@ Choose **Streamable HTTP** with OAuth and dynamic client registration. Ask the a
 | [ChatGPT](https://grademy.io/setup?ai=ChatGPT) | Add a private MCP server where supported. No public listing or download required. |
 | [Claude](https://grademy.io/setup?ai=Claude) | Add a custom connector and sign in to the same grademy account. |
 | [Gemini](https://grademy.io/setup?ai=Gemini) | Use Custom apps on [eligible Google accounts](https://support.google.com/gemini/answer/17209137?hl=en). A prompt-only option works elsewhere. |
-| [NotebookLM](https://grademy.io/setup?ai=NotebookLM) | Add a reviewed Markdown summary as a notebook source. An assistant with both MCP servers can also transfer it with approval. |
+| [NotebookLM](https://grademy.io/setup?ai=NotebookLM) | Use your usual AI to write a full learning guide and a separate prompt for a quiz, audio, video, flashcards, infographic or slides. Review the guide before adding it as a source. |
 | Google Calendar | Export deadlines as an iCalendar file or copy the calendar request to Gemini. |
 
 **No connector available?** Copy a subject summary, or [create a one-time pass](https://grademy.io/app#study-pass) for a client that can send an HTTPS POST. The pass shares only the reviewed summary, once, within ten minutes. Bring the recap back to **History → Sessions**. A recap is saved as a lesson and never counts as a verified mark.

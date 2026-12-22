@@ -517,3 +517,32 @@
     font-size: 11px;
   }
 }
+
+.notebook-intro p,
+.notebook-next {
+  color: var(--dim);
+  line-height: 1.6;
+  font-size: 15px;
+}
+.notebook-intro h2 {
+  margin-bottom: 0.5em;
+}
+.notebook-guide label {
+  font-size: 15px;
+  color: var(--dim);
+  line-height: 1.4;
+}
+.notebook-guide select {
+  font-size: 18px;
+  color: var(--ink);
+  font-weight: 830;
+  padding-left: 0;
+  cursor: pointer;
+}
+.notebook-guide .copy-fallback {
+  width: 100%;
+}
+.notebook-guide textarea {
+  max-width: 100%;
+  width: 100%;
+}

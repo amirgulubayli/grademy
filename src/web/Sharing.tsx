@@ -16,16 +16,16 @@ export function Sharing(props: Props) {
 
 function SharingPanel({ workspace, invite, view }: Props) {
   const role = workspace.profile.role
-  const teacher = role === 'teacher'
+  const teaching = role === 'teacher' || role === 'tutor'
   const sharing = view === 'sharing'
   const classes = view === 'classes' || view === 'assignments'
   const family = view === 'family' || view === 'updates'
-  const summary = view === 'family' || view === 'learners'
+  const summary = view !== 'updates'
   const title = view[0].toUpperCase() + view.slice(1)
   const [data, setData] = useState<SharingData>()
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
-  const [scope, setScope] = useState<Scope>(teacher ? 'class' : 'friend')
+  const [scope, setScope] = useState<Scope>(teaching ? 'class' : 'friend')
   const [target, setTarget] = useState('')
   const [days, setDays] = useState(7)
   const [detail, setDetail] = useState('')
@@ -179,7 +179,6 @@ function SharingPanel({ workspace, invite, view }: Props) {
     family: 'See the subjects each learner chose to share with you.',
     updates: 'Live counts for shared subjects. Private notes and answers stay with the learner.',
     learners: 'Review the work each learner selected for you.',
-    sessions: 'Read one shared attempt and suggest a step for your next session.',
     classes: 'Manage classes and invite individual learners from Sharing.',
     assignments: 'Set work and respond to submitted answers.',
     sharing: 'Choose what to share. You can withdraw access at any time.',
@@ -206,7 +205,7 @@ function SharingPanel({ workspace, invite, view }: Props) {
                 <p>
                   {family
                     ? 'Ask an adult learner to open Sharing, choose Family and select a subject. Each person can share more than one subject.'
-                    : 'Ask a learner to choose a completed question in Sharing and send you a tutor invitation.'}{' '}
+                    : 'Ask a learner to choose a completed question in Sharing and send you an invitation.'}{' '}
                   Open their link, then confirm your account with them.
                 </p>
                 <a className="textlink start" href="#sharing">
@@ -230,15 +229,9 @@ function SharingPanel({ workspace, invite, view }: Props) {
                             <p>Ask which step felt easier this time and what they want to practise next.</p>
                           )}
                         </>
-                      ) : summary ? (
-                        <>
-                          <p>{rest[0]}</p>
-                          <a className="textlink start" href="#sessions">
-                            Plan a session →
-                          </a>
-                        </>
                       ) : (
-                        <>
+                        <details>
+                          <summary>{rest[0]} · Review answer and suggest a next step</summary>
                           <p className="sh-text">{rest.join('\n')}</p>
                           {g.suggestion && <p className="sh-text">Last suggestion · {g.suggestion}</p>}
                           <form onSubmit={submit({ action: 'suggest', id: g.id })}>
@@ -248,7 +241,7 @@ function SharingPanel({ workspace, invite, view }: Props) {
                             </label>
                             <button>{g.suggestion ? 'Replace suggestion' : 'Share suggestion'}</button>
                           </form>
-                        </>
+                        </details>
                       )}
                     </section>
                   )
@@ -303,7 +296,7 @@ function SharingPanel({ workspace, invite, view }: Props) {
                     }}
                   >
                     {Object.entries(descriptions)
-                      .filter(([key]) => key !== 'class' || teacher || rooms.length)
+                      .filter(([key]) => key !== 'class' || teaching || rooms.length)
                       .map(([key, text]) => (
                         <option value={key} key={key}>
                           {text}

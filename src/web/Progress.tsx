@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Clock3, Plus } from 'lucide-react'
 import { plan } from '../domain/planner'
+import { NotebookSteps } from './NotebookGuide'
 import { setupFor } from './setup'
 import type { Recommendation } from '../domain/types'
 import {
@@ -181,6 +182,17 @@ export function Progress({ subjectId }: { subjectId?: string }) {
 export function Tutorial() {
   const { data, open } = useStudy()
   const host = data.profile.preferences.host
+  if (host === 'NotebookLM')
+    return (
+      <Modal title="Make a NotebookLM guide" close={() => open(null)}>
+        <div className="stack">
+          <NotebookSteps />
+          <button className="textlink start" onClick={() => open({ kind: 'setup' })}>
+            Connection and workspace guide <ArrowRight size={15} />
+          </button>
+        </div>
+      </Modal>
+    )
   const { prompt, portable, oauth } = setupFor(host, { profile: data.profile, subjects: data.subjects })
   return (
     <Modal title="Study in your own chat" close={() => open(null)}>

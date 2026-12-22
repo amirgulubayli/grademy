@@ -1,7 +1,7 @@
 export const descriptions = {
   friend: 'Friend · snapshot of completed check count',
   family: 'Family · live counts for one subject, including future checks',
-  tutor: 'Tutor · one frozen check and a suggested next step',
+  tutor: 'Teacher or tutor · one completed check and a suggested next step',
   class: 'Class · all assignments and your own submissions and feedback',
 }
 export type Scope = keyof typeof descriptions

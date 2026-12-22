@@ -186,8 +186,11 @@ export function StudyPass({ subjectId }: { subjectId?: string }) {
           <RefreshCw size={15} /> Refresh status
         </button>
         <small>
-          For NotebookLM or a chat without web requests, copy your summary directly. Bring the recap back to
-          History → Sessions.
+          Without web requests, copy your summary into your tutor chat. For NotebookLM,{' '}
+          <a href="/setup?ai=NotebookLM" target="_blank" rel="noreferrer">
+            make a learning guide
+          </a>
+          .
         </small>
       </div>
     </Modal>

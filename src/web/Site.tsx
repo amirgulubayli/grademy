@@ -4,7 +4,9 @@ import type { Profile, Subject } from '../domain/types'
 import { Doodles, Marker } from './Artwork'
 import { assistants, Brand, Mark, Copy, homes, count } from './ui'
 import { StudyStory } from './StudyStory'
-import { repo, setupFor, notebookTransfer } from './setup'
+import { repo, setupFor } from './setup'
+import { NotebookSteps, PromptControls } from './NotebookGuide'
+import { notebookTransfer } from '../domain/notebook'
 import './site.css'
 
 export function Header({ profile, marketing = false }: { profile?: Profile | null; marketing?: boolean }) {
@@ -14,8 +16,9 @@ export function Header({ profile, marketing = false }: { profile?: Profile | nul
       {marketing && (
         <nav aria-label="Main">
           <a href="#how">How it works</a>
+          <a href="#progress">Progress</a>
+          <a href="#features">Features</a>
           <a href="/setup">Integrations</a>
-          <a href="#faq">FAQ</a>
         </nav>
       )}
       {profile !== undefined ? (
@@ -51,7 +54,23 @@ export function Landing({ profile }: { profile: Profile | null }) {
   useEffect(() => {
     function followSection() {
       const id = location.hash.slice(1)
-      if (!['how', 'faq', 'plan', 'try'].includes(id)) return
+      if (
+        ![
+          'how',
+          'faq',
+          'plan',
+          'try',
+          'progress',
+          'features',
+          'recall',
+          'exams',
+          'sources',
+          'connections',
+          'notebook',
+          'sharing',
+        ].includes(id)
+      )
+        return
       const destination = document.getElementById(id)
       destination?.focus({ preventScroll: true })
       destination?.scrollIntoView({ block: 'start' })
@@ -79,8 +98,8 @@ export function Landing({ profile }: { profile: Profile | null }) {
               </span>
             </h1>
             <p className="lede">
-              grademy turns the AI you already use into a tutor that knows your syllabus, learns how you think
-              and plans what to teach you next.
+              grademy turns your AI into a personal tutor that follows your syllabus, remembers where you got
+              stuck and plans your next lesson.
             </p>
             <div className="actions">
               <a href="/setup" className="solid coral">
@@ -90,6 +109,7 @@ export function Landing({ profile }: { profile: Profile | null }) {
                 <Mark name="GitHub" /> See us on GitHub
               </a>
             </div>
+            <p className="cost">Use your existing AI subscription. grademy is completely free.</p>
             <div className="quick-setup row">
               <Copy
                 label="Copy MCP setup prompt"
@@ -117,75 +137,67 @@ export function Landing({ profile }: { profile: Profile | null }) {
             </div>
           </section>
           <StudyStory />
-          <section id="faq" className="faq" tabIndex={-1} aria-labelledby="faq-title">
-            <h2 id="faq-title">Before you get started</h2>
+          <section id="faq" className="chapter faq" tabIndex={-1} aria-labelledby="faq-title">
+            <h2 id="faq-title">A few questions</h2>
             <details>
-              <summary>Do I need a paid AI plan?</summary>
+              <summary>Do I need another subscription?</summary>
               <p>
-                grademy is free and open source. Use the prompt in an ordinary chat or connect a compatible
-                assistant. Your AI provider controls its own features and usage limits.
-              </p>
-            </details>
-            <details>
-              <summary>How does my tutor get to know me?</summary>
-              <p>
-                Your tutor uses the work you save. It can see where you needed a hint, which explanations you
-                prefer and what you still remember a week later. If a sketch helped with one topic, it can try
-                a sketch again and check whether you can solve a new problem on your own.
+                No. grademy is completely free. Use the AI subscription you already pay for, or try the prompt
+                in a free chat. Your provider sets its usage limits and determines which tools you can
+                connect.
               </p>
             </details>
             <details>
               <summary>Will it follow my curriculum?</summary>
               <p>
-                Give your tutor the course name and exam board, or share your reading list. It can check an
-                official syllabus when it has web access, or work from your materials. You confirm the topics
-                and dates before it saves them. That gives it a starting point for lessons, practice papers
-                and revision across subjects.
+                Share your course name, exam board and year, or a reading list. A tutor with web access can
+                check the official syllabus. You confirm the topics and dates before saving them.
               </p>
             </details>
             <details>
-              <summary>How do I pick up where I left off?</summary>
+              <summary>Can I practise with past papers?</summary>
               <p>
-                Sign in to the same grademy account when each assistant connects. Say “Let’s get started.”
-                Your tutor can open your last saved question and see the work you’ve already tried. If your
-                chat can’t connect, copy a study summary from Subjects and bring back a recap.
+                Bring a past question you’re allowed to use. Your tutor can explain how to approach it, then
+                write original practice in the same style, up to a full timed mock. Official papers aren’t
+                bundled.
               </p>
             </details>
             <details>
-              <summary>Can I use Gemini or NotebookLM?</summary>
+              <summary>How do I switch between AI tools?</summary>
               <p>
-                Add grademy as a Gemini custom app on eligible accounts. For NotebookLM, add a study summary
-                as a source. You can bring a recap back after studying.{' '}
-                <a href="/setup?ai=Gemini">See Google options</a>.
+                Connect each supported assistant to the same grademy account. Ask it to resume your last saved
+                question. For a chat without a connection, take a copy of your work from Subjects and bring a
+                recap back to History.
               </p>
             </details>
             <details>
               <summary>Does grademy see all my chats?</summary>
               <p>
-                No. A connection can read saved study work and submit selected questions, answers and notes
-                with your permission. You can revoke it from your account.{' '}
-                <a href="/privacy">See what is stored.</a>
+                No. You choose which questions, notes and answers to save. Pause saves, disconnect an
+                assistant or download your record whenever you like. <a href="/privacy">See what’s stored.</a>
               </p>
             </details>
             <details>
               <summary>Can I run it on my laptop?</summary>
               <p>
-                Yes. Run the same study tools with a local SQLite database. Remote AI services need a
-                reachable HTTPS endpoint to connect.{' '}
+                Yes.{' '}
                 <a href={repo + '/releases/latest/download/grademy-local.zip'}>Download the laptop edition</a>{' '}
-                or <a href={repo + '#run-locally'}>read the guide</a>.
+                or <a href={repo + '#run-locally'}>read the guide</a>. Cloud assistants need an HTTPS address
+                they can reach.
               </p>
             </details>
           </section>
-          <section className="last-action">
-            <h2>Meet your tutor</h2>
-            <p>Start by telling it what you’re studying. It’ll take the lead from there.</p>
+          <section className="chapter last-action">
+            <h2>
+              Free to use. Open source<span>.</span>
+            </h2>
+            <p>Use your existing AI subscription. There’s no extra charge for grademy.</p>
             <div className="row">
               <a href="/setup" className="solid coral">
                 Set up your tutor <ArrowRight size={17} />
               </a>
-              <a href={repo} className="textlink" rel="noreferrer" target="_blank">
-                Explore the source <ArrowUpRight size={15} />
+              <a href={repo + '#run-locally'} className="outline" rel="noreferrer" target="_blank">
+                <Mark name="GitHub" /> Run it locally
               </a>
             </div>
           </section>
@@ -215,14 +227,12 @@ export function SetupGuide({
       selected(),
   )
   const [promptOnly, choosePlain] = useState(false)
-  const [shown, show] = useState(false)
   const { portable, oauth, address, prompt } = setupFor(host, { profile, subjects, promptOnly })
   const start = profile ? '/app#progress' : '/app?intent=create&ai=' + host
   const notebook = host === 'NotebookLM'
   const canToggle = !notebook && (oauth || host !== 'Gemini')
   function change(n: string) {
     set(n)
-    show(false)
     choosePlain(false)
     if (!compact && location.pathname === '/setup') {
       const url = new URL(location.href)
@@ -240,37 +250,24 @@ export function SetupGuide({
           </button>
         ))}
       </div>
-      <div className="start-here" key={'start-' + host + String(portable)}>
-        <p>
-          {notebook
-            ? 'Paste into a notebook with your course sources.'
-            : 'Paste into a new ' + host + ' chat.'}
-        </p>
-        <div className="row">
-          <Copy label="Copy the prompt" value={prompt} onCopied={() => count(profile, 'copy_prompt')} />
-          <a className="textlink" href={homes[host]} target="_blank" rel="noreferrer">
-            Open {host} <ArrowUpRight size={15} />
-          </a>
+      {notebook ? (
+        <NotebookSteps onCopied={() => count(profile, 'copy_prompt')} />
+      ) : (
+        <div className="start-here" key={'start-' + host + String(portable)}>
+          <p>Paste into a new {host} chat.</p>
+          <PromptControls value={prompt} onCopied={() => count(profile, 'copy_prompt')}>
+            <a className="textlink" href={homes[host]} target="_blank" rel="noreferrer">
+              Open {host} <ArrowUpRight size={15} />
+            </a>
+          </PromptControls>
+          {oauth && !portable && (
+            <small>When {host} opens grademy, sign in or create an account and approve access.</small>
+          )}
         </div>
-        <button className="textlink view-prompt" aria-expanded={shown} onClick={() => show(!shown)}>
-          {shown ? 'Hide prompt' : 'View prompt'} <ChevronRight size={14} />
-        </button>
-        {shown && (
-          <textarea
-            aria-label="Suggested prompt"
-            rows={7}
-            readOnly
-            onFocus={(e) => e.currentTarget.select()}
-            value={prompt}
-          />
-        )}
-        {oauth && !portable && (
-          <small>When {host} opens grademy, sign in or create an account and approve access.</small>
-        )}
-      </div>
+      )}
       {host === 'Gemini' && oauth && !portable && (
         <small>
-          Custom apps require a US personal account, age 18+, English and History on.{' '}
+          Custom apps are available on eligible Google accounts.{' '}
           <a href="https://support.google.com/gemini/answer/17209137?hl=en" target="_blank" rel="noreferrer">
             Check eligibility
           </a>
@@ -323,12 +320,14 @@ export function SetupGuide({
             <summary>Bring your progress into NotebookLM</summary>
             <div className="stack">
               <p>
-                In grademy, open Subjects → a subject → Study summary. Review it, then copy it or download
-                Markdown. In Gemini Notebook (NotebookLM), choose Add sources.
+                For a guide based on recent work, let your connected tutor read one subject. Without a
+                connection, review the Study summary in Subjects and share only what you want the tutor to
+                use.
               </p>
               <p>
-                If your assistant already has both MCP connections, ask it to add the approved summary as a
-                source.
+                If your assistant has both grademy and Google’s Notebook MCP tools, you can approve sending
+                the finished guide directly. Review the exact text and notebook first. Otherwise use Add
+                sources.
               </p>
               <div className="row">
                 <Copy label="Copy transfer prompt" value={notebookTransfer} variant="textlink" />
@@ -347,9 +346,11 @@ export function SetupGuide({
         <details>
           <summary>{portable ? 'Save your session' : 'How progress is saved'}</summary>
           <p>
-            {portable
-              ? 'Ask for a recap. In grademy, go to History → Sessions → Paste a recap. Choose the subject and review it before saving.'
-              : 'Approve access in grademy. Ask your tutor to save your next step. After a confirmed save, any assistant connected to that account can pick it up. Revoke access in Account → AI connections.'}
+            {notebook
+              ? 'NotebookLM results don’t sync automatically. Copy the questions you missed and any hints into your tutor chat, or review and paste a recap in History → Sessions.'
+              : portable
+                ? 'Ask for a recap. In grademy, go to History → Sessions → Paste a recap. Choose the subject and review it before saving.'
+                : 'Approve access in grademy. Ask your tutor to save your next step. After a confirmed save, any assistant connected to that account can pick it up. Revoke access in Account → AI connections.'}
           </p>
         </details>
         {oauth && !notebook && (
@@ -377,7 +378,6 @@ export function SetupGuide({
             className="textlink"
             onClick={() => {
               choosePlain(!promptOnly)
-              show(false)
             }}
           >
             {promptOnly ? 'Switch to MCP setup' : 'Use a prompt without connecting'} <ArrowRight size={14} />
@@ -455,7 +455,8 @@ export function Policy({ path }: { path: string }) {
       <Page title="Your study record">
         <p>
           grademy is an open-source study service. This notice covers the hosted beta operated by the grademy
-          maintainers. Self-hosted operators control their own copies.
+          maintainers. The hosted beta is for adults aged 18 and over. Self-hosted operators control their own
+          copies.
         </p>
         <h2>What we keep</h2>
         <p>

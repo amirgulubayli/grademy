@@ -1,0 +1,89 @@
+# Percentages and the changing whole
+
+An original grademy learning guide for secondary maths
+
+## What you’ll learn
+
+By the end you should be able to recognise the same share as a fraction, decimal or percentage, find a percentage of an amount, work backwards from a sale price and explain why two equal percentage changes can leave you with less than you started with.
+
+Before you begin, check that you can divide by four, multiply by a decimal and read a fraction as a division. If dividing decimals is tricky, use the equivalent fraction first.
+
+## 1. Connect the dots
+
+A percentage tells you how many parts there are for every hundred. To turn a fraction into a percentage, divide the top number by the bottom number, then multiply the result by 100.
+
+Three of every four seats are taken. Picture four equal blocks.
+
+[ taken ] [ taken ] [ taken ] [ empty ]
+
+Each block is one quarter of all the seats. One quarter of 100 is 25. Three quarters give 3 × 25 = 75.
+
+3/4 = 3 ÷ 4 = 0.75 = 75%
+
+The whole is all four blocks. If someone asks what share is empty, the answer changes to 25%.
+
+## 2. Build from an easy percentage
+
+A jacket costs £80. What is 30% of its price?
+
+10% is one tenth. £80 ÷ 10 = £8.
+30% is three tenths. 3 × £8 = £24.
+Check it a second way. 0.30 × £80 = £24.
+
+If the jacket is reduced by 30%, £24 is the saving. The new price is £80 − £24 = £56.
+
+## 3. Spot the mistake
+
+A shop takes 25% off an £80 jacket. A learner writes “£80 − £25 = £55”.
+
+The subtraction is accurate. The mistake comes earlier, when 25% was treated as £25. A quarter of £80 is £20. The sale price is £60.
+
+A useful check is to ask what 100% represents before choosing an operation. Here it is the £80 original price.
+
+## 4. Work backwards
+
+A bike costs £72 after a 20% reduction. Find its original price.
+
+The original price is 100%. The sale price represents 80% of it.
+
+80% = £72
+10% = £72 ÷ 8 = £9
+100% = 10 × £9 = £90
+
+Equivalently, divide £72 by 0.8. Check that 20% of £90 is £18, so £90 − £18 = £72.
+
+Adding 20% to £72 gives £86.40. That calculation takes 20% of the smaller amount. It uses the wrong whole.
+
+## 5. Teach it back
+
+Start with 100. Increase it by 50%, then reduce the result by 50%. Predict the end value before reading on.
+
+The first change adds half of 100, giving 150. The second change subtracts half of 150, giving 75. You lose more than you gained because the second whole is larger.
+
+Explain it aloud to someone who thinks the two changes cancel. Point to the number that represents 100% at each step.
+
+## Independent practice
+
+Try these without looking back. For each one, write down what counts as the whole. Mark any question where you used a hint.
+
+1. A class finishes 7 of 20 problems. What percentage is complete?
+2. A £120 ticket is reduced by 15%. Find both the saving and the amount paid.
+3. The price after a 25% discount is £54. Find the original price. Show a check.
+4. A club has 200 members. Membership rises by 10%, then falls by 10%. Find the final number and explain why.
+5. A score rises from 60% to 75%. Find the increase in percentage points and the percentage increase relative to the old score.
+
+## Worked answers
+
+1. 7/20 = 35/100 = 35%. The whole is 20 problems.
+2. 10% of £120 is £12 and 5% is £6. Save £18 and pay £102.
+3. £54 is 75% of the full price. £54 ÷ 0.75 = £72. A quarter of £72 is £18, leaving £54.
+4. 200 × 1.10 = 220. Then 220 × 0.90 = 198. The first change adds 20 members and the second removes 22.
+5. The difference is 15 percentage points. Relative to the starting score, the increase is 15 ÷ 60 × 100 = 25%.
+
+## Next review
+
+If you mixed up the saving and the final amount, underline what the question asks for before retrying. If you used the wrong whole, draw a bar for 100% and label the known part.
+
+On a later day, solve a fresh problem with different numbers before checking your notes. Tell your tutor which step you did independently and where a hint helped.
+
+These examples and questions are original practice material. They do not come from an official exam paper.

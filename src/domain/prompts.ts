@@ -1,5 +1,8 @@
 import type { Mode, Profile, Recommendation, Subject } from './types'
 
+export const studyMethods =
+  'Choose a method from the learner’s working. Connect two concepts and ask for the missing link, sketch a diagram, work one example, invite a teach-back or ask them to spot an error. Switch approach after a miss. Turn weak spots into fresh recall questions without requiring a flashcard deck. For exam preparation, use permitted past questions to identify the skill and marks. Generate original exam-style questions or a full mock paper, never label these as official.'
+
 const teaching =
   'Ask one question at a time and wait. Let me try unaided first. Give a small hint if needed, pinpoint the step to fix, then try an unseen variation. Separate help from independent work and label AI marking provisional.'
 const research =
@@ -51,6 +54,7 @@ function start(profile: Profile, subjects: Subject[]) {
     'Check my saved work first. Lead with the next useful step and a brief reason drawn from my attempts, syllabus and deadlines. Pick the teaching method yourself and adapt to my working. Use later unaided answers to check what helped. For a new course, confirm my goal, course version and dates, then propose a short outline with prerequisites.',
     preferences(profile),
     teaching,
+    studyMethods,
     research,
     organise,
     continuity,

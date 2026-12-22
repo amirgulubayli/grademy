@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { fits, openBrowser, visit } from './browser-kit.mjs'
 
-test('Public journey from a deep link through both practice outcomes to a short setup', async (t) => {
+test('Landing, interactive teaching, sample progress, recall and notebook setup', async (t) => {
   const browser = await openBrowser(t)
   const { context, page, button, link, errors } = await visit(browser)
   const shot = async (label, fullPage = false) => {
@@ -20,30 +21,91 @@ test('Public journey from a deep link through both practice outcomes to a short 
     const chapter = page.locator('#how')
     await expect(chapter).toBeInViewport()
     await expect(chapter).toBeFocused()
-    await link('Try a question').click()
-    await expect(page.locator('#try')).toBeFocused()
-    await button('Give me a hint').click()
-    await button('8 N').click()
-    await expect(page.getByText('Correct with a hint')).toBeVisible()
-    await link('See the next lesson').click()
-    await expect(page.locator('#plan')).toContainText('without a hint')
-    await button('Try another').click()
-    await button('5 N').click()
-    await expect(page.getByText('Correct on your own')).toBeVisible()
-    await expect(page.locator('#plan')).toContainText('a door')
-    await button('Try another').click()
-    await button('4 N').click()
-    await expect(page.getByText('Needs another look')).toBeVisible()
-    await expect(page.locator('#plan')).toContainText('turning effect')
+    await link('Explore lesson modes').click()
+    const practice = page.locator('#try')
+    await expect(practice).toBeFocused()
+    await button('75%').click()
+    await expect(button('Try “Spot the error”')).toBeVisible()
     await button('Reset example').click()
-    await button('9 N').click()
-    await expect(page.getByText('Correct on your own')).toBeVisible()
-    await button('Try another').click()
-    await button('12 N').click()
-    await expect(page.locator('#plan')).toContainText('seesaw')
-    await page.getByText('Will it follow my curriculum?').click()
-    await expect(page.getByText(/official syllabus/)).toBeVisible()
-    await expect(page.getByRole('blockquote')).toHaveCount(1)
+    await button('Give me a hint').click()
+    await button('75%').click()
+    await expect(practice).toContainText('Correct with a hint')
+    await button('Try “Draw it”').click()
+    await expect(practice.getByRole('img')).toHaveAccessibleName('Three of five equal strips are shaded.')
+    await button('60%').click()
+    await expect(practice).toContainText('Correct on your own')
+    await button('Worked example').click()
+    await button('£30').click()
+    await expect(practice).toContainText('Have another look')
+    await button('Reset example').click()
+    await button('£24').click()
+    await expect(practice).toContainText('Correct on your own')
+    await button('Spot the error').click()
+    await button('Took off £25').click()
+    await expect(practice).toContainText('Correct on your own')
+    await button('Teach it back').click()
+    await button('Show one explanation').click()
+    await expect(practice).toContainText('The base changes.')
+    await button('Exam question').click()
+    await button('Show mark scheme').click()
+    await expect(practice).toContainText('£90')
+    await expect(page.locator('#progress')).toContainText('28 of 33')
+    await button('Day 7').click()
+    await expect(page.locator('#progress')).toContainText('15 of 17')
+    const slider = page.getByRole('slider')
+    await slider.press('Home')
+    for (let i = 1; i <= 14; i++) {
+      await expect(slider).toHaveAttribute('aria-valuetext', new RegExp('^Day ' + i + ', '))
+      if (i < 14) await slider.press('ArrowRight')
+    }
+    await expect(page.locator('#progress')).toContainText('Goal met')
+    for (const [name, phrase] of [
+      ['With a hint', 'still due'],
+      ['Missed it', 'Revisit'],
+      ['Recalled it', 'nine days'],
+    ]) {
+      await button(name).click()
+      await expect(page.locator('#recall').getByRole('status')).toContainText(phrase)
+    }
+    await expect(page.locator('#sharing')).toContainText('Teachers & tutors')
+    await expect(page.locator('main')).not.toContainText('18 and over')
+    await expect(page.locator('main')).not.toContainText('How your next chat might start')
+    await page.getByText('Will it follow my curriculum?', { exact: true }).click()
+    await expect(page.locator('#faq')).toContainText('official syllabus')
+    await page.goto('/#notebook')
+    await expect(page.locator('#notebook')).toBeFocused()
+    const downloading = page.waitForEvent('download')
+    await link('Download an example guide').click()
+    const example = await downloading
+    assert.equal(example.suggestedFilename(), 'grademy-percentages.md')
+    assert.deepEqual(await readFile(await example.path()), await readFile('public/percentages.txt'))
+    const format = page.getByLabel('NotebookLM format')
+    for (const name of [
+      'Quiz',
+      'Audio Overview',
+      'Video Overview',
+      'Flashcards',
+      'Infographic',
+      'Slide Deck',
+    ]) {
+      await format.selectOption(name)
+      await button('View prompt').click()
+      const guide = await page.getByLabel('Suggested prompt').inputValue()
+      assert.ok(guide.includes(name) && guide.includes('Learning guide in Markdown'))
+      await button('Copy guide prompt').click()
+      await expect
+        .poll(async () =>
+          (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n'),
+        )
+        .toBe(guide)
+      await button('Hide prompt').click()
+    }
+    await link('See all steps').click()
+    await expect(button('NotebookLM')).toHaveAttribute('aria-pressed', 'true')
+    await expect(format).toHaveValue('Slide Deck')
+    await expect(page.getByText('Start in ChatGPT or Claude')).toBeVisible()
+    await page.goto('/privacy')
+    await expect(page.locator('main')).toContainText('18 and over')
     await page.goto('/')
     for (const [width, height, scheme] of [
       [1280, 900, 'light'],
@@ -59,9 +121,14 @@ test('Public journey from a deep link through both practice outcomes to a short 
       await link('How it works').focus()
       await page.keyboard.press('Enter')
       await expect(chapter).toBeInViewport()
-      await link('See the next chat').click()
-      await expect(page.locator('#plan')).toBeInViewport()
-      await link('Choose your AI').click()
+      await link('Explore lesson modes').click()
+      await expect(page.locator('#try')).toBeInViewport()
+      await button('Spot the error').click()
+      await button('Added the discount').click()
+      await fits(page, 'lesson feedback ' + width)
+      await button('View prompt').click()
+      await fits(page, 'guide prompt ' + width)
+      await link('Get Started').click()
       await button('Copy the prompt').waitFor()
       await expect(page.getByLabel('Suggested prompt')).toHaveCount(0)
       await shot('connect-' + width, true)

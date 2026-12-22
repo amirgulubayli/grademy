@@ -166,8 +166,7 @@ export function SignIn({ onUser }: { onUser: (user: Profile, isNew: boolean) => 
               <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
                 <option value="student">I’m studying</option>
                 <option value="parent">I’m a parent</option>
-                <option value="tutor">I’m a tutor</option>
-                <option value="teacher">I’m a teacher</option>
+                <option value="teacher">I’m a teacher or tutor</option>
               </select>
             </label>
             <label className="tick">

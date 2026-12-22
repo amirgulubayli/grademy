@@ -26,7 +26,11 @@ https://grademy.io/mcp
 
 **Gemini.** On the [Gemini setup page](https://grademy.io/setup?ai=Gemini), choose **Copy the prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Use a prompt without connecting**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
 
-**NotebookLM / Gemini Notebook.** Open **Subjects → a subject → Study summary**. Preview and copy or download the Markdown. Add it to your notebook as a source. Google also offers a [separate Notebook MCP server](https://developers.google.com/notebook/docs/mcp) for clients with the required Google setup. If your assistant has both connections, use **Copy transfer prompt** under the [NotebookLM instructions](https://grademy.io/setup?ai=NotebookLM). Review both the source and the notebook before sending. Each export is a snapshot.
+**NotebookLM / Gemini Notebook.** Start in ChatGPT or Claude, or use Gemini. Choose a format on the [NotebookLM setup page](https://grademy.io/setup?ai=NotebookLM). Copy the prompt into your usual tutor chat and provide materials for one course. With your approval a connected tutor can use the course outline and recent work. For a plain chat, include only what you choose from **Subjects → a subject → Study summary**.
+
+Review the full learning guide and check its examples against your materials. In NotebookLM, choose **Add sources** and paste the guide. In **Studio**, customise the chosen format with the separate prompt. Keep the original readings available as sources where possible. Quiz results stay in NotebookLM. Bring back any questions, attempts and hints you want to discuss or record in History.
+
+If your assistant is already connected to both services, **Copy transfer prompt** can help it add the guide using [Google’s separate Notebook MCP server](https://developers.google.com/notebook/docs/mcp). Check the guide and selected notebook before approving the transfer. Each export is a snapshot.
 
 **Returning from an unconnected chat.** Ask for the topic, your attempt, hints and the next question. In **History → Sessions → Paste a recap**, select the subject and source and review the text before saving. grademy records the recap as a lesson. To continue one exact question, open the saved entry and choose **Continue in a different AI**.
 
@@ -69,7 +73,7 @@ Preview the topics before starting. The timed clock keeps running when you leave
 
 In Sharing, choose a recipient type, item and duration. Preview the disclosure and create a one-use invitation. Send it through the device share menu or copy the link. The recipient requests access, then the sender checks the account ID and approves it. Invitations have a 24-hour claim window. Access can be revoked earlier.
 
-Friends see a frozen check count. Family members see live counts for the chosen subject. Tutors see one selected completed question and can suggest a next step. Teachers can create classes, assign work and respond to submissions. Leaving a class removes its associated submissions and feedback. A role label gives no automatic access.
+Friends see a frozen check count. Family members see live counts for the chosen subject. Choose **Teacher or tutor** for one teaching workspace. In **Learners**, review an individually shared answer and suggest a next step. In **Classes** and **Assignments**, invite learners, set work and respond to submissions. An invitation for an individual answer does not enrol anyone in a class. Leaving a class removes its associated submissions and feedback. A role label gives no automatic access.
 
 ## Moving your record
 

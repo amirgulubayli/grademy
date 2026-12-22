@@ -1,271 +1,832 @@
-.chapter,
-.marketing .faq,
-.last-action {
-  max-width: 984px;
+.marketing {
+  --air: clamp(50px, 6.5vw, 94px);
+  --green: var(--good);
+  --rule: var(--fine);
+  --muted-ink: var(--dim);
+  --grid: var(--fine);
+  --sketch: #211f1c;
+}
+.marketing .chapter {
+  max-width: 1016px;
   margin-inline: auto;
-  padding: clamp(52px, 6vw, 80px) 0;
+  padding-block: var(--air);
   border-top: 1px solid var(--fine);
 }
-.chapter h2,
-.marketing .faq h2,
-.last-action h2 {
-  font-size: clamp(29px, 3.2vw, 42px);
-  font-weight: 875;
-  letter-spacing: -0.038em;
-  line-height: 1.1;
-}
-.chapter p,
-.last-action p {
-  color: var(--dim);
-  line-height: 1.6;
-}
-.chapter:focus,
-.faq:focus {
+.marketing :is(.chapter, #exams):focus {
   outline: none;
 }
-.chapter .textlink,
-.last-action .textlink {
-  gap: 7px;
+.marketing .chapter h2 {
+  font-size: clamp(26px, 3.21vw, 41px);
+  line-height: 1.13;
+  letter-spacing: -0.042em;
+  font-weight: 885;
+  text-wrap: balance;
 }
-.how {
+.marketing .chapter h2 span {
+  color: var(--coral);
+}
+.marketing .chapter p {
+  color: var(--dim);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.marketing .chapter :is(h2, h3) + p {
+  margin-top: 1em;
+}
+.marketing .chapter p + p {
+  margin-top: 0.68em;
+}
+.marketing .chapter h3 {
+  font-weight: 870;
+  font-size: clamp(17px, 1.86vw, 23px);
+  letter-spacing: -0.031em;
+  line-height: 1.24;
+  text-wrap: balance;
+}
+.marketing .cost {
+  margin-top: 1.4em;
+  font-size: 0.95em;
+  font-weight: 730;
+  color: var(--dim);
+}
+.marketing .quick-setup {
+  margin-top: 0;
+}
+.marketing .how {
+  padding-block: calc(var(--air) * 0.6) calc(var(--air) * 0.8);
   text-align: center;
-  margin-top: 14px;
-  padding-top: 48px;
 }
 .how-steps {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: clamp(20px, 5vw, 66px);
-  margin-top: 32px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5%;
+  margin-top: clamp(23px, 2.5vw, 33px);
 }
 .story-art {
-  width: 103px;
-  height: 80px;
-  margin-bottom: 16px;
+  display: block;
+  width: clamp(78px, 8.5vw, 109px);
+  margin: 0 auto 1.04em;
 }
-.how-steps h3 {
-  font-size: clamp(19px, 1.9vw, 23px);
-  font-weight: 850;
+.marketing .how-steps h3 + p {
+  margin-top: 0.56em;
+  line-height: 1.55;
+  font-size: 0.96em;
 }
-.how-steps p {
-  margin-top: 10px;
-  font-size: 15px;
+.marketing .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  column-gap: 8%;
 }
-.how-steps article {
+.marketing .pair p {
+  font-size: clamp(14px, 1.45vw, 17px);
+  max-width: 44ch;
+}
+.marketing .pair.reverse > div {
+  grid-area: 1/2;
+}
+.marketing .pair.reverse figure {
+  grid-area: 1/1;
+}
+.marketing .pair > div > p + .textlink {
+  margin-top: 0.8em;
+}
+.illustration {
+  display: block;
+  width: min(100%, 428px);
+  height: auto;
+  overflow: visible;
+  margin: auto;
+  --ink: var(--sketch);
+}
+.marketing .pen {
+  font:
+    650 21px/1 Caveat,
+    cursive;
+  fill: var(--ink);
+}
+.marketing .pen[fill] {
+  fill: var(--good);
+}
+.marketing .two-stories {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  position: relative;
+  gap: 12%;
+  padding-block: calc(var(--air) * 0.89);
+}
+.two-stories:before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--air) * 0.85) auto calc(var(--air) * 0.85) 50%;
+  width: 1px;
+  background: var(--fine);
+}
+.two-stories .illustration {
+  width: clamp(152px, 17vw, 220px);
+  margin: 0 0 1.6em -0.75em;
+}
+.marketing .two-stories h2 {
+  font-size: clamp(24px, 2.9vw, 37px);
+  margin-bottom: 0.55em;
+}
+.marketing .two-stories p {
+  font-size: clamp(14px, 1.4vw, 16.5px);
+}
+.marketing .goals,
+.marketing .recall,
+.marketing .sharing {
+  grid-template-columns: 43fr 51fr;
+  gap: 6%;
+}
+.marketing .goals {
+  padding-block: calc(var(--air) * 0.8);
+}
+.marketing .sample-label {
+  font-weight: 780;
+  color: var(--muted-ink);
+  font-size: 0.85em;
+  margin-top: 1.8em;
+}
+.marketing .metrics div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding-inline: clamp(12px, 1.56vw, 23px);
+  border-inline-start: 1px solid var(--rule);
+}
+.marketing .metrics div:first-child {
+  padding-left: 0;
+  border: 0;
+}
+.marketing .metrics div:last-child {
+  padding-right: 0;
+}
+.marketing .metrics dt {
+  font-size: clamp(11px, 1.1vw, 14px);
+  font-weight: 730;
+  color: var(--muted-ink);
+  line-height: 1.35;
+}
+.marketing .metrics dd {
+  font-size: clamp(21px, 2.66vw, 34px);
+  font-weight: 890;
+  line-height: 1.25;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.marketing .goal-head,
+.marketing .fig-note {
+  justify-content: space-between;
+  gap: 8px;
+}
+.marketing .goal-head h3 {
+  font-size: clamp(15px, 1.57vw, 19px);
+  letter-spacing: -0.02em;
+}
+.marketing .achieved {
+  color: var(--green);
+  font:
+    700 clamp(19px, 2vw, 26px)/1 Caveat,
+    cursive;
+  white-space: nowrap;
+  transform: rotate(-4deg);
+  text-align: center;
+}
+.marketing .achieved:not(.pending):after {
+  content: '';
+  width: 0.51em;
+  height: 0.25em;
+  margin-left: 0.27em;
+  margin-bottom: 0.2em;
+  border-left: 2px solid;
+  border-bottom: 2px solid;
+  display: inline-block;
+  transform: rotate(-46deg);
+}
+.marketing .pending {
+  color: var(--muted-ink);
+}
+.marketing .plot {
+  height: clamp(127px, 17.7vw, 203px);
+  position: relative;
+  margin: 1.1em auto 0.76em;
+}
+.marketing .plot svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+.marketing .graph-labels {
+  font:
+    700 14px Nunito,
+    sans-serif;
+  fill: var(--muted-ink);
+}
+.marketing .plot input[type='range'] {
+  appearance: none;
+  position: absolute;
+  inset: 0 2% 12% 3.1%;
+  width: 94.9%;
+  height: 88%;
+  opacity: 0;
+  margin: 0;
+  padding: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.marketing .plot input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 100px;
+}
+.marketing .plot input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 100px;
+}
+.marketing .plot:has(input[type='range']:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: 5px;
+}
+.marketing .fig-note {
+  border-top: 1px solid var(--rule);
+  padding-top: 0.6em;
+  font-size: clamp(11px, 1.13vw, 14px);
+  font-weight: 730;
+}
+.marketing .picker {
+  gap: 0.8em;
+  flex: none;
+}
+.marketing .picker button {
+  appearance: none;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 5px 0 3px;
+  font-weight: 830;
+  color: var(--muted-ink);
+  white-space: nowrap;
+}
+.marketing .picker button[aria-pressed='true'] {
+  border-color: var(--coral);
+  color: var(--ink);
+}
+.marketing .picker button:hover {
+  color: var(--green);
+}
+.marketing .metrics {
+  display: flex;
+  gap: 0;
+  margin: 0.45em 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.marketing .metrics dd {
+  margin: 0;
+}
+.marketing .picker {
+  display: flex;
+}
+.marketing .schedule {
+  text-align: center;
+}
+.schedule figcaption {
+  font-size: clamp(14px, 1.45vw, 18px);
+  font-weight: 860;
+  letter-spacing: -0.018em;
+}
+.schedule svg {
+  display: block;
+  overflow: visible;
+  width: 100%;
+  margin: 0.38em auto 0.45em;
+}
+.schedule .pen {
+  font-size: 24px;
+  font-weight: 710;
+}
+.outcomes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(13px, 2.25vw, 29px);
+}
+.marketing .outcomes button {
+  font-weight: 780;
+  font-size: clamp(13px, 1.32vw, 16px);
+  color: var(--dim);
+  padding: 0.43em 0.1em;
+  border-bottom: 2px solid transparent;
+}
+.marketing .outcomes button:hover {
+  color: var(--good);
+}
+.marketing .outcomes [aria-pressed='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--coral);
+}
+.marketing .schedule p {
+  max-width: 100%;
+  margin: 0.82em auto 0;
+  font-size: clamp(13px, 1.14vw, 14px);
+  line-height: 1.45;
+  min-height: 2.9em;
+  text-wrap: balance;
+}
+.marketing .connections,
+.marketing .modes,
+.marketing .last-action {
+  text-align: center;
+}
+.marketing :is(.connections, .modes, .last-action) > p {
+  max-width: 66ch;
+  margin-inline: auto;
+  text-wrap: balance;
+}
+.provider-grid {
+  margin: clamp(28px, 3.55vw, 46px) auto 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  column-gap: 3%;
+  align-items: start;
+}
+.provider-grid a {
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 0.64em;
+  text-decoration: none;
+  line-height: 1.3;
 }
-.how-steps a {
-  margin-top: auto;
-  padding-top: 12px;
+.provider-grid img {
+  display: block;
+  width: clamp(29px, 3.12vw, 39px);
+  height: auto;
 }
-.try-lesson {
-  display: grid;
-  grid-template-columns: 1fr 1.18fr;
+.provider-grid a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.provider-grid strong {
+  display: inline-flex;
+  gap: 6px;
   align-items: center;
-  gap: clamp(38px, 7vw, 105px);
+  font-size: 1.16em;
+  letter-spacing: -0.02em;
+  font-weight: 875;
 }
-.pitch > p {
-  margin-top: 19px;
-}
-.ink-label {
-  font-weight: 810;
-  margin-bottom: 15px;
-  color: var(--good);
-  font-size: 15px;
-}
-.next-lesson {
-  margin-top: 28px;
-  padding-left: 17px;
-  border-left: 3px solid var(--coral);
-  font-size: 15px;
-}
-.next-lesson p {
-  margin-top: 4px;
-  line-height: 1.45;
-}
-.exercise {
-  background: var(--surface);
-  border-radius: 16px;
-  padding: clamp(20px, 3vw, 34px);
-  gap: 14px;
-  box-shadow:
-    0 6px 24px #5326000d,
-    0 1px 3px #41250016;
-}
-.exercise > .apart:first-child {
-  font-size: 14px;
-}
-.exercise > .apart:first-child small {
-  text-align: right;
-}
-.exercise h3 {
-  font-size: clamp(20px, 1.9vw, 24px);
-}
-.exercise > svg {
-  width: 100%;
-  max-width: 420px;
-  margin-inline: auto;
-  overflow: visible;
-}
-.exercise .choices {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-.exercise .choices button {
-  font-size: 16px;
-  opacity: 1;
-  gap: 4px;
-  padding: 4px;
-}
-.exercise .choices button:has(svg) {
-  color: var(--good);
-  border-color: var(--good);
-  background: color-mix(in srgb, var(--leaf) 9%, transparent);
-}
-.exercise .choices button[aria-pressed='true']:not(:has(svg)) {
-  color: var(--error);
-  border-color: var(--coral);
-}
-.explanation {
-  font-size: 15px;
-}
-.explanation b {
-  color: var(--ink);
-}
-.try-lesson {
-  padding-bottom: clamp(20px, 3vw, 36px);
-}
-.next-example {
-  max-width: 760px;
-  text-align: center;
-  margin: 0 auto;
-  padding: 26px 12px clamp(48px, 6vw, 74px);
-  scroll-margin-top: 40px;
-}
-.next-example:focus {
-  outline: none;
-}
-.next-example figcaption {
-  display: flex;
-  align-items: baseline;
-  gap: 6px 10px;
-  justify-content: center;
-  flex-wrap: wrap;
+.provider-grid span {
   color: var(--dim);
-  font-size: 14px;
-}
-.next-example .ink-label {
-  margin: 0;
-}
-.next-example blockquote {
-  margin: 12px auto 0;
-  font:
-    600 clamp(26px, 2.6vw, 34px)/1.23 Caveat,
-    cursive;
+  font-size: clamp(13px, 1.24vw, 15px);
+  font-weight: 640;
+  line-height: 1.45;
   text-wrap: balance;
 }
-.next-example .underline {
-  width: 120px;
-  height: 14px;
-  margin-top: 8px;
+.marketing .recipients p {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: 0.69em 32% 1fr;
+  gap: 0.7em;
+  line-height: 1.42;
+  font-size: 0.94em;
+  padding: 1em 0;
+  margin: 0;
 }
-.last-action {
+.recipients p + p {
+  border-top: 1px solid var(--fine);
+}
+.recipients strong {
+  font-weight: 850;
+  color: var(--ink);
+}
+.recipients p:before {
+  content: '';
+  background: var(--coral);
+  width: 0.68em;
+  height: 0.68em;
+}
+.recipients p:nth-child(2):before {
+  background: var(--leaf);
+}
+.recipients p:nth-child(3):before {
+  background: var(--iris);
+}
+.marketing .last-action .row {
+  margin-top: 1.6em;
+  justify-content: center;
+}
+.last-action .row a {
+  min-height: 48px;
+  border-radius: 10px;
+  padding: 12px 19px;
+  font-size: 16px;
+}
+.lesson-demo {
+  display: grid;
+  grid-template-columns: 32fr 60fr;
+  gap: 8%;
+  margin: clamp(30px, 4vw, 54px) auto 0;
+  align-items: center;
+  text-align: left;
+  max-width: 904px;
+}
+.mode-choices {
+  display: grid;
+  align-content: start;
+}
+.mode-choices button {
+  justify-content: flex-start;
+  gap: 0.75em;
+  font-weight: 750;
+  font-size: clamp(14px, 1.45vw, 17px);
+  padding: 1em 0.18em;
+  border-bottom: 1px solid var(--fine);
+  color: var(--dim);
+  text-align: left;
+}
+.mode-choices button:first-child {
+  border-top: 1px solid var(--fine);
+}
+.mode-choices button svg:last-child {
+  margin-left: auto;
+  opacity: 0;
+}
+.mode-choices button:is([aria-pressed='true'], :hover) {
+  color: var(--ink);
+}
+.mode-choices button[aria-pressed='true'] {
+  border-color: var(--coral);
+  font-weight: 900;
+}
+.mode-choices button[aria-pressed='true'] svg:last-child {
+  opacity: 1;
+}
+.mode-choices button[aria-pressed='true'] svg:first-child {
+  color: var(--focus);
+}
+.marketing .demo-work {
   text-align: center;
 }
-.last-action p {
-  max-width: 610px;
-  margin: 18px auto 16px;
+.demo-work small {
+  font-weight: 780;
+  font-size: 0.93em;
 }
-.last-action .row {
+.pen-line {
+  font:
+    700 clamp(34px, 4.2vw, 52px)/1.12 Caveat,
+    cursive;
+  transform: rotate(-3deg);
+  width: max-content;
+  max-width: 100%;
+  margin: 0.5em auto 0.6em;
+  letter-spacing: -0.03em;
+}
+.pen-line:after {
+  content: '';
+  display: block;
+  height: 0.2em;
+  background: #ffd86787;
+  transform: rotate(1deg);
+  margin-top: -0.26em;
+  border-radius: 45% 30% 70% 18%;
+}
+.strips {
+  width: min(68%, 280px);
+  display: block;
+  margin: 1.3em auto;
+}
+.marketing .demo-work h3 {
+  font-size: clamp(18px, 1.72vw, 22px);
+  line-height: 1.36;
+  margin: 0 auto 0.68em;
+  max-width: 40ch;
+}
+.demo-work .answers {
+  display: flex;
   justify-content: center;
-  gap: 18px;
+  gap: clamp(12px, 3vw, 32px);
 }
-.last-action {
-  padding-bottom: 80px;
+.answers button {
+  min-width: 3em;
+  border-bottom: 2px solid var(--fine);
+  font-weight: 850;
+  font-size: 1.06em;
 }
-.last-action .solid.coral {
-  padding-inline: 22px;
-  min-height: 48px;
+.answers button:is(:hover, [aria-pressed='true']) {
+  border-color: var(--focus);
 }
-@media (max-width: 760px) {
-  .chapter,
-  .marketing .faq,
-  .last-action {
-    max-width: 560px;
+.answers button[aria-pressed='true'] {
+  opacity: 1;
+}
+.demo-work .textlink {
+  margin-top: 6px;
+}
+.demo-work .ask-hint {
+  color: var(--dim);
+}
+.demo-work button + .ask-hint {
+  margin-left: 18px;
+}
+.marketing .demo-work p {
+  font-size: 0.92em;
+  max-width: 50ch;
+  margin: 0.95em auto 0;
+}
+.demo-work strong {
+  color: var(--ink);
+}
+.demo-next {
+  justify-content: center;
+}
+
+@media (max-width: 855px) {
+  .marketing .chapter {
+    font-size: 14px;
+  }
+  .marketing .pair {
+    column-gap: 6%;
+  }
+  .how-steps {
+    gap: 3%;
+  }
+  .marketing .metrics div {
+    padding-inline: 1.25vw;
+  }
+  .marketing .metrics div:first-child {
+    padding-left: 0;
+  }
+  .marketing .metrics div:last-child {
+    padding-right: 0;
+  }
+  .marketing .fig-note {
+    font-size: 12px;
+  }
+  .marketing .top nav {
+    gap: 2.3vw;
+  }
+  .marketing .top .brand {
+    font-size: 24px;
+  }
+  .marketing .top .solid {
+    padding-inline: 10px;
+  }
+  .marketing .last-action .row a {
+    font-size: 14px;
+    padding: 11px 13px;
+  }
+  .lesson-demo {
+    gap: 6%;
+    grid-template-columns: 34fr 60fr;
+  }
+  .notebook-guide .row {
+    gap: 4px 12px;
+  }
+}
+@media (max-width: 720px) {
+  .marketing .top nav a:not(:first-child) {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .marketing {
+    --air: 44px;
+  }
+  .marketing .chapter {
+    font-size: 15px;
+    padding-inline: 6px;
+  }
+  .marketing .chapter h2 {
+    font-size: clamp(26px, 7.25vw, 32px);
+  }
+  .marketing .chapter h3 {
+    font-size: 18px;
+  }
+  .marketing .chapter p,
+  .marketing .pair p,
+  .marketing .two-stories p {
+    max-width: 100%;
+    font-size: 15px;
+    line-height: 1.58;
+  }
+  .marketing .how {
+    padding-block: var(--air);
   }
   .how-steps {
     grid-template-columns: 1fr;
-    gap: 23px;
-    margin-top: 30px;
+    gap: 25px;
+    text-align: left;
+    margin-top: 25px;
   }
   .how-steps article {
     display: grid;
-    grid-template-columns: 72px 1fr;
+    grid-template-columns: 20% 1fr;
+    gap: 4%;
     align-items: start;
-    gap: 4px 16px;
-    text-align: left;
   }
-  .how-steps article > * {
-    grid-column: 2;
-  }
-  .how-steps .story-art {
-    grid-column: 1;
-    grid-row: 1/4;
+  .story-art {
     width: 100%;
-    height: auto;
+    max-width: 90px;
+    margin: 0;
   }
-  .how-steps article a {
-    justify-self: start;
-    padding-top: 0;
-    min-height: 38px;
+  .marketing .how-steps h3 + p {
+    font-size: 14px;
+    margin-top: 5px;
   }
-  .how-steps p {
-    margin-top: 3px;
+  .marketing .pair,
+  .marketing .two-stories,
+  .lesson-demo {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
   }
-  .try-lesson {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+  .marketing .pair.reverse figure,
+  .marketing .pair figure:has(.illustration) {
+    order: -1;
+    margin: 0 auto 24px;
+    width: 100%;
   }
-  .pitch > p {
-    margin-top: 14px;
+  .marketing .illustration {
+    width: min(75vw, 302px);
   }
-  .next-lesson {
-    margin-top: 19px;
+  .marketing .two-stories .illustration {
+    width: min(57vw, 217px);
+    margin: 0 auto 22px;
   }
-}
-@media (max-width: 500px) {
-  .chapter,
-  .marketing .faq,
-  .last-action {
-    padding: 40px 4px;
+  .two-stories:before {
+    display: none;
   }
-  .how-steps article {
-    grid-template-columns: 58px 1fr;
-    gap: 4px 12px;
+  .two-stories section + section {
+    margin-top: var(--air);
+    border-block-start: 1px solid var(--fine);
+    padding-top: var(--air);
   }
-  .how-steps p {
+  .marketing .recall .schedule {
+    margin: 27px auto 0;
+    width: min(100%, 405px);
+  }
+  .schedule figcaption {
+    font-size: 16px;
+  }
+  .marketing .outcomes button {
     font-size: 14px;
   }
-  .how-steps h3 {
-    font-size: 19px;
+  .marketing .schedule p {
+    font-size: 13px;
   }
-  .exercise {
-    padding: 19px 14px;
+  .provider-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px 14px;
+    margin-top: 32px;
   }
-  .exercise > .apart:first-child small {
-    max-width: 12ch;
+  .provider-grid strong {
+    font-size: 1.08em;
   }
-  .chapter .pitch > p {
+  .provider-grid a {
+    gap: 6px;
+  }
+  .desktop {
+    display: none;
+  }
+  .marketing .goals > div + div,
+  .marketing .recipients,
+  .marketing .notebook-guide {
+    margin-top: 26px;
+  }
+  .marketing .metrics div {
+    padding-inline: clamp(12px, 4.4vw, 34px);
+  }
+  .marketing .metrics dd {
+    font-size: clamp(24px, 7vw, 31px);
+  }
+  .marketing .metrics dt {
+    font-size: 12px;
+  }
+  .marketing .plot {
+    height: clamp(122px, 34vw, 202px);
+  }
+  .marketing .goal-head h3 {
+    font-size: 16px;
+  }
+  .marketing .recipients p {
+    font-size: 14px;
+    margin: 0;
+  }
+  .marketing .last-action .row {
+    gap: 8px;
+  }
+  .marketing .cost {
+    font-size: 14px;
+    text-wrap: balance;
+  }
+  .mode-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 4%;
+    margin-bottom: 30px;
+  }
+  .mode-choices button {
+    padding: 0.76em 0.05em;
+    gap: 0.4em;
+    font-size: clamp(12px, 3.6vw, 15px);
+    letter-spacing: -0.02em;
+  }
+  .mode-choices button svg:first-child {
+    width: 1.1em;
+  }
+  .mode-choices button svg:last-child {
+    display: none;
+  }
+  .mode-choices button:nth-child(2) {
+    border-top: 1px solid var(--fine);
+  }
+  .marketing .demo-work p {
+    font-size: 14px;
+  }
+  .demo-work .answers {
+    gap: 17px;
+  }
+  .answers button {
     font-size: 15px;
   }
-  .chapter.try-lesson {
-    padding-bottom: 10px;
-  }
-  .exercise > .apart .textlink {
+  .demo-work .textlink {
     font-size: 13px;
-    gap: 4px;
+  }
+  .demo-work button + .ask-hint {
+    margin-left: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .marketing .chapter {
+    padding-inline: 0;
+  }
+  .marketing .chapter p,
+  .marketing .pair p {
+    font-size: 14px;
+  }
+  .marketing .fig-note {
+    font-size: 11px;
+  }
+  .marketing .metrics div {
+    padding-inline: 10px;
+  }
+  .marketing .last-action .row a {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  .provider-grid span {
+    font-size: 12.5px;
+  }
+  .marketing .schedule p {
+    font-size: 13px;
+  }
+  .mode-choices button {
+    gap: 0.35em;
+    font-size: 12px;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .illustration .pen:not([fill]) {
+    fill: var(--sketch);
+  }
+  .illustration .ink > path:first-child[opacity] {
+    stroke: var(--dim);
+  }
+  .pen-line:after {
+    background: #ffd86742;
+  }
+  .story-art {
+    --ink: #161615;
+    --paper: #fffefb;
+  }
+}
+
+.marketing .top .brand,
+.marketing .top .solid,
+.marketing .top nav a {
+  white-space: nowrap;
+}
+@media (max-width: 440px) {
+  .marketing .top .brand {
+    font-size: clamp(18px, 5.3vw, 23px);
+  }
+  .marketing .top nav a:first-child {
+    font-size: clamp(11px, 3.25vw, 13px);
+  }
+  .marketing .top .solid {
+    font-size: 12.5px;
+    padding-inline: 9px;
+  }
+  .marketing .partners {
+    gap: clamp(6px, 2vw, 10px);
+  }
+  .marketing .partners a {
+    font-size: clamp(10.5px, 3vw, 12.5px);
+    gap: 3px;
+    padding-inline: 0;
+  }
+  .marketing .partners img {
+    width: 1.2em;
+    height: 1.2em;
   }
 }
