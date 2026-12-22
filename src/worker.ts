@@ -1,6 +1,6 @@
 import { handle } from './server/app'
 import { oauth } from './server/oauth'
-import { edgeRequest, type TrustedEdge } from './server/edge'
+import { edgeRequest, gatewayError, type TrustedEdge } from './server/edge'
 
 declare const __GRADEMY_EDGE__: TrustedEdge | undefined
 
@@ -9,8 +9,7 @@ type Env = { DB: D1Database; ASSETS: Fetcher }
 export default {
   async fetch(incoming: Request, env: Env, execution: ExecutionContext) {
     const edge = await edgeRequest(incoming, __GRADEMY_EDGE__)
-    if (!edge)
-      return new Response('Unrecognised proxy.', { status: 403, headers: { 'Cache-Control': 'no-store' } })
+    if (!edge) return gatewayError(incoming)
     const req = edge.request
     const origin = new URL(req.url).origin
     return handle(req, {

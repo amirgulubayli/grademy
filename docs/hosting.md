@@ -56,6 +56,8 @@ The default Worker uses the request origin. With an external TLS proxy, configur
 
 Forward to the Worker over TLS with its own upstream host. Overwrite `X-Grademy-Edge` with the proxy token and `X-Grademy-Visitor` with the actual remote address. Strip caller-supplied proxy headers. Exclude headers, bodies, cookies and authorisation parameters from logs. Keep request bodies, query strings and multiple Set-Cookie headers intact. Forwarded requests with invalid credentials fail closed. Test OAuth and a passkey from the public origin and confirm the original Worker address still works independently. Keep the private build profile for subsequent deployments.
 
+Use a single IP address for `X-Grademy-Visitor`. The Worker also accepts `192.0.2.8:49152`, `[2001:db8::1]` and `[2001:db8::1]:49152`. It drops the port before applying rate limits. When a **verified** gateway omits the address, those requests share one rate limit per operation. If users encounter unexpected limits, check that the gateway is supplying an address. Malformed values and lists of addresses are rejected. The Worker never uses `X-Forwarded-For` as a fallback.
+
 ## Verify a release
 
 ```sh
