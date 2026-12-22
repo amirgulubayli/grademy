@@ -1,9 +1,10 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Profile, Subject } from '../domain/types'
 import { Doodles, Marker } from './Artwork'
-import { assistants, Brand, Mark, Copy, Prompt, homes } from './ui'
-import { repo, setupFor } from './setup'
+import { assistants, Brand, Mark, Copy, homes, count } from './ui'
+import { StudyStory } from './StudyStory'
+import { repo, setupFor, notebookTransfer } from './setup'
 import './site.css'
 
 export function Header({ profile, marketing = false }: { profile?: Profile | null; marketing?: boolean }) {
@@ -47,6 +48,18 @@ export function Footer() {
 }
 
 export function Landing({ profile }: { profile: Profile | null }) {
+  useEffect(() => {
+    function followSection() {
+      const id = location.hash.slice(1)
+      if (!['how', 'faq', 'plan', 'try'].includes(id)) return
+      const destination = document.getElementById(id)
+      destination?.focus({ preventScroll: true })
+      destination?.scrollIntoView({ block: 'start' })
+    }
+    followSection()
+    window.addEventListener('hashchange', followSection)
+    return () => window.removeEventListener('hashchange', followSection)
+  }, [])
   const [copied, setCopied] = useState(false)
   const { prompt, oauth } = setupFor('ChatGPT')
   return (
@@ -66,8 +79,8 @@ export function Landing({ profile }: { profile: Profile | null }) {
               </span>
             </h1>
             <p className="lede">
-              One personal tutor across your favourite AI tools. <br />
-              Keep your lessons, deadlines and progress together.
+              Turn your AI chat into a tutor that uses your saved answers, hints and deadlines to decide what
+              to teach you next.
             </p>
             <div className="actions">
               <a href="/setup" className="solid coral">
@@ -103,37 +116,9 @@ export function Landing({ profile }: { profile: Profile | null }) {
               ))}
             </div>
           </section>
-          <section id="how" className="example">
-            <h2>One lesson, two conversations.</h2>
-            <div className="conversation">
-              <div>
-                <small>Monday · In ChatGPT</small>
-                <blockquote>“I can draw a tangent. How do I find its gradient?”</blockquote>
-                <p>You work through an example with a hint.</p>
-              </div>
-              <svg
-                viewBox="0 0 104 50"
-                aria-hidden="true"
-                fill="none"
-                stroke="var(--coral)"
-                strokeLinecap="round"
-                strokeWidth="2.6"
-              >
-                <path d="M4 41Q22 -2 44 22Q53 39 42 39C29 39 39 -8 93 38" strokeDasharray="6 5" />
-                <path d="M79 36L96 42L93 26" />
-              </svg>
-              <div>
-                <small>Thursday · In Claude</small>
-                <blockquote>“Let’s try a new curve. Can you find the gradient on your own?”</blockquote>
-                <p>Your tutor picks up the saved question and checks what you remember.</p>
-              </div>
-            </div>
-            <a className="textlink" href="/setup">
-              See how to switch assistants <ArrowRight size={16} />
-            </a>
-          </section>
-          <section id="faq" className="faq">
-            <h2>Before you get started</h2>
+          <StudyStory />
+          <section id="faq" className="faq" tabIndex={-1} aria-labelledby="faq-title">
+            <h2 id="faq-title">Before you get started</h2>
             <details>
               <summary>Do I need a paid AI plan?</summary>
               <p>
@@ -142,11 +127,27 @@ export function Landing({ profile }: { profile: Profile | null }) {
               </p>
             </details>
             <details>
+              <summary>What can my tutor do?</summary>
+              <p>
+                Ask for a syllabus from sources you trust, a worked example, a graph or an original practice
+                paper. The tutor uses the features available in your chat. Your grademy account keeps your
+                plan and the work you choose to save.
+              </p>
+            </details>
+            <details>
               <summary>How do I pick up where I left off?</summary>
               <p>
                 Connect each supported assistant to the same grademy account and ask it to check your latest
                 work. In a chat without a connection, copy a handover from History. You decide what to bring
                 across.
+              </p>
+            </details>
+            <details>
+              <summary>Can I use Gemini or NotebookLM?</summary>
+              <p>
+                Gemini supports custom connections on eligible accounts. Otherwise copy a summary from History
+                or add it as a notebook source. You can bring a recap back to grademy after studying.{' '}
+                <a href="/setup?ai=Gemini">See Google options</a>.
               </p>
             </details>
             <details>
@@ -166,6 +167,18 @@ export function Landing({ profile }: { profile: Profile | null }) {
                 or <a href={repo + '#run-locally'}>read the guide</a>.
               </p>
             </details>
+          </section>
+          <section className="last-action">
+            <h2>Start with one subject.</h2>
+            <p>Bring a question, a deadline or just the name of your course.</p>
+            <div className="row">
+              <a href="/setup" className="solid coral">
+                Set up your tutor <ArrowRight size={17} />
+              </a>
+              <a href={repo} className="textlink" rel="noreferrer" target="_blank">
+                Explore the source <ArrowUpRight size={15} />
+              </a>
+            </div>
           </section>
         </main>
         <Footer />
@@ -192,135 +205,160 @@ export function SetupGuide({
       (profile?.preferences.host && profile.preferences.host !== 'Other' && profile.preferences.host) ||
       selected(),
   )
-  const { portable, oauth, address, prompt } = setupFor(host, { profile, subjects })
+  const [promptOnly, choosePlain] = useState(false)
+  const [shown, show] = useState(false)
+  const { portable, oauth, address, prompt } = setupFor(host, { profile, subjects, promptOnly })
+  const start = profile ? '/app#progress' : '/app?intent=create&ai=' + host
+  const notebook = host === 'NotebookLM'
+  const canToggle = !notebook && (oauth || host !== 'Gemini')
+  function change(n: string) {
+    set(n)
+    show(false)
+    choosePlain(false)
+    if (!compact && location.pathname === '/setup') {
+      const url = new URL(location.href)
+      url.searchParams.set('ai', n)
+      history.replaceState(history.state, '', url)
+    }
+  }
   return (
     <div className={'setup-guide stack' + (compact ? ' compact' : '')}>
-      <div className="host-options" aria-label="Your AI">
+      <div className="host-options" role="group" aria-label="Your AI">
         {assistants.map((n) => (
-          <button key={n} aria-pressed={host === n} onClick={() => set(n)}>
+          <button key={n} aria-pressed={host === n} onClick={() => change(n)}>
             <Mark name={n} />
             {n}
           </button>
         ))}
       </div>
-      <div className="step">
-        <span>1</span>
-        <div className="stack">
-          <h3>{portable ? 'Try the tutor in ' + host : 'Paste this into ' + host}</h3>
-          {portable ? (
-            <p>
-              Copy the prompt into {host === 'NotebookLM' ? 'a notebook with your sources' : 'a new chat'}.
-              Tell it what you’re studying and how much time you have.
-            </p>
-          ) : oauth ? (
-            <p>
-              Copy the prompt and send it in a new chat. It includes the grademy MCP address. Your assistant
-              can guide you through setup. You approve access yourself.
-            </p>
-          ) : (
-            <p>
-              Ask {host} to help you connect a desktop MCP client to this laptop. Cloud chats can’t reach
-              localhost.
-            </p>
-          )}
-          <Prompt profile={profile} host={host} value={prompt} />
+      <div className="start-here" key={'start-' + host + String(portable)}>
+        <p>
+          {notebook
+            ? 'Paste into a notebook with your course sources.'
+            : 'Paste into a new ' + host + ' chat.'}
+        </p>
+        <div className="row">
+          <Copy label="Copy the prompt" value={prompt} onCopied={() => count(profile, 'copy_prompt')} />
+          <a className="textlink" href={homes[host]} target="_blank" rel="noreferrer">
+            Open {host} <ArrowUpRight size={15} />
+          </a>
         </div>
+        <button className="textlink view-prompt" aria-expanded={shown} onClick={() => show(!shown)}>
+          {shown ? 'Hide prompt' : 'View prompt'} <ChevronRight size={14} />
+        </button>
+        {shown && (
+          <textarea
+            aria-label="Suggested prompt"
+            rows={7}
+            readOnly
+            onFocus={(e) => e.currentTarget.select()}
+            value={prompt}
+          />
+        )}
       </div>
-      <div className="step">
-        <span>2</span>
-        <div className="stack">
-          <h3>
-            {portable
-              ? 'Carry your work between chats'
-              : oauth
-                ? 'Approve the connection'
-                : 'Connect on your laptop'}
-          </h3>
-          {!profile && (
-            <p>
-              <a href={'/app?intent=create&ai=' + host}>Create your free account</a> or{' '}
-              <a href="/app">sign in</a> to save your progress.
-            </p>
-          )}
-          {portable ? (
-            <p>
-              {host} works here with a copied prompt. At the end of the session, ask for the topic, your
-              answer, any hints and the next question. Save the summary from History. You can copy it to your
-              next chat at any time.
-            </p>
-          ) : !oauth ? (
-            <p>
-              This is a local installation. Create a connection key in Account → AI connections. Use the
-              address below with a desktop MCP client that accepts a bearer token. Keep the key out of chat.
-            </p>
-          ) : host === 'Claude' ? (
-            <p>
-              If you need to add it yourself, open Claude’s <b>Connectors</b> and choose{' '}
-              <b>+ Add → Add custom connector</b>. Paste the address below and check the name is grademy.
-              Choose OAuth with automatic registration (DCR). Sign in to grademy and review the permissions.
-            </p>
-          ) : (
-            <>
+      {host === 'Gemini' && oauth && !portable && (
+        <small>
+          Custom apps require a US personal account, age 18+, English and History on.{' '}
+          <a href="https://support.google.com/gemini/answer/17209137?hl=en" target="_blank" rel="noreferrer">
+            Check eligibility
+          </a>
+        </small>
+      )}
+      <div className="setup-help" key={host + String(portable)}>
+        {!portable && (
+          <details>
+            <summary>{oauth ? 'Connect manually via MCP' : 'Connect a desktop MCP client'}</summary>
+            <div className="stack">
+              <div className="server-url">
+                <code>{address}</code>
+                <Copy label="Copy address" value={address} variant="textlink" />
+              </div>
+              {!oauth ? (
+                <p>
+                  In Account → AI connections, create a key. Enter it only in the desktop client’s bearer
+                  token settings. Cloud chats cannot reach localhost.
+                </p>
+              ) : host === 'Gemini' ? (
+                <p>
+                  On the Gemini website, choose Settings → Connected Apps → Custom apps. Paste the address,
+                  choose Next and approve grademy access. Select @grademy in your chat.
+                </p>
+              ) : host === 'Claude' ? (
+                <p>
+                  Open Connectors → + Add → Add custom connector. Enter the address. Select OAuth with
+                  automatic registration, then sign in to grademy and review access.
+                </p>
+              ) : (
+                <p>
+                  Open{' '}
+                  <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer">
+                    ChatGPT Plugins
+                  </a>{' '}
+                  → + → Add custom MCP server. Enter grademy, “Personal study tutor” and the address. Choose
+                  OAuth with dynamic registration. Review the tools, install privately and select @grademy in
+                  a new chat.
+                </p>
+              )}
               <p>
-                If you need to add it yourself, open{' '}
-                <a href="https://chatgpt.com/plugins" rel="noreferrer" target="_blank">
-                  ChatGPT Plugins
-                </a>{' '}
-                and choose <b>+ → Add custom MCP server</b>. Name it grademy, describe it as a personal study
-                tutor and paste the address below. Choose OAuth with dynamic registration.
+                Ask “Use grademy to check my subjects.” Look for a successful <b>get_study_context</b> call.
+                An empty list is fine for a new account.
               </p>
-              <p>
-                Review the warning, choose <b>Create as a plugin</b> and check the tools. Install it for
-                yourself, then select <b>@grademy</b> in a new chat. Sign in to grademy when prompted and
-                review access.
-              </p>
-              <small>
-                Custom servers depend on your account and workspace. If the option is missing, try a lesson
-                and save the summary in History.
-              </small>
-            </>
-          )}
-          {!portable && (
-            <div className="server-url">
-              <code>{address}</code>
-              <Copy label="Copy address" value={address} />
             </div>
-          )}
-          {!portable && (
-            <p>
-              Ask “Use grademy to check my subjects.” Look for a successful <b>get_study_context</b> call. A
-              new account can return an empty list.
-            </p>
-          )}
-        </div>
-      </div>
-      <div className="step">
-        <span>3</span>
-        <div className="stack">
-          <h3>Say “Go, let’s get started.”</h3>
+          </details>
+        )}
+        {notebook && (
+          <details>
+            <summary>Bring your progress into NotebookLM</summary>
+            <div className="stack">
+              <p>
+                In grademy, open Subjects → a subject → Study summary. Review it, then copy it or download
+                Markdown. In Gemini Notebook (NotebookLM), choose Add sources.
+              </p>
+              <p>
+                If your assistant already has both MCP connections, ask it to add the approved summary as a
+                source.
+              </p>
+              <div className="row">
+                <Copy label="Copy transfer prompt" value={notebookTransfer} variant="textlink" />
+                <a
+                  className="textlink"
+                  href="https://developers.google.com/notebook/docs/mcp"
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  Google’s MCP guide <ArrowUpRight size={14} />
+                </a>
+              </div>
+            </div>
+          </details>
+        )}
+        <details>
+          <summary>{portable ? 'Save your session' : 'How progress is saved'}</summary>
           <p>
-            The tutor picks an approach for the task, from worked examples to diagrams, recall or exam
-            questions. Tell it when you need a different explanation. It uses the tools your assistant makes
-            available.
+            {portable
+              ? 'Ask for a recap. In grademy, go to History → Sessions → Paste a recap. Choose the subject and review it before saving.'
+              : 'Approve access in grademy. Ask your tutor to save your next step. After a confirmed save, any assistant connected to that account can pick it up. Revoke access in Account → AI connections.'}
           </p>
-          <p>
-            Ask for one project per subject and chats for lessons, practice and revision. Where a project
-            needs to be created manually, your tutor can give you the names and instructions to paste in.
-          </p>
-          <small>
-            Save only what you want to keep. A connected session can resume on another device after the
-            assistant confirms a save.
-          </small>
-        </div>
+        </details>
+        {canToggle && (
+          <button
+            className="textlink"
+            onClick={() => {
+              choosePlain(!promptOnly)
+              show(false)
+            }}
+          >
+            {promptOnly ? 'Switch to MCP setup' : 'Use a prompt without connecting'} <ArrowRight size={14} />
+          </button>
+        )}
       </div>
       {!compact && (
-        <div className="row">
-          <a className="solid" href={profile ? '/app#progress' : '/app?intent=create&ai=' + host}>
-            {profile ? 'Open Progress' : 'Create a free account'}
-            <ArrowRight size={16} />
+        <div className="apart setup-end">
+          <a className="textlink" href={start}>
+            {profile ? 'Open Progress' : 'Create a free account'} <ArrowRight size={14} />
           </a>
           <a className="textlink" href={repo + '#run-locally'}>
-            Run it yourself <ArrowUpRight size={16} />
+            Run locally <ArrowUpRight size={14} />
           </a>
         </div>
       )}
@@ -333,7 +371,7 @@ export function Setup({ profile }: { profile: Profile | null }) {
       <Header profile={profile} />
       <main className="reading">
         <h1>Where do you study?</h1>
-        <p className="dim">Start in the AI you already use. You can add another one later.</p>
+
         <SetupGuide profile={profile || undefined} initial={selected()} />
       </main>
       <Footer />

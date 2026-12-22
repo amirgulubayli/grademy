@@ -24,7 +24,11 @@ https://grademy-study.amirg-860.workers.dev/mcp
 
 **Check access.** Ask “Use grademy to check my subjects.” Look for a successful `get_study_context` call. An empty subject list is a valid result for a new account. If there is no tool call, the assistant has yet to verify access. You can still study and save a summary yourself.
 
-**Gemini, NotebookLM and other plain chats.** Use the host-specific setup prompt. For NotebookLM, start with the sources you added to the notebook. At the end ask for the objective, your last attempt, any help and the next unanswered question. Check that summary before saving it in **History → Add work**. For your next chat, open the entry and choose **Continue in a different AI**. These steps transfer the selected information manually.
+**Gemini.** On the [Gemini setup page](https://grademy-study.amirg-860.workers.dev/setup?ai=Gemini), choose **Copy the prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Use a prompt without connecting**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
+
+**NotebookLM / Gemini Notebook.** Open **Subjects → a subject → Study summary**. Preview and copy or download the Markdown. Add it to your notebook as a source. Google also offers a [separate Notebook MCP server](https://developers.google.com/notebook/docs/mcp) for clients with the required Google setup. If your assistant has both connections, use **Copy transfer prompt** under the [NotebookLM instructions](https://grademy-study.amirg-860.workers.dev/setup?ai=NotebookLM). Review both the source and the notebook before sending. Each export is a snapshot.
+
+**Returning from an unconnected chat.** Ask for the topic, your attempt, hints and the next question. In **History → Sessions → Paste a recap**, select the subject and source and review the text before saving. grademy records the recap as a lesson. To continue one exact question, open the saved entry and choose **Continue in a different AI**.
 
 **Desktop and local clients.** In the laptop app choose **Account → AI connections**, create a separate read-only or read-and-save connection key and store it in your client's credential settings. Select Streamable HTTP at `http://127.0.0.1:4173/mcp` with bearer authentication. Keep both kinds of key out of chat. A cloud assistant cannot reach a laptop’s loopback address. Use a hosted instance for that case.
 
@@ -36,6 +40,12 @@ https://grademy-study.amirg-860.workers.dev/mcp
 4. If saving fails, ask for a short written handover. If you only want to practise, tell the assistant to leave the work in the conversation. **Teaching preferences → Pause saves** enforces this for new AI writes across connections. **AI connections → Revoke** ends read access too.
 
 The dashboard refreshes when you return to it and periodically while visible. Assistants see new work when they call grademy again. It does not watch other applications or silently copy entire conversations.
+
+## Sessions and deadlines
+
+The Sessions filter groups recent saves for one subject on the same local day when successive saves are at most 30 minutes apart. Time shown is the sum of the recorded minutes. Opening a chat never starts a timer. Practice papers have their own history.
+
+**Subjects → a subject → Export to calendar** appears after you add a target date or an open deadline. Download the all-day events as an iCalendar file and [import them once](https://support.google.com/calendar/answer/37118?hl=en). Reimporting may create duplicates. You can also choose **Copy for Gemini** if [Google Calendar is connected to Gemini](https://support.google.com/gemini/answer/15305236?hl=en). Neither route keeps an ongoing calendar connection in grademy.
 
 ## Read the numbers
 

@@ -2,7 +2,7 @@
 
 [Plan](../PLAN.md) · [Setup copy](experience.md) · [Tool contract](architecture.md)
 
-**Documentation review · 21 December 2026.** These notes describe provider capabilities. The [study guide](guide.md) distinguishes live protocol tests from consumer app availability. Recheck each listing, account type, country, age and device on release. Publish the last verified date alongside each supported experience.
+**Documentation review · 22 December 2026.** These notes describe provider capabilities. The [study guide](guide.md) distinguishes live protocol tests from consumer app availability. Recheck each listing, account type, country, age and device on release. Publish the last verified date alongside each supported experience.
 
 ## A portable baseline
 
@@ -13,25 +13,18 @@
 
 Each capability must degrade independently. Record **Unknown**, **Unavailable**, **Available** or **Verified in this session** for account linking, private reads, writes, file access, rendering and background events. If an operation fails, say which capability is missing and how to continue. Do not send a learner to a developer console to start a lesson.
 
-## Distribution decisions
+## Direct setup
 
-| Host | Intended entry and scope | Limitation and fallback |
+The supported distribution path is a [copyable prompt](https://grademy-study.amirg-860.workers.dev/setup) and a [private MCP connection](mcp.md). The hosted endpoint is shared. OAuth grants identify the learner and can be revoked individually. No public directory listing is required.
+
+| Client | Setup | Fallback |
 | --- | --- | --- |
-| ChatGPT | Package teaching skills with one hosted MCP endpoint. Offer a verified directory link and an optional subject project. | Free and Go can discover plugins but lack plugin extensions. Confirm actual tool and UI availability separately. Keep a prompt and normal web links usable. [Plugin access](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) · [Limitations](https://help.openai.com/en/articles/20001497-troubleshooting-plugins-and-apps-in-chatgpt) |
-| Claude | Use the same tools through a remote connector, package relevant skills and submit to the directory. Good candidate for the first cross-host test. | Free users currently have one custom remote connector. Avoid asking them to remove another tool. Offer the portable brief. Local connectors use the desktop route. [Remote connections](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) · [Local connections](https://support.claude.com/en/articles/11725091-when-to-use-desktop-and-web-connectors) |
-| Gemini | Evaluate the published Connected Apps path with a test account, explicit scopes and provider review. | Google's manual custom connection path currently specifies US adults with eligible personal accounts and history enabled. Do not promise that path to UK students. Widget support in the publishing programme is beta. [Manual eligibility](https://support.google.com/gemini/answer/17209137) · [Publication](https://developers.google.com/connected-apps/gpc/perform-the-steps) |
-| Gemini Notebook, formerly NotebookLM | With consent create a subject notebook and add selected sources or revision summaries. Store source references. | The API is in early preview for personal Google accounts. Documented tools cover notebooks and sources. No assumed conversation or grade sync. Export Markdown where incompatible. [API](https://developers.google.com/notebook/docs) · [Tool list](https://developers.google.com/notebook/docs/mcp) |
-| Other assistants and local models | Test standard remote or local MCP tools client by client. Supply host-independent instructions and examples. | No universal promise of app installation, voice, project creation, private storage or background execution. Offer a portable handover. |
-
-A native project can pin course instructions and selected materials. See [ChatGPT projects](https://help.openai.com/en/articles/10169521-projects-in-chatgpt) and [Claude projects](https://support.claude.com/en/articles/9519177-how-can-i-create-and-manage-projects). Treat changing progress as external authorised data. Do not silently copy one AI company's chat history into another.
-
-## ChatGPT first
-
-1. Test a private plugin with the shared skill and HTTPS endpoint. Use transparent OAuth account linking. Provide public help without requiring a learner record. Verify the return path after cancelled and successful approvals. [Plugin architecture](https://developers.openai.com/plugins/concepts/plugins) · [Authentication](https://developers.openai.com/plugins/build/auth)
-2. Test workspace and personal accounts separately. Exercise read, write, duplicate retry, revoked permission and unavailable views on web and mobile. Never infer support from a listing appearing in search.
-3. Use a stable hosted URL and include MCP in the first public submission. Verify publisher identity, the domain and all public support and privacy URLs. Supply a synthetic reviewer account, five positive and three negative cases, a video and release notes. Submit for review, then publish only on approval. [Submission guide](https://developers.openai.com/plugins/deploy/submission)
-4. Use self-host instructions separately. The hosted listing cannot be assumed to accept arbitrary replacement server URLs. Template support is restricted. Provide manual configuration only where the client allows it. [Packaging guide](https://developers.openai.com/plugins/build/plugins)
-5. Do not design for unrestricted extension access, target under-13s with the plugin, request full conversation history or imply endorsements. Publish clear data practices, expose narrow tools and respect explicit user intent. [Plugin guidelines](https://developers.openai.com/plugins/plugin-guidelines)
+| ChatGPT | [Add a custom MCP server](https://developers.openai.com/plugins/deploy/connect-chatgpt) in a workspace that permits it. | Try a lesson with a copied prompt and save a recap. |
+| Claude | [Add a remote connector](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) using OAuth with automatic registration. | A prompt works without a connector slot. |
+| Gemini | On eligible personal accounts, [add a custom app](https://support.google.com/gemini/answer/17209137?hl=en) on the web. Google currently requires English, US location, age 18+ and History on. | Choose **Use a prompt without connecting**. |
+| Gemini Notebook / NotebookLM | In an assistant with both servers, review a grademy study brief and approve [Google’s create_source tool](https://developers.google.com/notebook/docs/mcp). | Add the downloaded Markdown as a [source](https://support.google.com/gemininotebook/answer/16215270?hl=en). Bring a recap back to Sessions. |
+| Google Calendar | Use a [connected Gemini account](https://support.google.com/gemini/answer/15305236?hl=en) and confirm the proposed events. | Export an iCalendar file from Subjects and import it once. |
+| Desktop MCP client | Connect to a local instance using a bearer token in the client’s credentials store. | Run the web application on the same laptop. |
 
 ### Review scenarios
 

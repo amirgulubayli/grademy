@@ -8,7 +8,7 @@ const hosted = {
 }
 
 test('A hosted prompt connects directly, asks for approval and checks access without a write', () => {
-  for (const host of ['ChatGPT', 'Claude', 'Other']) {
+  for (const host of ['ChatGPT', 'Claude', 'Gemini', 'Other']) {
     const { prompt, address, oauth, portable } = setupFor(host, hosted)
     assert.ok(oauth && !portable)
     assert.equal(address, 'https://school.example/mcp')
@@ -19,6 +19,7 @@ test('A hosted prompt connects directly, asks for approval and checks access wit
     assert.doesNotMatch(prompt, /private-code|private-invite|\.zip|save_course|workers\.dev/)
     assert.equal(prompt.includes('chatgpt.com/plugins'), host === 'ChatGPT')
     assert.equal(prompt.includes('Add custom connector'), host === 'Claude')
+    assert.equal(prompt.includes('Connected Apps → Custom apps'), host === 'Gemini')
   }
 })
 
@@ -39,7 +40,7 @@ test('Laptop, loopback and reverse proxy setups keep secrets in the desktop clie
 
 test('Manual handovers do not ask Gemini or NotebookLM to connect a server', () => {
   for (const host of ['Gemini', 'NotebookLM']) {
-    const { prompt, portable } = setupFor(host, hosted)
+    const { prompt, portable } = setupFor(host, { ...hosted, promptOnly: host === 'Gemini' })
     assert.ok(portable)
     assert.match(prompt, /summary I can copy.*next unanswered question/)
     assert.doesNotMatch(prompt, /get_study_context|OAuth|MCP|https:/)

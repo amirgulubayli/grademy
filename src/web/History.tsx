@@ -5,6 +5,7 @@ import { api } from './api'
 import { useStudy, save } from './study'
 import { Entry, ErrorLine, Mark, Modal, formats, stamp, useTask, minutes, count, Prompt } from './ui'
 import { Papers } from './Papers'
+import { Sessions } from './Sessions'
 import { VisualLab } from './Visual'
 
 const nice: Record<Work['kind'], string> = {
@@ -71,6 +72,8 @@ export function History({
           w.title,
           w.topic,
           w.host,
+          w.source,
+          w.next,
           w.prompt,
           w.answer,
           w.feedback,
@@ -82,6 +85,7 @@ export function History({
           .toLowerCase()
           .includes(q.trim().toLowerCase())) &&
       (filter === 'All' ||
+        filter === 'Sessions' ||
         (filter === 'Unfinished' && w.status === 'open') ||
         (filter === 'Questions' && ['check', 'graph'].includes(w.kind)) ||
         (filter === 'Notes' && ['lesson', 'note', 'resource'].includes(w.kind))),
@@ -104,7 +108,7 @@ export function History({
         )}
       </header>
       <div className="filters" aria-label="History filters">
-        {['All', 'Questions', 'Notes', 'Unfinished', 'Papers'].map((n) => (
+        {['All', 'Sessions', 'Questions', 'Notes', 'Unfinished', 'Papers'].map((n) => (
           <button
             aria-pressed={papers ? n === 'Papers' : n === filter}
             key={n}
@@ -157,52 +161,56 @@ export function History({
               <ChevronDown size={14} />
             </label>
           </div>
-          <section className="history">
-            {rows.map((w) => (
-              <Entry
-                key={w.id}
-                index={courses.get(w.subjectId)?.colour}
-                title={w.title}
-                detail={
-                  (courses.get(w.subjectId)?.name || '') +
-                  ' · ' +
-                  label(w) +
-                  (w.minutes ? ' · ' + minutes(w.minutes) : '')
-                }
-                end={
-                  <>
-                    <Mark name={w.host} />
-                    {stamp(w.updatedAt, data.profile.timezone)}
-                  </>
-                }
-                run={() => view(w)}
-              />
-            ))}
-            {!rows.length && (
-              <p className="dim">
-                {q || filter !== 'All'
-                  ? 'No saved work matches this search.'
-                  : 'Saved work will appear here. Add a lesson from a chat, a question or a note.'}
-              </p>
-            )}
-            {data.work.length >= 750 && (
-              <div className="stack">
-                <button
-                  onClick={() =>
-                    task.run(async () =>
-                      setMore(await api<Work[]>('/api/history?q=' + encodeURIComponent(q))),
-                    )
+          {filter === 'Sessions' ? (
+            <Sessions rows={rows} subjectId={subjectId} />
+          ) : (
+            <section className="history">
+              {rows.map((w) => (
+                <Entry
+                  key={w.id}
+                  index={courses.get(w.subjectId)?.colour}
+                  title={w.title}
+                  detail={
+                    (courses.get(w.subjectId)?.name || '') +
+                    ' · ' +
+                    label(w) +
+                    (w.minutes ? ' · ' + minutes(w.minutes) : '')
                   }
-                >
-                  Search the full archive
-                </button>
-                <ErrorLine message={task.error} />
-                {more?.map((w) => (
-                  <Entry key={w.id} title={w.title} detail={w.topic} run={() => view(w)} />
-                ))}
-              </div>
-            )}
-          </section>
+                  end={
+                    <>
+                      <Mark name={w.host} />
+                      {stamp(w.updatedAt, data.profile.timezone)}
+                    </>
+                  }
+                  run={() => view(w)}
+                />
+              ))}
+              {!rows.length && (
+                <p className="dim">
+                  {q || filter !== 'All'
+                    ? 'No saved work matches this search.'
+                    : 'Saved work will appear here. Add a lesson from a chat, a question or a note.'}
+                </p>
+              )}
+              {data.work.length >= 750 && (
+                <div className="stack">
+                  <button
+                    onClick={() =>
+                      task.run(async () =>
+                        setMore(await api<Work[]>('/api/history?q=' + encodeURIComponent(q))),
+                      )
+                    }
+                  >
+                    Search the full archive
+                  </button>
+                  <ErrorLine message={task.error} />
+                  {more?.map((w) => (
+                    <Entry key={w.id} title={w.title} detail={w.topic} run={() => view(w)} />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
         </>
       )}
     </>

@@ -72,6 +72,13 @@ console.log('Checked preview syntax, self-contained markup and tutor brief heade
 
 const landing = read('docs/mockup.html')
 const dashboard = read('docs/dashboard.html')
+const mark = read('public/grademy.svg')
+assert.equal(mark, read('assets/grademy.svg'))
+assert.equal(mark.match(/<path /g)?.length, 6)
+assert.ok(mark.includes('M24.64 36.25Q19.78 44.14 10.52 44.4'))
+for (const mockup of [landing, dashboard]) {
+  for (const [path] of mark.matchAll(/<path [^>]+>/g)) assert.ok(mockup.includes(path))
+}
 assert(landing.includes('href="dashboard.html"'), 'Sign-in must point to the separate dashboard')
 assert(
   !/id="dock"|class="showcase"|function overview\(/.test(landing),

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Plus } from 'lucide-react'
 import { subjectPrompt } from '../domain/prompts'
+import { CalendarExport, Summary } from './Sessions'
 import type { Commitment, Subject } from '../domain/types'
 import { Entry, ErrorLine, Modal, Square, dayOf, formatDate, minutes, useTask } from './ui'
 import { save, useStudy } from './study'
@@ -295,6 +296,7 @@ export function Subjects({ id }: { id?: string }) {
           AI workspace prompt
         </button>
       </div>
+      <Summary subject={s} items={items} />
       <section className="stack divided">
         <h2>Course outline</h2>
         {s.source && <small>Course reference · {s.source}</small>}
@@ -346,6 +348,7 @@ export function Subjects({ id }: { id?: string }) {
               run={() => open({ kind: 'commitment', subjectId: s.id, item: c })}
             />
           ))}
+          <CalendarExport subject={s} />
         </section>
       )}
       <section className="divided">

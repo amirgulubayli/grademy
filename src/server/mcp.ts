@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { z } from 'zod'
 import { paperSchema } from '../domain/papers'
 import { subjectPrompt, setupPrompt } from '../domain/prompts'
+import { studyBrief } from '../domain/sessions'
 import { widget } from '../generated/widget'
 import { ApiError, type Context } from './http'
 import { change } from './actions'
@@ -44,7 +45,7 @@ const failure = (message: string, meta?: Record<string, unknown>) => ({
 })
 
 export async function serveMcp(request: Request, ctx: Context, host: string, canWrite: boolean) {
-  const server = new McpServer({ name: 'grademy', version: '0.1.1' }, { instructions: guide })
+  const server = new McpServer({ name: 'grademy', version: '0.1.2' }, { instructions: guide })
   function tool<S extends z.ZodObject>(
     name: string,
     description: string,
@@ -113,6 +114,9 @@ export async function serveMcp(request: Request, ctx: Context, host: string, can
         (s) => !s.archived && (!input.subjectId || s.id === input.subjectId),
       )
       const next = data.plan.suggestions[0] || null
+      const latest = data.work.find(
+        (w) => !w.paperId && w.kind !== 'paper' && subjects.some((s) => s.id === w.subjectId),
+      )
       const pending = next?.kind === 'resume' ? data.work.find((w) => w.id === next.workId) : null
       const { minutes, instructions, preferredMode, avoidModes } = ctx.user.preferences
       return {
@@ -136,6 +140,18 @@ export async function serveMcp(request: Request, ctx: Context, host: string, can
           .filter((c) => !c.done && subjects.some((s) => s.id === c.subjectId))
           .slice(0, 12),
         next,
+        lastSession: latest
+          ? {
+              subjectId: latest.subjectId,
+              id: latest.id,
+              title: latest.title,
+              topic: latest.topic,
+              help: latest.help,
+              savedAt: latest.updatedAt,
+              next: latest.next || null,
+              status: latest.status,
+            }
+          : null,
         pending,
         support: data.plan.insights.slice(0, 3),
         setup: subjects.length
@@ -143,6 +159,17 @@ export async function serveMcp(request: Request, ctx: Context, host: string, can
           : 'Ask what the learner is studying. Offer one useful question before any long intake. Confirm the goal, outline and date, then use save_course.',
         dashboard: ctx.origin + '/app#progress',
       }
+    },
+  )
+  tool(
+    'get_study_brief',
+    'Read a Markdown study summary for one chosen subject, suitable as a notebook source. Show it to the learner for review. Require their approval and choice of destination before sharing. This tool never sends data to another service.',
+    z.object({ subjectId: z.string().uuid() }).strict(),
+    true,
+    async ({ subjectId }) => {
+      const subject = await getSubject(ctx, subjectId)
+      const work = await findWork(ctx, { subjectId, limit: 50 })
+      return { markdown: studyBrief(subject, work, ctx.user.timezone), format: 'text/markdown' }
     },
   )
   tool(

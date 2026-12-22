@@ -222,10 +222,9 @@
   width: 100%;
   display: grid;
   gap: 16px;
-  grid-template-columns: minmax(98px, 1fr) minmax(180px, 1.75fr) minmax(72px, 0.64fr) minmax(
-      82px,
-      0.68fr
-    ) 16px;
+  grid-template-columns:
+    minmax(98px, 1fr) minmax(180px, 1.75fr) minmax(72px, 0.64fr) minmax(82px, 0.68fr)
+    16px;
   align-items: center;
   min-height: 49px;
   border-bottom: 1px solid var(--fine);
@@ -407,6 +406,7 @@ button.subject-row:hover {
 }
 .filters {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-start;
   gap: clamp(14px, 3vw, 32px);
   border-bottom: 1px solid var(--fine);
@@ -420,6 +420,21 @@ button.subject-row:hover {
 .filters [aria-pressed='true'] {
   border-bottom-color: var(--coral);
   color: var(--ink);
+}
+.sessions > .apart .textlink {
+  flex: none;
+}
+.sessions > div > details[open] {
+  padding-bottom: 0;
+}
+.sessions .study-summary {
+  border-bottom: 0;
+}
+.study-summary textarea {
+  font-size: 14px;
+  background: var(--faint);
+  padding: 12px;
+  line-height: 1.55;
 }
 .searchline {
   display: flex;
@@ -465,10 +480,9 @@ button.subject-row:hover {
   }
   .subject-row {
     gap: 11px;
-    grid-template-columns: minmax(86px, 1fr) minmax(105px, 1.7fr) minmax(62px, 0.65fr) minmax(
-        64px,
-        0.7fr
-      ) 12px;
+    grid-template-columns:
+      minmax(86px, 1fr) minmax(105px, 1.7fr) minmax(62px, 0.65fr) minmax(64px, 0.7fr)
+      12px;
     font-size: 13px;
   }
   .map {

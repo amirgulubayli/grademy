@@ -156,6 +156,19 @@ test('account, role and origin boundaries, client handover, revocation and delet
     draft: '2x at 3',
   })
   const resumed = await call(y, 'get_study_context', { subjectId })
+  assert.equal((resumed.lastSession as Work).id, activity.id)
+  const summary = await call(viewer, 'get_study_brief', { subjectId })
+  assert.match(String(summary.markdown), /Gradient.*unfinished/)
+  assert.doesNotMatch(String(summary.markdown), /2x at 3|power rule|derivative 2x|Example booklet/)
+  const stranger = await clientFor(
+    String((await b.request('/api/connections/key', { label: 'Separate', canWrite: false })).key),
+    'other',
+  )
+  try {
+    await call(stranger, 'get_study_brief', { subjectId }, true)
+  } finally {
+    await stranger.close()
+  }
   assert.equal((resumed.pending as Work).answer, '2x at 3')
   assert.equal((resumed.pending as Work).prompt, activity.prompt)
   await call(y, 'save_checkpoint', { operationId: op(), id: activity.id, version: 1, draft: 'stale' }, true)

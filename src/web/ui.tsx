@@ -8,7 +8,7 @@ export const homes: Record<string, string> = {
   ChatGPT: 'https://chatgpt.com/',
   Claude: 'https://claude.ai/new',
   Gemini: 'https://gemini.google.com/app',
-  NotebookLM: 'https://notebooklm.google.com/',
+  NotebookLM: 'https://notebook.google.com/',
 }
 export const formats: Record<Mode, string> = {
   explain: 'Worked example',

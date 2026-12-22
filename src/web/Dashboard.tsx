@@ -1,3 +1,4 @@
+import { Recap } from './Sessions'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
@@ -76,6 +77,8 @@ function Panels({ panel }: { panel: Panel }) {
       return <EditCommitment subjectId={panel.subjectId} item={panel.item} />
     case 'add':
       return <AddWork subjectId={panel.subjectId} />
+    case 'recap':
+      return <Recap subjectId={panel.subjectId} />
     case 'suggestion':
       return <Practice item={panel.item} />
     case 'prompt':

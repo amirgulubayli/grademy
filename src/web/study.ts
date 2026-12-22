@@ -17,7 +17,7 @@ export type Panel =
     }
   | { kind: 'subject'; subject?: Subject }
   | { kind: 'commitment'; subjectId: string; item?: Commitment }
-  | { kind: 'add'; subjectId?: string }
+  | { kind: 'add' | 'recap'; subjectId?: string }
   | { kind: 'suggestion'; item: Recommendation }
   | { kind: 'work'; id: string }
   | { kind: 'prompt'; title: string; value: string }

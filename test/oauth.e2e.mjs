@@ -123,6 +123,11 @@ test('A learner approves a registered client, resumes, refreshes and revokes it'
     const again = await y.callTool({ name: 'get_study_context', arguments: {} })
     assert.ok(!again.isError)
     assert.equal(again.structuredContent?.subjects[0]?.name, 'Calculus')
+    const brief = await y.callTool({
+      name: 'get_study_brief',
+      arguments: { subjectId: saved.structuredContent.id },
+    })
+    assert.match(brief.structuredContent?.markdown, /Differentiation/)
     const course = await y.callTool({
       name: 'get_course',
       arguments: { subjectId: saved.structuredContent.id },

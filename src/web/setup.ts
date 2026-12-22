@@ -8,6 +8,7 @@ type SetupOptions = {
   subjects?: Subject[]
   origin?: string
   worker?: boolean
+  promptOnly?: boolean
 }
 
 // Keep the server address independent of invite fragments, OAuth parameters and learner data.
@@ -19,13 +20,14 @@ export function setupFor(
     subjects = [],
     origin = location.origin,
     worker = import.meta.env.MODE === 'worker',
+    promptOnly = false,
   }: SetupOptions = {},
 ) {
   const site = new URL(origin)
   const address = site.origin + '/mcp'
   const oauth =
     worker && site.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(site.hostname)
-  const portable = host === 'Gemini' || host === 'NotebookLM'
+  const portable = promptOnly || host === 'NotebookLM' || (host === 'Gemini' && !oauth)
   const lesson = profile
     ? setupPrompt(profile, subjects)
     : 'Resume my unfinished question or ask what I’m studying. Let me try one question before giving a hint. Ask before saving.'
@@ -33,7 +35,7 @@ export function setupFor(
     const instructions =
       host === 'NotebookLM'
         ? 'Tutor me using my notebook sources. Cite the page or passage for each explanation. Ask one question, wait for my attempt, then explain the step I missed.'
-        : lesson
+        : 'Be my grademy tutor. Ask what I’m studying, then give me one question at a time. Wait for my attempt before helping. Check what I remember with a new question.'
     return {
       portable,
       oauth,
@@ -46,14 +48,16 @@ export function setupFor(
   const manual =
     host === 'Claude'
       ? 'In Claude, guide me through Connectors → + Add → Add custom connector.'
-      : host === 'ChatGPT'
-        ? 'In ChatGPT, guide me through https://chatgpt.com/plugins → + → Add custom MCP server.'
-        : 'Show me where to add a Streamable HTTP server in my client.'
+      : host === 'Gemini'
+        ? 'In Gemini on the web, use Settings → Connected Apps → Custom apps. If this option is unavailable, teach in chat and finish with a short summary I can copy into grademy, including the topic, my attempt, hints and next unanswered question.'
+        : host === 'ChatGPT'
+          ? 'In ChatGPT, guide me through https://chatgpt.com/plugins → + → Add custom MCP server.'
+          : 'Show me where to add a Streamable HTTP server in my client.'
   const connection = oauth
     ? [
         'Hey, can you set up grademy as a private MCP connection for me?',
         address,
-        'Use Streamable HTTP and OAuth with dynamic registration. Start setup if you can and let me approve it. If you need me to add it manually, show me how. ' +
+        'Use Streamable HTTP and OAuth with dynamic registration. Start setup if you can and let me approve it. Otherwise show me the steps. ' +
           manual,
       ]
     : [
@@ -69,3 +73,6 @@ export function setupFor(
   ].join('\n')
   return { portable, oauth, address, prompt }
 }
+
+export const notebookTransfer =
+  'Help me add my grademy progress to a Gemini Notebook. Ask me to pick one subject. Use get_study_brief for that subject and show me the exact summary before sharing. If you have the Gemini Notebook MCP tools, let me choose the notebook. Only after my approval, create a new Markdown source using create_source. Do not replace an existing source or send other work. If either connection is unavailable, guide me through Subjects → Study summary → Download Markdown in grademy, then Add sources in my notebook. Never ask for credentials in chat.'

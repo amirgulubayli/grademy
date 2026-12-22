@@ -34,7 +34,7 @@ try {
       '--test-concurrency=1',
       ...(process.argv.length > 2
         ? process.argv.slice(2)
-        : ['test/study.e2e.mjs', 'test/sharing.e2e.mjs', 'test/widget.e2e.mjs']),
+        : ['test/public.e2e.mjs', 'test/study.e2e.mjs', 'test/sharing.e2e.mjs', 'test/widget.e2e.mjs']),
     ],
     { stdio: 'inherit', windowsHide: true },
   )

@@ -50,13 +50,11 @@ function store(db: D1Database) {
         )
         .bind(options.cursor || '', prefix, prefix + '\uffff', Date.now(), size + 1)
         .all<{ name: string; metadata: string | null; expires: number | null }>()
-      const keys = results
-        .slice(0, size)
-        .map((k) => ({
-          name: k.name,
-          metadata: k.metadata ? JSON.parse(k.metadata) : undefined,
-          expiration: k.expires ? Math.ceil(k.expires / 1000) : undefined,
-        }))
+      const keys = results.slice(0, size).map((k) => ({
+        name: k.name,
+        metadata: k.metadata ? JSON.parse(k.metadata) : undefined,
+        expiration: k.expires ? Math.ceil(k.expires / 1000) : undefined,
+      }))
       return results.length <= size
         ? { keys, list_complete: true }
         : { keys, list_complete: false, cursor: keys.at(-1)!.name }
@@ -76,6 +74,8 @@ function providerName(uri: string) {
     return 'ChatGPT'
   if (['claude.ai', 'claude.com'].includes(host)) return 'Claude'
   if (host === 'gemini.google.com') return 'Gemini'
+  // Google's account linking callback is shared across products. Surface the actual return host at consent.
+  if (host === 'oauth-redirect.googleusercontent.com') return 'Google Connected Apps'
   return 'Connected assistant'
 }
 

@@ -1,0 +1,62 @@
+# Connect grademy over MCP
+
+[Setup](https://grademy-study.amirg-860.workers.dev/setup) · [Study guide](guide.md) · [Server implementation](../src/server/mcp.ts) · [Input schemas](../src/server/contracts.ts)
+
+## Remote client
+
+Use the same public URL for every account. Keep credentials out of prompts and URLs.
+
+```text
+https://grademy-study.amirg-860.workers.dev/mcp
+```
+
+Choose Streamable HTTP with OAuth and dynamic client registration. The client discovers the authorization server, opens grademy for sign-in and asks for consent. Check the client name, return host and permissions. Client support varies by account. A prompt can guide setup, but the client and learner must complete it.
+
+| Capability | Effect |
+| --- | --- |
+| `study:read` | Read the connected learner’s study record. |
+| `study:write` with `study:read` | Save selected work. Pausing AI saves in Teaching preferences still applies. |
+| `offline_access` | Request refresh access where supported. |
+
+**Check the connection.** Ask “Use grademy to check my subjects.” A successful `get_study_context` result with an empty subject list is normal on first use. Confirm the account and check `canSave` before relying on writes. To disconnect, use **Account → AI connections → Revoke**.
+
+## A first session
+
+1. Tell the tutor “I have ten minutes. Help me practise moments in physics. Let me try first.” Confirm the subject before the tutor saves it.
+2. Ask for a question. Give a partial answer, ask to save your draft and wait for a receipt.
+3. In another authorised client ask “Continue my last question. What help have I already had?” Check the topic and your draft.
+4. Finish the question. Review the saved attempt in History. A hinted answer and a later unaided attempt remain separate.
+
+## Tools
+
+| Request | Calls |
+| --- | --- |
+| Start or resume | `get_study_context` returns current subjects, deadlines, the most recent save, a recommendation and any pending step. Pass `subjectId` to narrow the scope. |
+| Inspect a course or choose practice | `get_course`, `get_next_action` |
+| Find a question and retrieve the exact draft | `find_work`, `get_work` |
+| Prepare a notebook source | `get_study_brief` takes one `subjectId` and returns reviewable Markdown. It does not send anything to Google. |
+| Save a confirmed course or deadline | `save_course`, `save_commitment` |
+| Begin a built-in or custom question | `start_practice`, `issue_activity` |
+| Save a draft, get help or finish | `save_checkpoint`, `request_hint`, `submit_attempt` |
+| Record feedback or a lesson | `propose_assessment`, `record_study` |
+| Prepare a timed or untimed paper | `prepare_paper` returns a link to History. The timer starts when the learner starts the paper. |
+
+Use one new `operationId` for each change and reuse it only when retrying the same change. Refresh an item before editing a stale version. The [connected tutor reference](../skills/grademy/references/connected.md) explains the handover and the [automated journey](../test/journey.test.ts) exercises different clients.
+
+## Notebook and calendar
+
+**NotebookLM / Gemini Notebook.** A client with both grademy and [Google’s Notebook MCP server](https://developers.google.com/notebook/docs/mcp) can use `get_study_brief`, show the exact Markdown and ask the learner to choose a destination. With approval, use Google’s `create_source`. This adds a snapshot. Google has separate authentication and project requirements. The grademy server holds no Google credentials.
+
+**Without both connections**, open **Subjects → a subject → Study summary** and copy or download the Markdown. Add it to the notebook as a source. Bring the next recap back through **History → Sessions → Paste a recap**. [Notebook source types](https://support.google.com/gemininotebook/answer/16215270?hl=en)
+
+**Calendar.** Under **Subjects → a subject → Export to calendar**, download an iCalendar file or choose **Copy for Gemini**. Import the file once or review Gemini’s suggested changes before confirming. This is a snapshot of dated tasks. It never grants grademy access to a personal calendar. [Calendar in Gemini](https://support.google.com/gemini/answer/15305236?hl=en)
+
+## Local and self-hosted use
+
+A local MCP client can use `http://127.0.0.1:4173/mcp` after [starting the laptop edition](../README.md#run-locally). Create a separate connection key in **Account → AI connections**. Use read-only access if you just need to inspect work. Store the bearer token in your client’s credential settings.
+
+A cloud client cannot reach a laptop’s loopback address. Use the hosted service or [deploy your own HTTPS Worker](hosting.md). Accounts and keys belong to the chosen instance. A normal web browser opening the remote MCP address without credentials should receive HTTP 401.
+
+## Verification limits
+
+The hosted [OAuth test](../test/oauth.e2e.mjs) exercises registration, consent, reads, a save, refresh and revocation with an MCP SDK client and synthetic learner. It does not certify a specific ChatGPT, Claude or Google account, calendar import or connected notebook.

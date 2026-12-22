@@ -86,7 +86,7 @@ try {
     if (domain !== origin) return route.abort()
     if (path === '/api/auth/session') return route.fulfill({ json: { profile: user } })
     if (path === '/api/workspace') return route.fulfill({ json: data })
-    const file = resolve('dist', path === '/app' ? 'index.html' : path.slice(1))
+    const file = resolve('dist', ['/', '/app', '/setup'].includes(path) ? 'index.html' : path.slice(1))
     if (!file.startsWith(resolve('dist') + sep) || !existsSync(file)) return route.abort()
     const mime = {
       '.svg': 'image/svg+xml',
@@ -109,6 +109,23 @@ try {
     })
     await page.screenshot({ path: 'docs/images/' + name + '.png', animations: 'disabled' })
   }
+  await page.goto(origin + '/app#history')
+  await page.getByRole('button', { name: 'Sessions', exact: true }).click()
+  await page.locator('.sessions details summary').first().click()
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: 'docs/images/sessions.png', animations: 'disabled' })
+  await page.goto(origin + '/#try')
+  await page.getByRole('button', { name: 'Give me a hint' }).click()
+  await page.getByRole('button', { name: '8 N', exact: true }).click()
+  await page.evaluate(() => document.fonts.ready)
+  const lesson = page.locator('#try')
+  await lesson.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+  const box = await lesson.boundingBox()
+  await page.screenshot({
+    path: 'docs/images/lesson.png',
+    clip: { x: box.x - 58, y: box.y + 3, width: box.width + 116, height: box.height - 6 },
+    animations: 'disabled',
+  })
   console.log('Captured the built interface with fictional results for ' + courses.length + ' subjects.')
 } finally {
   await browser.close()

@@ -1,61 +1,80 @@
-# grademy
+<p align="center">
+  <img src="assets/grademy.svg" width="66" height="66" alt="">
+</p>
+<h1 align="center">grademy</h1>
+<p align="center"><strong>Your AI teaches the lesson. grademy remembers what to practise next.</strong></p>
 
-**Study in your own AI chat. Pick up the exact question you left unfinished.**
+<p align="center">
+  <a href="https://grademy-study.amirg-860.workers.dev/#try">Try a question</a> ·
+  <a href="https://grademy-study.amirg-860.workers.dev/setup">Connect your AI</a> ·
+  <a href="https://grademy-study.amirg-860.workers.dev/app">Open grademy</a> ·
+  <a href="#run-locally">Run locally</a>
+</p>
 
-[Live site](https://grademy-study.amirg-860.workers.dev/) · [Connect via MCP](https://grademy-study.amirg-860.workers.dev/setup) · [Open the dashboard](https://grademy-study.amirg-860.workers.dev/app) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md)
+<p align="center">
+  <a href="https://github.com/amirgulubayli/grademy/actions/workflows/check.yml"><img alt="Repository checks" src="https://github.com/amirgulubayli/grademy/actions/workflows/check.yml/badge.svg"></a>
+  <a href="https://github.com/amirgulubayli/grademy/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/amirgulubayli/grademy?color=317766"></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-ef826d"></a>
+</p>
 
-[![Repository checks](https://github.com/amirgulubayli/grademy/actions/workflows/check.yml/badge.svg)](https://github.com/amirgulubayli/grademy/actions/workflows/check.yml) · [Latest release and checksums](https://github.com/amirgulubayli/grademy/releases/latest) · [MIT licence](LICENSE)
+grademy is a free, open-source study planner and [MCP server](docs/mcp.md). Bring the AI you already use. Save a question halfway through, keep track of hints and ask what to revise in the time you have. The same study record works across connected assistants and devices.
 
-grademy is a free, open-source tutor for the assistants you already use. Your assistant teaches the lesson. grademy remembers the work you choose to save, organises it by subject and suggests what to practise next.
+[![A physics question answered with a hint, followed by a recommendation to try another independently](docs/images/lesson.png)](https://grademy-study.amirg-860.workers.dev/#try)
 
-![Study overview with a comparison chart and daily activity for four fictional subjects](docs/images/overview.png)
+## Start in your usual chat
 
-*An example study record in the running app. All names and results are fictional.*
+1. [Choose your assistant](https://grademy-study.amirg-860.workers.dev/setup) and select **Copy the prompt**. You can inspect it under **View prompt**.
+2. Paste it into a new chat. To keep progress, sign in to grademy and approve the connection when prompted. You can also start with just the prompt.
+3. Say **“I have 15 minutes. What should I work on, and why?”** Ask your tutor to save your next step. Find it under **History → Sessions**.
 
-## Start in ChatGPT or Claude
-
-1. On the [landing page](https://grademy-study.amirg-860.workers.dev/), choose **Copy MCP setup prompt** and paste it into ChatGPT. For Claude or another assistant, [choose your app](https://grademy-study.amirg-860.workers.dev/setup) first.
-2. Your assistant can start setup where supported or walk you through adding the server. Sign in to grademy and approve access yourself. Keep your private sign-in key out of chat. The hosted beta is for adults aged 18 and over.
-3. Ask your assistant to use `get_study_context` to check your subjects. An empty list is fine for a new account. Then say **“Go, let’s get started. I have 15 minutes.”**
-
-You can try a lesson without signing up. To save work across chats, connect each supported assistant to the same account.
-
-> I’m studying moments in physics. Help me draw the line of action and work out which distance to use. Let me try first. Save the unfinished question so we can continue in a different chat.
-
-A saved draft appears in Progress. If you ask for a hint, the next tutor can see you used help. A later unaided answer is a separate attempt. You control what gets shared.
-
-## Choose how to connect
-
-| Route | What it does |
-| --- | --- |
-| [ChatGPT setup](https://grademy-study.amirg-860.workers.dev/setup?ai=ChatGPT) | If prompted, open [ChatGPT Plugins](https://chatgpt.com/plugins) and choose **+ → Add custom MCP server**. Use OAuth with dynamic registration. Install it privately where your account permits. |
-| [Claude setup](https://grademy-study.amirg-860.workers.dev/setup?ai=Claude) | Use **Connectors → + Add → Add custom connector**. Enter the hosted address, select OAuth with automatic registration and sign in. |
-| [Gemini](https://grademy-study.amirg-860.workers.dev/setup?ai=Gemini) and [NotebookLM](https://grademy-study.amirg-860.workers.dev/setup?ai=NotebookLM) | Copy the tutor prompt or bring your own sources. Save a short summary in History and take it with you. This route is manual. |
-| Other MCP clients | Use Streamable HTTP with OAuth on the hosted instance, or a private connection key with a client that supports bearer tokens. |
-
-**Hosted MCP address**
+<details>
+<summary><strong>Already using an MCP client?</strong> Copy the server address</summary>
 
 ```text
 https://grademy-study.amirg-860.workers.dev/mcp
 ```
 
-An assistant sees the saved study record after authorisation. It cannot read every chat on your device, sign in on your behalf or move your AI subscriptions. The prompt includes the server address and connection check. You review permissions in your client. See [connection details and test coverage](docs/guide.md).
+Choose **Streamable HTTP** with OAuth and dynamic client registration. Ask the assistant to call `get_study_context`. An empty subject list is valid for a new account. Use **Account → AI connections** to check or revoke access. [Tool reference and troubleshooting](docs/mcp.md)
 
-## What to work on next
+</details>
 
-![Progress showing ranked suggestions, reasons, durations and prompts](docs/images/progress.png)
+| Where you study | How to continue |
+| --- | --- |
+| [ChatGPT](https://grademy-study.amirg-860.workers.dev/setup?ai=ChatGPT) | Add a private MCP server where supported. No public listing or download required. |
+| [Claude](https://grademy-study.amirg-860.workers.dev/setup?ai=Claude) | Add a custom connector and sign in to the same grademy account. |
+| [Gemini](https://grademy-study.amirg-860.workers.dev/setup?ai=Gemini) | Use Custom apps on [eligible Google accounts](https://support.google.com/gemini/answer/17209137?hl=en). A prompt-only option works elsewhere. |
+| [NotebookLM](https://grademy-study.amirg-860.workers.dev/setup?ai=NotebookLM) | Add a reviewed Markdown summary as a notebook source. An assistant with both MCP servers can also transfer it with approval. |
+| Google Calendar | Export deadlines as an iCalendar file or copy the calendar request to Gemini. |
 
-- **Overview** compares study time, questions, independent accuracy and active days. Inspect the daily values or switch periods.
-- **Subjects** holds outlines, references, goals, deadlines and a workspace prompt for each course.
-- **Progress** ranks unfinished work, deadlines, delayed recall and mistakes against the time available. Every suggestion comes with a reason and a prompt.
-- **History** keeps attempts, lessons, diagrams and notes. Choose **Papers** to prepare a timed or untimed paper, resume a draft or review submissions.
-- **Sharing** lets you preview exactly what another person will receive, verify their account and revoke access. Parents, tutors and teachers have their own views.
+**No connector available?** Ask for your topic, attempt, hints and next question. Paste that recap into **History → Sessions**. A recap is saved as a lesson and never counts as a verified mark.
 
-The [tutor skill](skills/grademy/SKILL.md) guides course research, worked examples, teach-back, exam practice and switching between chats. [The planner](src/domain/planner.ts) uses explicit rules. Review dates are estimates. Assistant feedback, uploaded answer keys and study-time estimates can be wrong.
+## How the next question is chosen
+
+[The planner](src/domain/planner.ts) looks at unfinished work, time available, deadlines, mistakes and delayed recall. It keeps supported answers separate from independent ones. Its recommendations are estimates, and you can always choose another topic.
+
+![Progress showing suggested practice, time available and reasons for each suggestion](docs/images/progress.png)
+
+<details>
+<summary><strong>View study sessions and history</strong></summary>
+
+![A fictional learner’s recent sessions grouped by subject](docs/images/sessions.png)
+
+Open the previous question, save a recap, or copy a session summary for your next chat. **History → Papers** holds timed practice, answers and reviews.
+
+</details>
+
+<details>
+<summary><strong>View progress across subjects</strong></summary>
+
+![Overview comparing study minutes, attempts and independent work for four fictional subjects](docs/images/overview.png)
+
+Compare reported, estimated and timed minutes. Share a limited summary with a friend, parent, tutor or teacher after reviewing it. All example records are fictional.
+
+</details>
 
 ## Run locally
 
-With **Node.js 22.21 or newer**, download the [laptop edition](https://github.com/amirgulubayli/grademy/releases/latest/download/grademy-local.zip), extract it, open a terminal in that folder and run `node start.mjs`. Open `http://127.0.0.1:4173`. Your SQLite database lives in `.grademy/study.sqlite` under your home directory.
+With **Node.js 22.21 or newer**, download the [laptop edition](https://github.com/amirgulubayli/grademy/releases/latest/download/grademy-local.zip), extract it and run `node start.mjs`. Open `http://127.0.0.1:4173`. Your local SQLite database lives under `.grademy/study.sqlite` in your home folder.
 
 To build from source instead, run the following commands.
 
@@ -67,10 +86,12 @@ npm run build
 npm start
 ```
 
-The source build stores records in `data/grademy.sqlite`. Both local builds use a separate account from the hosted beta. You can [transfer study content](docs/guide.md#moving-your-record) between instances or [deploy your own Worker](docs/hosting.md). You do not need a GPU, an AI API key or a payment account.
+The source build stores records in `data/grademy.sqlite`. Desktop clients can use a revocable connection key at `http://127.0.0.1:4173/mcp`. Store it in the client’s credential settings. A cloud assistant needs a reachable HTTPS server. [Host your own instance](docs/hosting.md) or [move your work](docs/guide.md#moving-your-record).
 
-## Privacy and community
+## Privacy and development
 
-Optional weekly usage counters are off by default. Private work, transcripts and credentials stay out of this repository. Use your own AI plan under its provider’s terms. The service includes [privacy controls](https://grademy-study.amirg-860.workers.dev/privacy), [beta terms](https://grademy-study.amirg-860.workers.dev/terms) and [support](https://grademy-study.amirg-860.workers.dev/support).
+The hosted beta is for adults aged 18 and over. Optional usage counters start off. You choose what your assistant saves, and you can export your data or revoke a connection. Never paste a key in chat or an issue. grademy needs no GPU or model API key. Your AI provider controls its own features and limits.
 
-[Contributor guide](CONTRIBUTING.md) · [Security reporting](SECURITY.md) · [Release checks](docs/hosting.md#verify-a-release) · [Product plan](PLAN.md) · [Offline walkthrough](docs/dashboard.html) · [MIT licence](LICENSE) · [Asset notices](public/notices.txt)
+- [Study guide](docs/guide.md) · [Tutor skill](skills/grademy/SKILL.md) · [MCP tools](docs/mcp.md) · [Product plan](PLAN.md)
+- [Contribute](CONTRIBUTING.md) · [Run the checks](docs/hosting.md#verify-a-release) · [Security reporting](SECURITY.md) · [Release files and checksums](https://github.com/amirgulubayli/grademy/releases/latest)
+- [Privacy](https://grademy-study.amirg-860.workers.dev/privacy) · [Beta terms](https://grademy-study.amirg-860.workers.dev/terms) · [Support](https://grademy-study.amirg-860.workers.dev/support) · [MIT licence](LICENSE) · [Asset notices](public/notices.txt)
