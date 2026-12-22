@@ -1,9 +1,9 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight, Download } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { setupPrompt } from '../domain/prompts'
 import type { Profile, Subject } from '../domain/types'
 import { Doodles, Marker } from './Artwork'
-import { assistants, Brand, Mark, Copy, Prompt, blank, repo } from './ui'
+import { assistants, Brand, Mark, Copy, Prompt, homes } from './ui'
+import { repo, setupFor } from './setup'
 import './site.css'
 
 export function Header({ profile, marketing = false }: { profile?: Profile | null; marketing?: boolean }) {
@@ -47,6 +47,8 @@ export function Footer() {
 }
 
 export function Landing({ profile }: { profile: Profile | null }) {
+  const [copied, setCopied] = useState(false)
+  const { prompt, oauth } = setupFor('ChatGPT')
   return (
     <div className="marketing">
       <div className="public">
@@ -74,6 +76,24 @@ export function Landing({ profile }: { profile: Profile | null }) {
               <a className="outline" href={repo} target="_blank" rel="noreferrer">
                 <Mark name="GitHub" /> See us on GitHub
               </a>
+            </div>
+            <div className="quick-setup row">
+              <Copy
+                label="Copy MCP setup prompt"
+                value={prompt}
+                onCopied={() => setCopied(true)}
+                variant="textlink"
+              />
+              {copied &&
+                (oauth ? (
+                  <a className="textlink" href={homes.ChatGPT} target="_blank" rel="noreferrer">
+                    Paste in ChatGPT <ArrowUpRight size={15} />
+                  </a>
+                ) : (
+                  <a className="textlink" href="/setup">
+                    See laptop setup <ArrowRight size={15} />
+                  </a>
+                ))}
             </div>
             <div className="partners" aria-label="Setup options">
               {assistants.map((name) => (
@@ -172,22 +192,7 @@ export function SetupGuide({
       (profile?.preferences.host && profile.preferences.host !== 'Other' && profile.preferences.host) ||
       selected(),
   )
-  const portable = host === 'NotebookLM' || host === 'Gemini'
-  const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
-  const brief = setupPrompt(profile || blank, subjects)
-  const defaultSetup =
-    'Be my grademy tutor. I have 15 minutes. If grademy is connected, read get_study_context and resume my unfinished question first. Otherwise ask what I’m studying and start with one useful question. Wait for my answer, then choose a diagram, example or hint. Try a fresh question after help. Ask before saving anything. If I want to connect, guide me to ' +
-    location.origin +
-    '/setup?ai=' +
-    host +
-    '. Never ask for a key in chat.'
-  const prompt =
-    host === 'NotebookLM'
-      ? 'Use my notebook sources to help me revise one concept at a time. Cite the page or passage you use. Start with a question, wait, then explain the exact step I missed. End with a short recap I can save in grademy, including help used and the next unanswered question.'
-      : (profile ? brief : defaultSetup) +
-        '\nUse the tutor instructions at ' +
-        repo +
-        '/blob/main/skills/grademy/SKILL.md if you can access them. Go, let’s get started.'
+  const { portable, oauth, address, prompt } = setupFor(host, { profile, subjects })
   return (
     <div className={'setup-guide stack' + (compact ? ' compact' : '')}>
       <div className="host-options" aria-label="Your AI">
@@ -201,18 +206,36 @@ export function SetupGuide({
       <div className="step">
         <span>1</span>
         <div className="stack">
-          <h3>Try the tutor in {host}</h3>
-          <p>
-            Copy this prompt into {host === 'NotebookLM' ? 'a notebook with your sources' : 'a new chat'}.
-            Tell it what you’re studying and how much time you have.
-          </p>
+          <h3>{portable ? 'Try the tutor in ' + host : 'Paste this into ' + host}</h3>
+          {portable ? (
+            <p>
+              Copy the prompt into {host === 'NotebookLM' ? 'a notebook with your sources' : 'a new chat'}.
+              Tell it what you’re studying and how much time you have.
+            </p>
+          ) : oauth ? (
+            <p>
+              Copy the prompt and send it in a new chat. It includes the grademy MCP address. Your assistant
+              can guide you through setup. You approve access yourself.
+            </p>
+          ) : (
+            <p>
+              Ask {host} to help you connect a desktop MCP client to this laptop. Cloud chats can’t reach
+              localhost.
+            </p>
+          )}
           <Prompt profile={profile} host={host} value={prompt} />
         </div>
       </div>
       <div className="step">
         <span>2</span>
         <div className="stack">
-          <h3>{portable ? 'Carry your work between chats' : 'Connect your study record'}</h3>
+          <h3>
+            {portable
+              ? 'Carry your work between chats'
+              : oauth
+                ? 'Approve the connection'
+                : 'Connect on your laptop'}
+          </h3>
           {!profile && (
             <p>
               <a href={'/app?intent=create&ai=' + host}>Create your free account</a> or{' '}
@@ -225,48 +248,48 @@ export function SetupGuide({
               answer, any hints and the next question. Save the summary from History. You can copy it to your
               next chat at any time.
             </p>
-          ) : local ? (
+          ) : !oauth ? (
             <p>
               This is a local installation. Create a connection key in Account → AI connections. Use the
               address below with a desktop MCP client that accepts a bearer token. Keep the key out of chat.
             </p>
           ) : host === 'Claude' ? (
             <p>
-              In Claude, open Settings → Connectors and choose to add a custom connector. Name it grademy,
-              paste the server address below and connect. Review the permissions on the grademy sign-in page.
+              If you need to add it yourself, open Claude’s <b>Connectors</b> and choose{' '}
+              <b>+ Add → Add custom connector</b>. Paste the address below and check the name is grademy.
+              Choose OAuth with automatic registration (DCR). Sign in to grademy and review the permissions.
             </p>
           ) : (
             <>
               <p>
-                In{' '}
+                If you need to add it yourself, open{' '}
                 <a href="https://chatgpt.com/plugins" rel="noreferrer" target="_blank">
                   ChatGPT Plugins
-                </a>
-                , select <b>+</b> and <b>Add custom MCP server</b>. Enter grademy and the address below.
-                Choose OAuth with dynamic registration, review the permissions and create the plugin. Sign in
-                to grademy when prompted.
+                </a>{' '}
+                and choose <b>+ → Add custom MCP server</b>. Name it grademy, describe it as a personal study
+                tutor and paste the address below. Choose OAuth with dynamic registration.
               </p>
-              {location.origin === import.meta.env.VITE_GRADEMY_PLUGIN_ORIGIN && (
-                <a className="textlink start" href="/grademy.zip" download>
-                  <Download size={16} /> Download the grademy plugin
-                </a>
-              )}
+              <p>
+                Review the warning, choose <b>Create as a plugin</b> and check the tools. Install it for
+                yourself, then select <b>@grademy</b> in a new chat. Sign in to grademy when prompted and
+                review access.
+              </p>
               <small>
-                This is a direct installation. Availability depends on your plan and workspace. You can always
-                start with the prompt.
+                Custom servers depend on your account and workspace. If the option is missing, try a lesson
+                and save the summary in History.
               </small>
             </>
           )}
           {!portable && (
             <div className="server-url">
-              <code>{location.origin}/mcp</code>
-              <Copy label="Copy address" value={location.origin + '/mcp'} />
+              <code>{address}</code>
+              <Copy label="Copy address" value={address} />
             </div>
           )}
           {!portable && (
             <p>
-              Ask “What subjects can you see in grademy?” Check the reply against your own account. A new
-              account will be empty.
+              Ask “Use grademy to check my subjects.” Look for a successful <b>get_study_context</b> call. A
+              new account can return an empty list.
             </p>
           )}
         </div>

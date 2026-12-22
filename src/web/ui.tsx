@@ -3,7 +3,6 @@ import { ArrowRight, Check, ChevronRight, Copy as CopyIcon, X } from 'lucide-rea
 import { api } from './api'
 import type { Mode, Profile } from '../domain/types'
 
-export const repo = 'https://github.com/amirgulubayli/grademy'
 export const assistants = ['ChatGPT', 'Claude', 'Gemini', 'NotebookLM'] as const
 export const homes: Record<string, string> = {
   ChatGPT: 'https://chatgpt.com/',
@@ -54,21 +53,6 @@ export const dayOf = (ms: number, timezone: string) =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(ms)
 export const dateShift = (day: string, offset: number) =>
   new Date(Date.parse(day) + offset * 86400000).toISOString().slice(0, 10)
-export const blank: Profile = {
-  id: '',
-  name: 'Learner',
-  role: 'student',
-  timezone: 'UTC',
-  preferences: {
-    host: 'ChatGPT',
-    minutes: 15,
-    instructions: '',
-    analytics: false,
-    avoidModes: [],
-    inferModes: true,
-  },
-  version: 1,
-}
 export const count = (profile: Profile | undefined, event: string) => {
   if (profile?.preferences.analytics) void api('/api/analytics', { event }).catch(() => {})
 }
@@ -202,10 +186,12 @@ export function Copy({
   value,
   label = 'Copy prompt',
   onCopied,
+  variant = 'solid',
 }: {
   value: string
   label?: string
   onCopied?: () => void
+  variant?: 'solid' | 'textlink'
 }) {
   const [message, set] = useState('')
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -225,7 +211,7 @@ export function Copy({
   }
   return (
     <>
-      <button type="button" onClick={copy} className="solid">
+      <button type="button" onClick={copy} className={variant}>
         {message === 'Copied' ? <Check size={16} /> : <CopyIcon size={16} />}
         <span aria-live="polite">{message === 'Copied' ? message : label}</span>
       </button>

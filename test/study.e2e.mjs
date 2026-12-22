@@ -2,7 +2,51 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
-import { fits, openBrowser, visit, local } from './browser-kit.mjs'
+import { fits, openBrowser, visit, local, origin } from './browser-kit.mjs'
+
+test('Copy a setup prompt, recover from a blocked clipboard and switch assistants', async (t) => {
+  const browser = await openBrowser(t)
+  const { page, context, button, link, errors } = await visit(browser, 360, 800)
+  try {
+    await page.goto('/?code=never-copy-this#invite=private-invite')
+    await expect(link('See us on GitHub')).toHaveAttribute('href', 'https://github.com/amirgulubayli/grademy')
+    await button('Copy MCP setup prompt').click()
+    await button('Copied').waitFor()
+    // Windows clipboards use CRLF, while HTML textarea values always use LF.
+    const prompt = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')
+    assert.ok(prompt.includes(origin + '/mcp'))
+    assert.match(prompt, /get_study_context/)
+    assert.doesNotMatch(prompt, /never-copy-this|private-invite|\.zip/)
+    if (local) await link('See laptop setup').waitFor()
+    else await expect(link('Paste in ChatGPT')).toHaveAttribute('href', 'https://chatgpt.com/')
+    await fits(page, 'landing after copy')
+    await link('Get Started').click()
+    await expect(page.getByLabel('Suggested prompt')).toHaveValue(prompt)
+    await expect(page.locator('.server-url code')).toHaveText(origin + '/mcp')
+    await button('Copy address').click()
+    await button('Copied').waitFor()
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), origin + '/mcp')
+    await button('Claude').click()
+    await expect(link('Open Claude')).toHaveAttribute('href', 'https://claude.ai/new')
+    await button('NotebookLM').click()
+    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/notebook sources/)
+    await expect(page.locator('.server-url')).toHaveCount(0)
+    await button('Gemini').click()
+    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/summary I can copy/)
+    await expect(page.locator('.server-url')).toHaveCount(0)
+    await fits(page, 'manual handover')
+    await page.goto('/')
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    })
+    await button('Copy MCP setup prompt').click()
+    await expect(page.getByLabel('Copy manually')).toHaveValue(prompt)
+    await fits(page, 'clipboard fallback')
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
 
 test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backup', async (t) => {
   const browser = await openBrowser(t)

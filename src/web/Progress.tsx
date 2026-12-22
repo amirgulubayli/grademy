@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Clock3, Plus } from 'lucide-react'
 import { plan } from '../domain/planner'
-import { setupPrompt } from '../domain/prompts'
+import { setupFor } from './setup'
 import type { Recommendation } from '../domain/types'
 import {
   Copy,
@@ -181,13 +181,17 @@ export function Progress({ subjectId }: { subjectId?: string }) {
 export function Tutorial() {
   const { data, open } = useStudy()
   const host = data.profile.preferences.host
-  const text = setupPrompt(data.profile, data.subjects)
+  const { prompt, portable, oauth } = setupFor(host, { profile: data.profile, subjects: data.subjects })
   return (
     <Modal title="Study in your own chat" close={() => open(null)}>
       <div className="stack">
         <div>
-          <h3>1. Start with a goal</h3>
+          <h3>1. {portable ? 'Start with a goal' : 'Paste the setup prompt'}</h3>
           <p>
+            {!portable &&
+              (oauth
+                ? 'Approve grademy access when prompted. '
+                : 'Your assistant can guide you through connecting a desktop client. ')}
             Tell {host === 'Other' ? 'your assistant' : host} what you want to learn. Give it your course
             name, a page from your notes or a deadline. Ask it to show you the outline before saving it.
           </p>
@@ -207,7 +211,7 @@ export function Tutorial() {
           </p>
         </div>
         <div className="row">
-          <Copy value={text} label="Copy setup prompt" />
+          <Copy value={prompt} label="Copy setup prompt" />
           {homes[host] && (
             <a href={homes[host]} className="textlink" target="_blank" rel="noreferrer">
               Open {host}

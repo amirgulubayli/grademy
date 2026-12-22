@@ -101,6 +101,9 @@ test('A learner approves a registered client, resumes, refreshes and revokes it'
       return c
     }
     const x = await use(initial.access_token)
+    const first = await x.callTool({ name: 'get_study_context', arguments: {} })
+    assert.ok(!first.isError)
+    assert.deepEqual(first.structuredContent?.subjects, [])
     const saved = await x.callTool({
       name: 'save_course',
       arguments: { operationId: crypto.randomUUID(), name: 'Calculus', topics: ['Differentiation'] },
@@ -117,6 +120,9 @@ test('A learner approves a registered client, resumes, refreshes and revokes it'
       }),
     )
     const y = await use(resumed.access_token)
+    const again = await y.callTool({ name: 'get_study_context', arguments: {} })
+    assert.ok(!again.isError)
+    assert.equal(again.structuredContent?.subjects[0]?.name, 'Calculus')
     const course = await y.callTool({
       name: 'get_course',
       arguments: { subjectId: saved.structuredContent.id },

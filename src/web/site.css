@@ -103,12 +103,24 @@
   color: var(--ink);
   background: var(--soft);
 }
+.quick-setup {
+  justify-content: center;
+  margin: 10px auto 0;
+  max-width: 40rem;
+}
+.quick-setup .copy-fallback {
+  text-align: left;
+}
+.quick-setup textarea {
+  min-height: 9em;
+  font-size: 15px;
+}
 .partners {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: clamp(11px, 2.05vw, 29px);
-  margin-top: 24px;
+  margin-top: 6px;
   flex-wrap: wrap;
 }
 .partners a {
@@ -366,9 +378,6 @@
     font-size: 16px;
     margin-top: 20px;
     max-width: 28em;
-  }
-  .partners {
-    margin-top: 20px;
   }
 }
 @media (max-width: 640px) {

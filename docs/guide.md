@@ -4,7 +4,7 @@
 
 ## A first session
 
-Choose your AI and copy the prompt from the setup page. Try a lesson in an existing chat before deciding whether to sign in. To save progress, create a free account with a nickname and keep the sign-in key in a password manager. The key appears once. Add a passkey if your device supports it.
+For ChatGPT, choose **Copy MCP setup prompt** on the [landing page](https://grademy-study.amirg-860.workers.dev/) and paste it into a new chat. For other assistants, [select your app](https://grademy-study.amirg-860.workers.dev/setup) first. Ask the assistant to start setup where available or guide you through the steps below. You can also try a lesson before signing in. To save progress, create a free account with a nickname and keep the sign-in key in a password manager. The key appears once. Add a passkey if your device supports it.
 
 Choose **Add my first subject** and enter a course name, such as Physics. Try Moments as a topic. The goal, reference and date are optional. If you would rather work in chat, choose **Set it up with my AI**. With your permission a connected tutor can propose a syllabus, ask you to confirm the edition and dates, and save the outline.
 
@@ -18,9 +18,11 @@ Use the hosted MCP endpoint below or your own deployment. Add each assistant sep
 https://grademy-study.amirg-860.workers.dev/mcp
 ```
 
-**ChatGPT.** Where supported, open [Plugins](https://chatgpt.com/plugins), choose **+** and **Add custom MCP server**. Name it grademy and use the address above. Choose OAuth and dynamic registration. Review the discovered tools and the permissions before connecting. To include the teaching skill too, use the [standalone package](https://grademy-study.amirg-860.workers.dev/grademy.zip) with a compatible plugin builder. The package includes a skill, two reference guides, a logo, a manifest and a remote server definition. No keys are embedded. [OpenAI connection guide](https://developers.openai.com/plugins/deploy/connect-chatgpt).
+**ChatGPT.** Where supported, open [Plugins](https://chatgpt.com/plugins), choose **+** and **Add custom MCP server**. Name it grademy and use the address above. Choose OAuth and dynamic registration. Review the warning and select **Create as a plugin**. Inspect the tools, install privately, then use **@grademy** in a new chat. Sign in and review access when prompted. This direct connection needs no marketplace listing or download. [OpenAI connection guide](https://developers.openai.com/plugins/deploy/connect-chatgpt).
 
-**Claude.** Where available, add a custom connector in Settings → Connectors. Use the hosted address and sign in when prompted. The MCP server supplies a tutoring brief and a study prompt. If the client supports skills, the [skill directory](../skills/grademy/SKILL.md) contains the additional teaching and workspace guidance. [Claude connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+**Claude.** Where available, open **Connectors → + Add → Add custom connector**. Paste the hosted address, select OAuth with automatic registration (DCR) and sign in when prompted. The MCP server supplies a tutoring brief and a study prompt. If the client supports skills, the [skill directory](../skills/grademy/SKILL.md) contains the additional teaching and workspace guidance. [Claude connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
+**Check access.** Ask “Use grademy to check my subjects.” Look for a successful `get_study_context` call. An empty subject list is a valid result for a new account. If there is no tool call, the assistant has yet to verify access. You can still study and save a summary yourself.
 
 **Gemini, NotebookLM and other plain chats.** Use the host-specific setup prompt. For NotebookLM, start with the sources you added to the notebook. At the end ask for the objective, your last attempt, any help and the next unanswered question. Check that summary before saving it in **History → Add work**. For your next chat, open the entry and choose **Continue in a different AI**. These steps transfer the selected information manually.
 

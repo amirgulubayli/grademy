@@ -2,7 +2,7 @@
 
 **Study in your own AI chat. Pick up the exact question you left unfinished.**
 
-[Get started](https://grademy-study.amirg-860.workers.dev/setup) · [Open the dashboard](https://grademy-study.amirg-860.workers.dev/app) · [Download the plugin](https://grademy-study.amirg-860.workers.dev/grademy.zip) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md)
+[Live site](https://grademy-study.amirg-860.workers.dev/) · [Connect via MCP](https://grademy-study.amirg-860.workers.dev/setup) · [Open the dashboard](https://grademy-study.amirg-860.workers.dev/app) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md)
 
 [![Repository checks](https://github.com/amirgulubayli/grademy/actions/workflows/check.yml/badge.svg)](https://github.com/amirgulubayli/grademy/actions/workflows/check.yml) · [Latest release and checksums](https://github.com/amirgulubayli/grademy/releases/latest) · [MIT licence](LICENSE)
 
@@ -12,11 +12,13 @@ grademy is a free, open-source tutor for the assistants you already use. Your as
 
 *An example study record in the running app. All names and results are fictional.*
 
-## Try a lesson
+## Start in ChatGPT or Claude
 
-1. [Choose your assistant](https://grademy-study.amirg-860.workers.dev/setup) and copy the starter prompt. You can try a lesson before signing up.
-2. For shared memory, [create an account](https://grademy-study.amirg-860.workers.dev/app?intent=create) and keep your private sign-in key safe. Add a passkey on a supported device. The hosted beta is for adults aged 18 and over.
-3. Connect a compatible client to the same account and say **“Go, let’s get started. I have 15 minutes.”**
+1. On the [landing page](https://grademy-study.amirg-860.workers.dev/), choose **Copy MCP setup prompt** and paste it into ChatGPT. For Claude or another assistant, [choose your app](https://grademy-study.amirg-860.workers.dev/setup) first.
+2. Your assistant can start setup where supported or walk you through adding the server. Sign in to grademy and approve access yourself. Keep your private sign-in key out of chat. The hosted beta is for adults aged 18 and over.
+3. Ask your assistant to use `get_study_context` to check your subjects. An empty list is fine for a new account. Then say **“Go, let’s get started. I have 15 minutes.”**
+
+You can try a lesson without signing up. To save work across chats, connect each supported assistant to the same account.
 
 > I’m studying moments in physics. Help me draw the line of action and work out which distance to use. Let me try first. Save the unfinished question so we can continue in a different chat.
 
@@ -26,8 +28,8 @@ A saved draft appears in Progress. If you ask for a hint, the next tutor can see
 
 | Route | What it does |
 | --- | --- |
-| [ChatGPT setup](https://grademy-study.amirg-860.workers.dev/setup?ai=ChatGPT) | Use the [plugin ZIP](https://grademy-study.amirg-860.workers.dev/grademy.zip) in a supported builder, or register the public MCP server and authorise it. Custom connections depend on your workspace. |
-| [Claude setup](https://grademy-study.amirg-860.workers.dev/setup?ai=Claude) | Add the hosted address as a custom connector where available. Sign in to the same grademy account. |
+| [ChatGPT setup](https://grademy-study.amirg-860.workers.dev/setup?ai=ChatGPT) | If prompted, open [ChatGPT Plugins](https://chatgpt.com/plugins) and choose **+ → Add custom MCP server**. Use OAuth with dynamic registration. Install it privately where your account permits. |
+| [Claude setup](https://grademy-study.amirg-860.workers.dev/setup?ai=Claude) | Use **Connectors → + Add → Add custom connector**. Enter the hosted address, select OAuth with automatic registration and sign in. |
 | [Gemini](https://grademy-study.amirg-860.workers.dev/setup?ai=Gemini) and [NotebookLM](https://grademy-study.amirg-860.workers.dev/setup?ai=NotebookLM) | Copy the tutor prompt or bring your own sources. Save a short summary in History and take it with you. This route is manual. |
 | Other MCP clients | Use Streamable HTTP with OAuth on the hosted instance, or a private connection key with a client that supports bearer tokens. |
 
@@ -37,7 +39,7 @@ A saved draft appears in Progress. If you ask for a hint, the next tutor can see
 https://grademy-study.amirg-860.workers.dev/mcp
 ```
 
-An assistant sees the saved study record after authorisation. It cannot read every chat on your device, sign in on your behalf or move your AI subscriptions. A pasted prompt cannot install a connector. See [connection details and test coverage](docs/guide.md).
+An assistant sees the saved study record after authorisation. It cannot read every chat on your device, sign in on your behalf or move your AI subscriptions. The prompt includes the server address and connection check. You review permissions in your client. See [connection details and test coverage](docs/guide.md).
 
 ## What to work on next
 
