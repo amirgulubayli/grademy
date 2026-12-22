@@ -30,7 +30,7 @@ export function setupFor(
   const portable = promptOnly || host === 'NotebookLM' || (host === 'Gemini' && !oauth)
   const lesson = profile
     ? setupPrompt(profile, subjects)
-    : 'Resume my unfinished question or ask what I’m studying. Let me try one question before giving a hint. Ask before saving.'
+    : 'Be my grademy tutor. Use my saved work, syllabus and deadlines to choose where to begin. Explain the choice in one sentence, then resume my unfinished question or start one new one. If I’m new, ask what I’m studying, check the course against my materials or an official syllabus if available, and confirm it with me. Follow my working, try a different explanation when I’m stuck and check the idea later without hints. Ask before saving.'
   if (portable) {
     const instructions =
       host === 'NotebookLM'
@@ -57,7 +57,7 @@ export function setupFor(
     ? [
         'Hey, can you set up grademy as a private MCP connection for me?',
         address,
-        'Use Streamable HTTP and OAuth with dynamic registration. Start setup if you can and let me approve it. Otherwise show me the steps. ' +
+        'Use Streamable HTTP and OAuth with dynamic registration. Start setup if you can and let me sign in to grademy and approve it in the browser. Otherwise show me the steps. ' +
           manual,
       ]
     : [

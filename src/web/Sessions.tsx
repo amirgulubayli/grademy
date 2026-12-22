@@ -24,7 +24,7 @@ function download(name: string, content: string, type: string) {
 }
 
 export function Summary({ subject, items }: { subject: Subject; items: Work[] }) {
-  const { data } = useStudy()
+  const { data, open } = useStudy()
   const brief = studyBrief(subject, items, data.profile.timezone)
   return (
     <details className="study-summary">
@@ -57,6 +57,15 @@ export function Summary({ subject, items }: { subject: Subject; items: Work[] })
           Up to ten recent entries. This copy won’t update automatically. Bring your next recap back through
           History → Sessions.
         </small>
+        {!subject.archived && (
+          <button
+            type="button"
+            className="textlink start"
+            onClick={() => open({ kind: 'study-pass', subjectId: subject.id })}
+          >
+            Review a one-time subject pass
+          </button>
+        )}
       </div>
     </details>
   )

@@ -1,13 +1,13 @@
 # Connect grademy over MCP
 
-[Setup](https://grademy-study.amirg-860.workers.dev/setup) · [Study guide](guide.md) · [Server implementation](../src/server/mcp.ts) · [Input schemas](../src/server/contracts.ts)
+[Setup](https://grademy.io/setup) · [Study guide](guide.md) · [Server implementation](../src/server/mcp.ts) · [Input schemas](../src/server/contracts.ts)
 
 ## Remote client
 
 Use the same public URL for every account. Keep credentials out of prompts and URLs.
 
 ```text
-https://grademy-study.amirg-860.workers.dev/mcp
+https://grademy.io/mcp
 ```
 
 Choose Streamable HTTP with OAuth and dynamic client registration. The client discovers the authorization server, opens grademy for sign-in and asks for consent. Check the client name, return host and permissions. Client support varies by account. A prompt can guide setup, but the client and learner must complete it.
@@ -19,6 +19,16 @@ Choose Streamable HTTP with OAuth and dynamic client registration. The client di
 | `offline_access` | Request refresh access where supported. |
 
 **Check the connection.** Ask “Use grademy to check my subjects.” A successful `get_study_context` result with an empty subject list is normal on first use. Confirm the account and check `canSave` before relying on writes. To disconnect, use **Account → AI connections → Revoke**.
+
+## Without OAuth
+
+**MCP clients with a protected token field.** Open [AI connections](https://grademy.io/app#connections) and make a separate key for each client. Use read-only unless it needs to save work. Store the key in the client’s bearer token setting. Keys expire in 30 days. **Rotate key** replaces a key immediately with the same permissions and a fresh expiry. **Revoke** stops it.
+
+**Clients with private HTTP tools.** Open [One-time study pass](https://grademy.io/app#study-pass), choose the subject, review the summary, create the pass and copy its prompt. An assistant able to send JSON can make one `POST /api/study-pass`. Use the reference and phrase from the prompt as the `id` and `phrase` fields. Send no cookies, authorization header or query parameters. The prompt is sensitive. Share it only with your chosen assistant.
+
+One pass is active per learner for up to ten minutes. Redeeming it consumes it atomically. A changed summary requires fresh review. The response contains only `format` and `markdown`. A pass cannot sign in, call MCP, save work, or retrieve other subjects. Lost the response? Request a fresh handover. A recipient may keep a copy. You can review, replace or revoke an unused pass from AI connections.
+
+**Text or file only.** Copy the subject summary directly or add it as a notebook source. A prompt cannot enable outbound requests on a platform that does not provide them. Paste a recap back under **History → Sessions**.
 
 ## A first session
 

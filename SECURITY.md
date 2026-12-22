@@ -15,6 +15,6 @@
 
 Local mode is designed for the loopback interface. Use the [hosting guide](docs/hosting.md) if you need public HTTPS and OAuth. Treat the browser, course materials, AI-generated text and third-party clients as untrusted input. Do not enable request-body logging or paste sign-in or connection keys into a prompt.
 
-The hosted beta accepts adults only. A role is a navigation preference. Data access depends on grants checked by the server. Usage counts are optional and separate from the private study record. See the [privacy notice](https://grademy-study.amirg-860.workers.dev/privacy) and [terms](https://grademy-study.amirg-860.workers.dev/terms).
+The hosted beta accepts adults only. A role is a navigation preference. Data access depends on grants checked by the server. Usage counts are optional and separate from the private study record. See the [privacy notice](https://grademy.io/privacy) and [terms](https://grademy.io/terms).
 
 Tests cover common account, consent and record boundaries. An independent security and privacy review remains a release goal before expansion to schools or minors.

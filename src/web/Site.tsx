@@ -79,8 +79,8 @@ export function Landing({ profile }: { profile: Profile | null }) {
               </span>
             </h1>
             <p className="lede">
-              Turn your AI chat into a tutor that uses your saved answers, hints and deadlines to decide what
-              to teach you next.
+              grademy turns the AI you already use into a tutor that knows your syllabus, learns how you think
+              and plans what to teach you next.
             </p>
             <div className="actions">
               <a href="/setup" className="solid coral">
@@ -127,26 +127,35 @@ export function Landing({ profile }: { profile: Profile | null }) {
               </p>
             </details>
             <details>
-              <summary>What can my tutor do?</summary>
+              <summary>How does my tutor get to know me?</summary>
               <p>
-                Ask for a syllabus from sources you trust, a worked example, a graph or an original practice
-                paper. The tutor uses the features available in your chat. Your grademy account keeps your
-                plan and the work you choose to save.
+                Your tutor uses the work you save. It can see where you needed a hint, which explanations you
+                prefer and what you still remember a week later. If a sketch helped with one topic, it can try
+                a sketch again and check whether you can solve a new problem on your own.
+              </p>
+            </details>
+            <details>
+              <summary>Will it follow my curriculum?</summary>
+              <p>
+                Give your tutor the course name and exam board, or share your reading list. It can check an
+                official syllabus when it has web access, or work from your materials. You confirm the topics
+                and dates before it saves them. That gives it a starting point for lessons, practice papers
+                and revision across subjects.
               </p>
             </details>
             <details>
               <summary>How do I pick up where I left off?</summary>
               <p>
-                Connect each supported assistant to the same grademy account and ask it to check your latest
-                work. In a chat without a connection, copy a handover from History. You decide what to bring
-                across.
+                Sign in to the same grademy account when each assistant connects. Say “Let’s get started.”
+                Your tutor can open your last saved question and see the work you’ve already tried. If your
+                chat can’t connect, copy a study summary from Subjects and bring back a recap.
               </p>
             </details>
             <details>
               <summary>Can I use Gemini or NotebookLM?</summary>
               <p>
-                Gemini supports custom connections on eligible accounts. Otherwise copy a summary from History
-                or add it as a notebook source. You can bring a recap back to grademy after studying.{' '}
+                Add grademy as a Gemini custom app on eligible accounts. For NotebookLM, add a study summary
+                as a source. You can bring a recap back after studying.{' '}
                 <a href="/setup?ai=Gemini">See Google options</a>.
               </p>
             </details>
@@ -169,8 +178,8 @@ export function Landing({ profile }: { profile: Profile | null }) {
             </details>
           </section>
           <section className="last-action">
-            <h2>Start with one subject.</h2>
-            <p>Bring a question, a deadline or just the name of your course.</p>
+            <h2>Meet your tutor</h2>
+            <p>Start by telling it what you’re studying. It’ll take the lead from there.</p>
             <div className="row">
               <a href="/setup" className="solid coral">
                 Set up your tutor <ArrowRight size={17} />
@@ -255,6 +264,9 @@ export function SetupGuide({
             value={prompt}
           />
         )}
+        {oauth && !portable && (
+          <small>When {host} opens grademy, sign in or create an account and approve access.</small>
+        )}
       </div>
       {host === 'Gemini' && oauth && !portable && (
         <small>
@@ -281,7 +293,7 @@ export function SetupGuide({
               ) : host === 'Gemini' ? (
                 <p>
                   On the Gemini website, choose Settings → Connected Apps → Custom apps. Paste the address,
-                  choose Next and approve grademy access. Select @grademy in your chat.
+                  choose Next, then sign in on grademy and review access. Select @grademy in your chat.
                 </p>
               ) : host === 'Claude' ? (
                 <p>
@@ -295,8 +307,8 @@ export function SetupGuide({
                     ChatGPT Plugins
                   </a>{' '}
                   → + → Add custom MCP server. Enter grademy, “Personal study tutor” and the address. Choose
-                  OAuth with dynamic registration. Review the tools, install privately and select @grademy in
-                  a new chat.
+                  OAuth with dynamic registration. Install privately, sign in on grademy and approve access.
+                  Select @grademy in a new chat.
                 </p>
               )}
               <p>
@@ -340,6 +352,26 @@ export function SetupGuide({
               : 'Approve access in grademy. Ask your tutor to save your next step. After a confirmed save, any assistant connected to that account can pick it up. Revoke access in Account → AI connections.'}
           </p>
         </details>
+        {oauth && !notebook && (
+          <details>
+            <summary>Can’t connect your account?</summary>
+            <div className="stack">
+              <p>
+                For a client with a private bearer token field, create a connection key in your account. For
+                an assistant that can send an HTTPS POST, a one-time pass shares one subject summary. In a
+                text-only chat, paste the summary itself.
+              </p>
+              <div className="row">
+                <a className="textlink" href="/app#study-pass">
+                  One-time study pass <ArrowRight size={14} />
+                </a>
+                <a className="textlink" href="/app#connections">
+                  AI connections <ArrowRight size={14} />
+                </a>
+              </div>
+            </div>
+          </details>
+        )}
         {canToggle && (
           <button
             className="textlink"
@@ -443,13 +475,20 @@ export function Policy({ path }: { path: string }) {
           Sharing starts off. You can inspect access, revoke it or leave a class. A recipient can keep a copy
           of material you previously shared. We don’t use your study record for model training.
         </p>
+        <p>
+          A one-time study pass lets anyone with the copied prompt read one reviewed subject summary for up to
+          ten minutes, once. We store a random reference, a check of the phrase and summary, and the subject
+          and expiry. You can revoke a pass in AI connections. Your chat provider can retain the prompt and
+          any summary it received. Keep sign-in and personal connection keys out of chat.
+        </p>
         <h2>Operating the service</h2>
         <p>
-          Cloudflare runs the hosted application and database. Essential cookies keep you signed in and secure
-          connection requests. The service processes network addresses for delivery and short-term abuse
-          prevention. We use time-limited rate counters. Optional analytics are off by default. If enabled,
-          weekly totals count actions such as copying a prompt or completing a check. Those counters contain
-          no account identifiers, answers or subject names.
+          Requests to grademy.io go through our HTTPS proxy to Cloudflare, which runs the application and
+          database. Essential cookies keep you signed in and secure connection requests. The service processes
+          network addresses for delivery and short-term abuse prevention. We use time-limited rate counters.
+          Optional analytics are off by default. If enabled, weekly totals count actions such as copying a
+          prompt or completing a check. Those counters contain no account identifiers, answers or subject
+          names.
         </p>
         <h2>Control and removal</h2>
         <p>

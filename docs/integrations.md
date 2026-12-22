@@ -15,7 +15,7 @@ Each capability must degrade independently. Record **Unknown**, **Unavailable**,
 
 ## Direct setup
 
-The supported distribution path is a [copyable prompt](https://grademy-study.amirg-860.workers.dev/setup) and a [private MCP connection](mcp.md). The hosted endpoint is shared. OAuth grants identify the learner and can be revoked individually. No public directory listing is required.
+The supported distribution path is a [copyable prompt](https://grademy.io/setup) and a [private MCP connection](mcp.md). The hosted endpoint is shared. OAuth grants identify the learner and can be revoked individually. No public directory listing is required.
 
 | Client | Setup | Fallback |
 | --- | --- | --- |

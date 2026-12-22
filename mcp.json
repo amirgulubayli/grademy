@@ -3,7 +3,7 @@
   "mcpServers": {
     "grademy": {
       "type": "streamable-http",
-      "url": "https://grademy-study.amirg-860.workers.dev/mcp",
+      "url": "https://grademy.io/mcp",
       "extensions": {
         "com.openai": {
           "auth": {
@@ -19,9 +19,9 @@
               "study:write",
               "offline_access"
             ],
-            "authorizationUrl": "https://grademy-study.amirg-860.workers.dev/authorize",
-            "tokenUrl": "https://grademy-study.amirg-860.workers.dev/oauth/token",
-            "registrationUrl": "https://grademy-study.amirg-860.workers.dev/oauth/register"
+            "authorizationUrl": "https://grademy.io/authorize",
+            "tokenUrl": "https://grademy.io/oauth/token",
+            "registrationUrl": "https://grademy.io/oauth/register"
           }
         }
       }

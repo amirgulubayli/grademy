@@ -7,8 +7,10 @@ import { useStudy } from './study'
 import { addPasskey, SignInKey, supportsPasskeys } from './Access'
 import { SetupGuide } from './Site'
 import { Portability } from './Portability'
+import type { PassInfo } from './StudyPass'
 
 type ConnectionsData = {
+  pass: PassInfo | null
   oauth: boolean
   providers: { id: string; scope: string[]; host: string; domain?: string; createdAt: number }[]
   keys: { id: string; label: string; canWrite: number; expiresAt: number; lastUsed?: number }[]
@@ -262,6 +264,8 @@ export function Connections() {
   const { data, open } = useStudy()
   const { links, busy, error, run, load } = useConnections()
   const [secret, set] = useState('')
+  const [rotating, rotate] = useState('')
+  const [showKeys, show] = useState(false)
   const revoke = (type: string, id: string) =>
     run(async () => {
       await api('/api/connections/revoke', { type, id })
@@ -305,14 +309,54 @@ export function Connections() {
                     {stamp(g.expiresAt, data.profile.timezone)}
                   </small>
                 </div>
-                <button className="textlink" disabled={busy} onClick={() => revoke('key', g.id)}>
-                  Revoke
-                </button>
+                {rotating === g.id ? (
+                  <div>
+                    <small>The old key will stop working immediately. Keep the same permissions?</small>
+                    <div className="row">
+                      <button
+                        className="textlink"
+                        disabled={busy}
+                        onClick={() =>
+                          run(async () => {
+                            const result = await api<{ key: string }>('/api/connections/rotate', { id: g.id })
+                            rotate('')
+                            show(true)
+                            set(result.key)
+                            await load()
+                          })
+                        }
+                      >
+                        Replace key now
+                      </button>
+                      <button disabled={busy} className="textlink" onClick={() => rotate('')}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="row">
+                    <button className="textlink" disabled={busy || !!secret} onClick={() => rotate(g.id)}>
+                      Rotate key
+                    </button>
+                    <button className="textlink" disabled={busy} onClick={() => revoke('key', g.id)}>
+                      Revoke
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
             <button className="solid start" onClick={() => open({ kind: 'setup' })}>
               Connect an AI <ArrowRight size={16} />
             </button>
+            <Entry
+              title="One-time study pass"
+              detail={
+                links.pass
+                  ? 'Active · Review, replace or revoke'
+                  : 'Share one subject summary with an assistant that can make web requests'
+              }
+              run={() => open({ kind: 'study-pass', subjectId: links.pass?.subjectId })}
+            />
             <div className="server-url">
               <code>{location.origin}/mcp</code>
               <Copy label="Copy address" value={location.origin + '/mcp'} />
@@ -322,7 +366,7 @@ export function Connections() {
                 ? 'Use OAuth in a compatible assistant. Review the return address before allowing access.'
                 : 'This instance supports personal connection keys. A cloud assistant cannot reach your laptop’s localhost.'}
             </small>
-            <details>
+            <details open={showKeys} onToggle={(event) => show(event.currentTarget.open)}>
               <summary>Personal connection key</summary>
               {!secret ? (
                 <form

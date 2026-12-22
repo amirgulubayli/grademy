@@ -88,7 +88,7 @@ export async function findWork(
     .prepare(
       'SELECT ' +
         workFields +
-        ' FROM work WHERE owner=? AND (? IS NULL OR subject_id=?) AND instr(lower(title||char(10)||topic||char(10)||prompt||char(10)||host||char(10)||feedback),?)>0 ORDER BY updated_at DESC LIMIT ?',
+        ' FROM work WHERE owner=? AND (? IS NULL OR subject_id=?) AND instr(lower(title||char(10)||topic||char(10)||prompt||char(10)||host||char(10)||feedback),?)>0 ORDER BY updated_at DESC,id LIMIT ?',
     )
     .bind(ctx.user.id, subjectId || null, subjectId || null, q, limit)
     .all<Row>()

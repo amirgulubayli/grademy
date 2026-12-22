@@ -114,7 +114,7 @@ export function recent(session: Session, now: number) {
 }
 export async function clearExpired(db: D1Database, now: number) {
   await db.batch([
-    ...['sessions', 'challenges', 'access_keys'].map((t) =>
+    ...['sessions', 'challenges', 'access_keys', 'study_passes'].map((t) =>
       db.prepare('DELETE FROM ' + t + ' WHERE expires_at<=?').bind(now),
     ),
     ...['limits', 'oauth_store'].map((t) => db.prepare('DELETE FROM ' + t + ' WHERE expires<=?').bind(now)),

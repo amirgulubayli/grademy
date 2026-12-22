@@ -239,3 +239,101 @@ test('one submission wins across tabs and disabled analytics stay empty', { skip
   await a.request('/api/workspace', undefined, 401)
   assert.equal((await db.prepare('SELECT * FROM work').all()).results.length, 0)
 })
+
+function redeem(pass: Record<string, unknown>, headers: Record<string, string> = {}, query = '') {
+  return fetcher(base + '/api/study-pass' + query, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ id: pass.id, phrase: pass.phrase }),
+  })
+}
+
+test('One-time passes serve only the reviewed subject, once, and never grant MCP access', async (t) => {
+  const a = browser(),
+    b = browser()
+  await a.create()
+  t.after(() => a.remove().then(() => {}))
+  await b.create()
+  t.after(() => b.remove().then(() => {}))
+  const { id } = await a.request('/api/study/save_course', {
+    operationId: op(),
+    name: 'Physics',
+    topics: ['Moments'],
+    source: 'https://example.org/private',
+  })
+  await a.request('/api/study/save_course', { operationId: op(), name: 'Another course' })
+  const brief = '/api/connections/brief?subjectId=' + id
+  const { markdown } = await a.request(brief)
+  assert.match(String(markdown), /Moments/)
+  assert.doesNotMatch(String(markdown), /Another course|private|Sample learner|https:/)
+  await b.request(brief, undefined, 404)
+  const chosen = { subjectId: id, preview: markdown }
+  await b.request('/api/connections/pass', chosen, 404)
+  await a.request('/api/connections/pass', { ...chosen, preview: 'different' }, 409)
+  const first = await a.request('/api/connections/pass', chosen)
+  assert.match(String(first.phrase), /^[a-z]{4}( [a-z]{4}){5}$/)
+  const state = JSON.stringify((await a.request('/api/connections')).pass)
+  assert.ok(!state.includes(String(first.phrase)) && !state.includes('hash'))
+  await a.request('/api/connections/pass', chosen, 409)
+  const next = await a.request('/api/connections/pass', { ...chosen, replace: first.id })
+  assert.equal((await redeem(first)).status, 410)
+  assert.equal((await redeem(next, {}, '?other=1')).status, 400)
+  assert.equal((await redeem(next, { origin: 'https://elsewhere.example' })).status, 403)
+  assert.equal((await redeem(next, { authorization: 'Bearer unrelated' })).status, 400)
+  const bad = { ...next, phrase: 'xxxx xxxx xxxx xxxx xxxx xxxx' }
+  assert.equal((await redeem(bad)).status, 410)
+  const unrelated = await fetcher(base + '/mcp', { headers: { Authorization: 'Bearer ' + String(next.id) } })
+  assert.equal(unrelated.status, 401)
+  await b.request('/api/connections/revoke', { type: 'pass', id: next.id })
+  const claims = await Promise.all([redeem(next), redeem(next)])
+  assert.deepEqual(claims.map((r) => r.status).sort(), [200, 410])
+  const once = claims.find((r) => r.ok)!
+  assert.match(once.headers.get('Cache-Control') || '', /no-store/)
+  assert.deepEqual(await once.json(), { markdown, format: 'text/markdown' })
+  assert.equal((await a.request('/api/connections/pass')).pass, null)
+  const revoke = await a.request('/api/connections/pass', chosen)
+  await a.request('/api/connections/revoke', { type: 'pass', id: revoke.id })
+  assert.equal((await redeem(revoke)).status, 410)
+  const changed = await a.request('/api/connections/pass', chosen)
+  await a.request('/api/study/start_practice', { operationId: op(), subjectId: id, topic: 'Moments' })
+  const outdated = await redeem(changed)
+  assert.equal(outdated.status, 410)
+  assert.ok(!(await outdated.text()).includes('Moments'))
+})
+
+test(
+  'Pass expiry, removal and replacement keys enforce account boundaries and preserve read-only scope',
+  { skip: remote },
+  async (t) => {
+    const a = browser(),
+      b = browser()
+    await a.create()
+    await b.create()
+    t.after(() => b.remove().then(() => {}))
+    const { id } = await a.request('/api/study/save_course', { operationId: op(), name: 'Physics' })
+    const brief = await a.request('/api/connections/brief?subjectId=' + id)
+    const chosen = { subjectId: id, preview: brief.markdown }
+    const pass = await a.request('/api/connections/pass', chosen)
+    const row = await db.prepare('SELECT * FROM study_passes WHERE id=?').bind(pass.id).first()
+    assert.ok(row && !JSON.stringify(row).includes(String(pass.phrase)))
+    assert.ok(!JSON.stringify(row).includes('Physics'))
+    await db.prepare('UPDATE study_passes SET expires_at=0 WHERE id=?').bind(pass.id).run()
+    assert.equal((await redeem(pass)).status, 410)
+    const key = await a.request('/api/connections/key', { label: 'Reader', canWrite: false })
+    const first = ((await a.request('/api/connections')).keys as { id: string }[])[0].id
+    await b.request('/api/connections/rotate', { id: first }, 409)
+    const newKey = await a.request('/api/connections/rotate', { id: first })
+    await a.request('/api/connections/rotate', { id: first }, 409)
+    assert.equal(
+      (await fetcher(base + '/mcp', { headers: { Authorization: 'Bearer ' + key.key } })).status,
+      401,
+    )
+    const reader = await clientFor(String(newKey.key), 'Reader')
+    const firstRead = await reader.callTool({ name: 'get_study_context', arguments: {} })
+    assert.equal((firstRead.structuredContent as { canSave: boolean }).canSave, false)
+    await reader.close()
+    const last = await a.request('/api/connections/pass', chosen)
+    await a.remove()
+    assert.equal((await redeem(last)).status, 410)
+  },
+)

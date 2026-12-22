@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { ArrowRight, Check, Lightbulb, RotateCcw } from 'lucide-react'
-import { Copy } from './ui'
 import './story.css'
 
 function Sketch({ kind }: { kind: 'chat' | 'pencil' | 'calendar' }) {
@@ -64,21 +63,23 @@ function Balance({ trial, update }: { trial: Trial; update: (trial: Trial) => vo
   }
   const follow = !marked
     ? hint
-      ? 'You used a hint. Next, try a new example on your own.'
-      : 'Choose an answer to see how the next lesson changes.'
+      ? 'Your tutor will check whether you can use the same idea without a reminder.'
+      : 'Try the beam question, with or without a hint. See what your tutor picks up on.'
     : !correct
-      ? 'Practise finding the turning force on one side first.'
+      ? picked === left
+        ? 'You matched the forces. Your tutor will go back to why the distance from the pivot matters.'
+        : 'Your tutor will break the calculation into two steps and find out which one needs work.'
       : hint
-        ? 'You got it with a hint. Try the next one without help.'
-        : 'You solved it independently. Revisit it later to check recall.'
+        ? 'You balanced the beam after a reminder. Your tutor will check the same idea with a different example.'
+        : 'You balanced the beam without help. Your tutor can move on and check how much you remember later.'
   return (
     <section className="try-lesson chapter" id="try" aria-labelledby="try-heading" tabIndex={-1}>
       <div className="pitch">
-        <small className="ink-label">Try a sample lesson</small>
-        <h2 id="try-heading">A hint changes what comes next.</h2>
+        <small className="ink-label">An example from GCSE Physics</small>
+        <h2 id="try-heading">How your answer shapes the next lesson</h2>
         <p>
-          Your AI can explain a tricky step, draw it or quiz you. grademy keeps a supported answer separate
-          from one you got right on your own.
+          You and a friend both get this right. You worked it out from memory. Your friend needed a sketch and
+          a hint. Tomorrow, your tutor gives you different questions.
         </p>
         <div className="next-lesson" aria-live="polite">
           <b>
@@ -88,12 +89,12 @@ function Balance({ trial, update }: { trial: Trial; update: (trial: Trial) => vo
                   ? 'Correct with a hint'
                   : 'Correct on your own'
                 : 'Needs another look'
-              : 'What happens next?'}
+              : 'Try it yourself'}
           </b>
           <p>{follow}</p>
           {marked && (
             <a className="textlink" href="#plan">
-              See your example plan <ArrowRight size={15} />
+              See the next lesson <ArrowRight size={15} />
             </a>
           )}
         </div>
@@ -101,7 +102,7 @@ function Balance({ trial, update }: { trial: Trial; update: (trial: Trial) => vo
       <div className="exercise stack">
         <div className="apart">
           <b>Physics · Moments</b>
-          <small>Try it here · No data saved</small>
+          <small>Example only · Unsaved</small>
         </div>
         <h3>What force balances the beam?</h3>
         <svg
@@ -184,57 +185,44 @@ function Balance({ trial, update }: { trial: Trial; update: (trial: Trial) => vo
   )
 }
 
-const starts = [
-  [
-    'Make a revision plan',
-    'I have a history essay due Friday and a physics test next week. Use my saved work and deadlines to choose one task I can finish in 15 minutes. Tell me why, then ask the first question.',
-  ],
-  [
-    'Explain a tricky idea',
-    'Help me understand why the gradient of a curve changes. Start with a sketch, let me predict what happens and then check my reasoning with a different curve.',
-  ],
-  [
-    'Create a practice paper',
-    'Prepare an original 20-minute paper on forces. Check my course first and agree the topics with me. If grademy is connected, use prepare_paper and give me the link in History. Keep the answers hidden until I submit.',
-  ],
-  [
-    'Resume a session',
-    'Use grademy to find my most recent unfinished question. Show my draft and tell me if I used a hint. Let me take the next step myself. If you can’t read it, ask me to paste my handover.',
-  ],
-] as const
-
-function StarterPrompts() {
-  const [choice, select] = useState(0)
-  const [name, prompt] = starts[choice]
+function NextLesson({ trial }: { trial: Trial }) {
+  const { index, picked, hint } = trial
+  const { left, near, far, answer } = questions[index]
+  const note =
+    picked === undefined
+      ? hint
+        ? '“You were working out the turning effect when we stopped. Let’s try just the left side first. Which two numbers do you need?”'
+        : '“Your history essay is due tomorrow, so we’ll start there. Then we’ll finish the beam you left halfway through before Friday’s physics test.”'
+      : picked !== answer
+        ? picked === left
+          ? '“Yesterday you put the same force on both sides. Picture a seesaw. If I slide closer to the middle, where would you sit to balance me?”'
+          : `“Let’s draw yesterday’s beam again. Start with the ${left} N force, ${near} metres from the pivot. What’s the turning effect on that side alone?”`
+        : hint
+          ? '“The reminder about distance helped yesterday. Let’s try one without a hint. A 6 N weight is 2 metres from the pivot. What force balances it 4 metres away?”'
+          : `“You balanced the beam on your own. Let’s use that idea on a door. If you push ${far > near ? 'closer to' : 'further from'} the hinge, what happens to the force you need?”`
   return (
-    <section className="chapter starters" aria-labelledby="starts-title">
-      <div className="pitch">
-        <h2 id="starts-title">What do you want to do today?</h2>
-        <div className="topic-list" role="group" aria-label="Example prompts">
-          {starts.map(([title], i) => (
-            <button key={title} aria-pressed={choice === i} onClick={() => select(i)}>
-              {title}
-              <ArrowRight size={17} />
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="prompt-paper">
-        <small className="ink-label">Try this in your AI chat</small>
-        <blockquote aria-label={name} aria-live="polite">
-          “{prompt}”
-        </blockquote>
-        <Copy value={prompt} label="Copy example" variant="textlink" />
-      </div>
-    </section>
+    <figure className="next-example" id="plan" tabIndex={-1} aria-labelledby="next-caption">
+      <figcaption id="next-caption">
+        <span className="ink-label">How your next chat might start</span>
+      </figcaption>
+      <blockquote aria-live="polite" aria-atomic="true">
+        {note}
+      </blockquote>
+      <svg className="underline" aria-hidden="true" viewBox="0 0 142 14">
+        <path
+          d="M3 10Q60 0 139 5M25 12Q61 6 97 8"
+          fill="none"
+          stroke="var(--coral)"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      </svg>
+    </figure>
   )
 }
 
 export function StudyStory() {
   const [trial, update] = useState<Trial>({ index: 0, hint: false })
-  const { picked, index, hint } = trial
-  const correct = picked === questions[index].answer
-  const independent = correct && !hint
   return (
     <>
       <section id="how" className="chapter how" tabIndex={-1} aria-labelledby="how-title">
@@ -242,17 +230,21 @@ export function StudyStory() {
         <div className="how-steps">
           <article>
             <Sketch kind="chat" />
-            <h3>Start in your AI chat.</h3>
-            <p>Copy the setup prompt. Tell your tutor the subject, your goal and when your exam is.</p>
+            <h3>Start with your course</h3>
+            <p>
+              Tell your tutor what you’re studying. Together you check the syllabus, map out the topics and
+              set your exam dates.
+            </p>
             <a className="textlink" href="/setup">
               Choose your AI <ArrowRight size={15} />
             </a>
           </article>
           <article>
             <Sketch kind="pencil" />
-            <h3>Work it out together.</h3>
+            <h3>Work it out together</h3>
             <p>
-              Try a question, ask for a diagram or take a timed paper. Choose which answers and hints to save.
+              Your tutor follows your working. When a formula leaves you stuck, it can sketch the idea and see
+              if that helps.
             </p>
             <a className="textlink" href="#try">
               Try a question <ArrowRight size={15} />
@@ -260,83 +252,19 @@ export function StudyStory() {
           </article>
           <article>
             <Sketch kind="calendar" />
-            <h3>Know what to revise.</h3>
+            <h3>Your tutor plans ahead</h3>
             <p>
-              grademy weighs mistakes, upcoming deadlines and topics due for review. Your next chat can pick
-              up there.
+              It weighs what you’ve done on your own, what you might be forgetting and what’s due across your
+              subjects.
             </p>
             <a className="textlink" href="#plan">
-              See an example plan <ArrowRight size={15} />
+              See the next chat <ArrowRight size={15} />
             </a>
           </article>
         </div>
       </section>
       <Balance trial={trial} update={update} />
-      <section className="chapter sample-plan" id="plan" tabIndex={-1} aria-labelledby="plan-title">
-        <div className="pitch">
-          <small className="ink-label">One plan across subjects</small>
-          <h2 id="plan-title">“I’ve got 15 minutes. Where do I start?”</h2>
-          <p>
-            Open Progress or ask your connected tutor. Finish the question you left open, fit in a quick
-            review or prepare for the exam that’s closest.
-          </p>
-        </div>
-        <ol aria-label="Example priorities">
-          <li>
-            <small>Example study plan</small>
-            <small>Time needed</small>
-          </li>
-          <li>
-            <div>
-              <b>{independent ? 'Maths · Differentiation' : 'Physics · Moments'}</b>
-              <small>
-                {independent
-                  ? 'Use the extra time for a quick gradient check.'
-                  : picked === undefined
-                    ? 'Finish the question you started.'
-                    : correct
-                      ? 'Try a fresh balance question without a hint.'
-                      : 'Work out the turning effect on one side first.'}
-              </small>
-            </div>
-            <b>5 min</b>
-          </li>
-          <li>
-            <div>
-              <b>History · Source analysis</b>
-              <small>Your essay is due tomorrow.</small>
-            </div>
-            <b>10 min</b>
-          </li>
-          <li>
-            <div>
-              <b>{independent ? 'Physics · Moments' : 'Maths · Differentiation'}</b>
-              <small>
-                {independent
-                  ? 'You solved it unaided. Check recall on Thursday.'
-                  : 'Check what you remember on Thursday.'}
-              </small>
-            </div>
-            <b>Later</b>
-          </li>
-        </ol>
-      </section>
-      <StarterPrompts />
-      <section className="chapter keep-work">
-        <h2>Close the chat. Keep the lesson.</h2>
-        <p>
-          History keeps the questions, drafts and feedback you choose to save. Reopen a paper, switch
-          assistants or share a progress summary with a tutor. You decide who sees what.
-        </p>
-        <div className="row">
-          <a className="textlink" href="/setup">
-            Connect another AI <ArrowRight size={16} />
-          </a>
-          <a className="textlink" href="/privacy">
-            What stays private <ArrowRight size={16} />
-          </a>
-        </div>
-      </section>
+      <NextLesson trial={trial} />
     </>
   )
 }

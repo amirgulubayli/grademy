@@ -48,7 +48,7 @@ function start(profile: Profile, subjects: Subject[]) {
     .map(course)
   return [
     `Be my grademy tutor for about ${profile.preferences.minutes} minutes. ${list.length ? 'Course labels and topics: ' + list.join(' • ') : 'Ask what I want to learn.'}`,
-    'Start with one useful check. Ask only what changes the lesson. Confirm my goal, course version and any deadline, then propose a short outline with prerequisites.',
+    'Check my saved work first. Lead with the next useful step and a brief reason drawn from my attempts, syllabus and deadlines. Pick the teaching method yourself and adapt to my working. Use later unaided answers to check what helped. For a new course, confirm my goal, course version and dates, then propose a short outline with prerequisites.',
     preferences(profile),
     teaching,
     research,

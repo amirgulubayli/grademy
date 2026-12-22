@@ -10,6 +10,7 @@ import { ApiError, ensure, json } from './http'
 import { papersRoute } from './papers'
 import { sharingRoute } from './sharing'
 import { portabilityRoute } from './portability'
+import { claimPass } from './study-pass'
 
 export interface Runtime {
   db: D1Database
@@ -73,11 +74,13 @@ async function route(req: Request, env: Runtime) {
       )
       .first<number>('n')
     return json(
-      { service: 'grademy', version: '0.1.2', ready: ok === 5, oauth: !!oauth },
+      { service: 'grademy', version: '0.1.3', ready: ok === 5, oauth: !!oauth },
       ok === 5 ? 200 : 503,
     )
   }
-  if (isPost) req = await limited(req, path === '/api/import' ? 3_000_000 : maxBody)
+  if (isPost)
+    req = await limited(req, path === '/api/import' ? 3_000_000 : path === '/api/study-pass' ? 512 : maxBody)
+  if (path === '/api/study-pass') return claimPass(req, db, origin, ip, now)
   if (path === '/mcp' || path === '/mcp/') {
     ensure(!from || from === origin, 403, 'Connect from an MCP client.')
     if (isPost) await throttle(db, 'mcp:' + ip, now, 360, 60)

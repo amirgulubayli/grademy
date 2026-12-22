@@ -107,6 +107,7 @@ export async function authRoute(
     await db.batch([
       db.prepare('UPDATE users SET recovery_hash=? WHERE id=?').bind(await keyDigest(key), session.user.id),
       db.prepare('DELETE FROM sessions WHERE owner=? AND token_hash<>?').bind(session.user.id, session.hash),
+      db.prepare('DELETE FROM study_passes WHERE owner=?').bind(session.user.id),
     ])
     return json({ key })
   }

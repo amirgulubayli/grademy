@@ -3,7 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { z } from 'zod'
 import { paperSchema } from '../domain/papers'
 import { subjectPrompt, setupPrompt } from '../domain/prompts'
-import { studyBrief } from '../domain/sessions'
+import { briefFor } from './study-pass'
 import { widget } from '../generated/widget'
 import { ApiError, type Context } from './http'
 import { change } from './actions'
@@ -45,7 +45,7 @@ const failure = (message: string, meta?: Record<string, unknown>) => ({
 })
 
 export async function serveMcp(request: Request, ctx: Context, host: string, canWrite: boolean) {
-  const server = new McpServer({ name: 'grademy', version: '0.1.2' }, { instructions: guide })
+  const server = new McpServer({ name: 'grademy', version: '0.1.3' }, { instructions: guide })
   function tool<S extends z.ZodObject>(
     name: string,
     description: string,
@@ -155,8 +155,8 @@ export async function serveMcp(request: Request, ctx: Context, host: string, can
         pending,
         support: data.plan.insights.slice(0, 3),
         setup: subjects.length
-          ? 'Ask before changing the saved course outline. Use get_course to see every field before editing.'
-          : 'Ask what the learner is studying. Offer one useful question before any long intake. Confirm the goal, outline and date, then use save_course.',
+          ? 'Lead with one recommended step and explain why it matters now. Use get_course for the full syllabus before teaching an unfamiliar topic. Adapt to the learner’s working. Treat past format preferences as clues and check transfer without help. Ask before changing the saved course outline. Read every field before editing.'
+          : 'Ask what the learner is studying. Try one useful question before a long intake. Check the course edition against a shared or official source where possible. Confirm the goal, outline and dates, then use save_course.',
         dashboard: ctx.origin + '/app#progress',
       }
     },
@@ -167,9 +167,7 @@ export async function serveMcp(request: Request, ctx: Context, host: string, can
     z.object({ subjectId: z.string().uuid() }).strict(),
     true,
     async ({ subjectId }) => {
-      const subject = await getSubject(ctx, subjectId)
-      const work = await findWork(ctx, { subjectId, limit: 50 })
-      return { markdown: studyBrief(subject, work, ctx.user.timezone), format: 'text/markdown' }
+      return { markdown: await briefFor(ctx, subjectId), format: 'text/markdown' }
     },
   )
   tool(

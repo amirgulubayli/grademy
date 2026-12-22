@@ -60,9 +60,7 @@
   margin-top: auto;
   padding-top: 12px;
 }
-.try-lesson,
-.sample-plan,
-.starters {
+.try-lesson {
   display: grid;
   grid-template-columns: 1fr 1.18fr;
   align-items: center;
@@ -137,89 +135,50 @@
 .explanation b {
   color: var(--ink);
 }
-.sample-plan ol {
-  list-style: none;
-  padding: 0;
+.try-lesson {
+  padding-bottom: clamp(20px, 3vw, 36px);
+}
+.next-example {
+  max-width: 760px;
+  text-align: center;
+  margin: 0 auto;
+  padding: 26px 12px clamp(48px, 6vw, 74px);
+  scroll-margin-top: 40px;
+}
+.next-example:focus {
+  outline: none;
+}
+.next-example figcaption {
+  display: flex;
+  align-items: baseline;
+  gap: 6px 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  color: var(--dim);
+  font-size: 14px;
+}
+.next-example .ink-label {
   margin: 0;
 }
-.sample-plan li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 18px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--fine);
-}
-.sample-plan li:first-child {
-  padding: 0 0 11px;
-}
-.sample-plan li small {
-  font-size: 14px;
-}
-.sample-plan li > div {
-  position: relative;
-  padding-left: 20px;
-}
-.sample-plan li > div small {
-  margin-top: 4px;
-}
-.sample-plan li > div::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  position: absolute;
-  top: 7px;
-  left: 0;
-  background: var(--coral);
-}
-.sample-plan li:nth-child(3) > div::before {
-  background: var(--iris);
-}
-.sample-plan li:nth-child(4) > div::before {
-  background: var(--leaf);
-}
-.sample-plan li > b {
-  white-space: nowrap;
-  font-size: 14px;
-}
-.topic-list {
-  margin-top: 24px;
-}
-.topic-list button {
-  width: 100%;
-  border-bottom: 1px solid var(--fine);
-  justify-content: space-between;
-  padding: 14px 0;
-  color: var(--dim);
-  text-align: left;
-}
-.topic-list button[aria-pressed='true'] {
-  color: var(--ink);
-  border-color: var(--coral);
-}
-.topic-list button:not([aria-pressed='true']) svg {
-  visibility: hidden;
-}
-.prompt-paper {
-  padding: 26px 0;
-}
-.prompt-paper blockquote {
+.next-example blockquote {
+  margin: 12px auto 0;
   font:
-    600 clamp(25px, 2.4vw, 31px)/1.28 Caveat,
+    600 clamp(26px, 2.6vw, 34px)/1.23 Caveat,
     cursive;
-  min-height: 6.4em;
-  margin: 0 0 16px;
+  text-wrap: balance;
 }
-.keep-work,
+.next-example .underline {
+  width: 120px;
+  height: 14px;
+  margin-top: 8px;
+}
 .last-action {
   text-align: center;
 }
-.keep-work p,
 .last-action p {
   max-width: 610px;
   margin: 18px auto 16px;
 }
-.keep-work .row,
 .last-action .row {
   justify-content: center;
   gap: 18px;
@@ -266,17 +225,9 @@
   .how-steps p {
     margin-top: 3px;
   }
-  .try-lesson,
-  .sample-plan,
-  .starters {
+  .try-lesson {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
-  }
-  .prompt-paper {
-    padding: 0;
-  }
-  .prompt-paper blockquote {
-    min-height: 0;
   }
   .pitch > p {
     margin-top: 14px;
@@ -307,12 +258,11 @@
   .exercise > .apart:first-child small {
     max-width: 12ch;
   }
-  .chapter .pitch > p,
-  .keep-work p {
+  .chapter .pitch > p {
     font-size: 15px;
   }
-  .keep-work .row {
-    gap: 0 16px;
+  .chapter.try-lesson {
+    padding-bottom: 10px;
   }
   .exercise > .apart .textlink {
     font-size: 13px;

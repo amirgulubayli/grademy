@@ -1,4 +1,5 @@
 import { Recap } from './Sessions'
+import { StudyPass } from './StudyPass'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
@@ -59,6 +60,8 @@ function Panels({ panel }: { panel: Panel }) {
       return <Account />
     case 'connections':
       return <Connections />
+    case 'study-pass':
+      return <StudyPass subjectId={panel.subjectId} />
     case 'preferences':
       return <Preferences />
     case 'access':
@@ -117,7 +120,13 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
   const [invite, setInvite] = useState(inviteFromHash)
   const [hash, setHash] = useState(location.hash)
   const [panel, open] = useState<Panel | null>(
-    fresh && !invite && profile.role === 'student' ? { kind: 'intro' } : null,
+    hash === '#study-pass'
+      ? { kind: 'study-pass' }
+      : hash === '#connections'
+        ? { kind: 'connections' }
+        : fresh && !invite && profile.role === 'student'
+          ? { kind: 'intro' }
+          : null,
   )
   const [error, say] = useState('')
   const [range, setRange] = useState(14)
@@ -167,7 +176,10 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
       if (inviteFromHash()) setInvite(inviteFromHash())
       main.current?.scrollTo(0, 0)
     }
-    if (location.search) history.replaceState(null, '', '/app' + location.hash)
+    if (location.hash === '#study-pass' || location.hash === '#connections') {
+      history.replaceState(null, '', '/app#progress')
+      setHash('#progress')
+    } else if (location.search) history.replaceState(null, '', '/app' + location.hash)
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [fresh, profile])

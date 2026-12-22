@@ -50,6 +50,12 @@ export GRADEMY_PLUGIN_ORIGIN='https://study.example.org'
 
 Use the same origin consistently. If you move hosts, keep a recovery sign-in method, rebuild the package, reconnect assistants and register new passkeys where necessary. A different origin can affect cookies, issuer checks and passkeys.
 
+## Optional HTTPS reverse proxy
+
+The default Worker uses the request origin. With an external TLS proxy, configure a fixed public origin so that discovery, consent, passkeys and dashboard links all agree. Put `GRADEMY_EDGE_ORIGIN` (the exact public HTTPS origin) and `GRADEMY_EDGE_DIGEST` (base64url SHA-256 of a random 32-byte base64url token string, without padding) in a private `.env.worker.local` before building. Set `GRADEMY_PLUGIN_ORIGIN` to the same public origin for downloads. Keep the raw token only on the proxy.
+
+Forward to the Worker over TLS with its own upstream host. Overwrite `X-Grademy-Edge` with the proxy token and `X-Grademy-Visitor` with the actual remote address. Strip caller-supplied proxy headers. Exclude headers, bodies, cookies and authorisation parameters from logs. Keep request bodies, query strings and multiple Set-Cookie headers intact. Forwarded requests with invalid credentials fail closed. Test OAuth and a passkey from the public origin and confirm the original Worker address still works independently. Keep the private build profile for subsequent deployments.
+
 ## Verify a release
 
 ```sh

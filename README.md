@@ -2,12 +2,12 @@
   <img src="assets/grademy.svg" width="66" height="66" alt="">
 </p>
 <h1 align="center">grademy</h1>
-<p align="center"><strong>Your AI teaches the lesson. grademy remembers what to practise next.</strong></p>
+<p align="center"><strong>An AI tutor that gets to know you and plans each lesson around your course.</strong></p>
 
 <p align="center">
-  <a href="https://grademy-study.amirg-860.workers.dev/#try">Try a question</a> ·
-  <a href="https://grademy-study.amirg-860.workers.dev/setup">Connect your AI</a> ·
-  <a href="https://grademy-study.amirg-860.workers.dev/app">Open grademy</a> ·
+  <a href="https://grademy.io/#try">Try a question</a> ·
+  <a href="https://grademy.io/setup">Connect your AI</a> ·
+  <a href="https://grademy.io/app">Open grademy</a> ·
   <a href="#run-locally">Run locally</a>
 </p>
 
@@ -17,21 +17,21 @@
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-ef826d"></a>
 </p>
 
-grademy is a free, open-source study planner and [MCP server](docs/mcp.md). Bring the AI you already use. Save a question halfway through, keep track of hints and ask what to revise in the time you have. The same study record works across connected assistants and devices.
+grademy is a free, open-source tutoring system that works inside the AI chat you already use. Your tutor maps out your syllabus with you. It notices which steps you can do alone, adapts the explanation when you get stuck and checks what you remember later. Its [MCP server](docs/mcp.md) keeps the work you approve available across connected assistants and devices.
 
-[![A physics question answered with a hint, followed by a recommendation to try another independently](docs/images/lesson.png)](https://grademy-study.amirg-860.workers.dev/#try)
+[![A physics question answered with a hint, followed by a recommendation to try another independently](docs/images/lesson.png)](https://grademy.io/#try)
 
 ## Start in your usual chat
 
-1. [Choose your assistant](https://grademy-study.amirg-860.workers.dev/setup) and select **Copy the prompt**. You can inspect it under **View prompt**.
+1. [Choose your assistant](https://grademy.io/setup) and select **Copy the prompt**. You can inspect it under **View prompt**.
 2. Paste it into a new chat. To keep progress, sign in to grademy and approve the connection when prompted. You can also start with just the prompt.
-3. Say **“I have 15 minutes. What should I work on, and why?”** Ask your tutor to save your next step. Find it under **History → Sessions**.
+3. Say **“Let’s get started.”** Your tutor can pick up an unfinished question or choose the next one from your course. Find saved work under **History → Sessions**.
 
 <details>
 <summary><strong>Already using an MCP client?</strong> Copy the server address</summary>
 
 ```text
-https://grademy-study.amirg-860.workers.dev/mcp
+https://grademy.io/mcp
 ```
 
 Choose **Streamable HTTP** with OAuth and dynamic client registration. Ask the assistant to call `get_study_context`. An empty subject list is valid for a new account. Use **Account → AI connections** to check or revoke access. [Tool reference and troubleshooting](docs/mcp.md)
@@ -40,13 +40,13 @@ Choose **Streamable HTTP** with OAuth and dynamic client registration. Ask the a
 
 | Where you study | How to continue |
 | --- | --- |
-| [ChatGPT](https://grademy-study.amirg-860.workers.dev/setup?ai=ChatGPT) | Add a private MCP server where supported. No public listing or download required. |
-| [Claude](https://grademy-study.amirg-860.workers.dev/setup?ai=Claude) | Add a custom connector and sign in to the same grademy account. |
-| [Gemini](https://grademy-study.amirg-860.workers.dev/setup?ai=Gemini) | Use Custom apps on [eligible Google accounts](https://support.google.com/gemini/answer/17209137?hl=en). A prompt-only option works elsewhere. |
-| [NotebookLM](https://grademy-study.amirg-860.workers.dev/setup?ai=NotebookLM) | Add a reviewed Markdown summary as a notebook source. An assistant with both MCP servers can also transfer it with approval. |
+| [ChatGPT](https://grademy.io/setup?ai=ChatGPT) | Add a private MCP server where supported. No public listing or download required. |
+| [Claude](https://grademy.io/setup?ai=Claude) | Add a custom connector and sign in to the same grademy account. |
+| [Gemini](https://grademy.io/setup?ai=Gemini) | Use Custom apps on [eligible Google accounts](https://support.google.com/gemini/answer/17209137?hl=en). A prompt-only option works elsewhere. |
+| [NotebookLM](https://grademy.io/setup?ai=NotebookLM) | Add a reviewed Markdown summary as a notebook source. An assistant with both MCP servers can also transfer it with approval. |
 | Google Calendar | Export deadlines as an iCalendar file or copy the calendar request to Gemini. |
 
-**No connector available?** Ask for your topic, attempt, hints and next question. Paste that recap into **History → Sessions**. A recap is saved as a lesson and never counts as a verified mark.
+**No connector available?** Copy a subject summary, or [create a one-time pass](https://grademy.io/app#study-pass) for a client that can send an HTTPS POST. The pass shares only the reviewed summary, once, within ten minutes. Bring the recap back to **History → Sessions**. A recap is saved as a lesson and never counts as a verified mark.
 
 ## How the next question is chosen
 
@@ -94,4 +94,4 @@ The hosted beta is for adults aged 18 and over. Optional usage counters start of
 
 - [Study guide](docs/guide.md) · [Tutor skill](skills/grademy/SKILL.md) · [MCP tools](docs/mcp.md) · [Product plan](PLAN.md)
 - [Contribute](CONTRIBUTING.md) · [Run the checks](docs/hosting.md#verify-a-release) · [Security reporting](SECURITY.md) · [Release files and checksums](https://github.com/amirgulubayli/grademy/releases/latest)
-- [Privacy](https://grademy-study.amirg-860.workers.dev/privacy) · [Beta terms](https://grademy-study.amirg-860.workers.dev/terms) · [Support](https://grademy-study.amirg-860.workers.dev/support) · [MIT licence](LICENSE) · [Asset notices](public/notices.txt)
+- [Privacy](https://grademy.io/privacy) · [Beta terms](https://grademy.io/terms) · [Support](https://grademy.io/support) · [MIT licence](LICENSE) · [Asset notices](public/notices.txt)

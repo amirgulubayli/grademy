@@ -1,10 +1,10 @@
 # Study with grademy
 
-[Get started](https://grademy-study.amirg-860.workers.dev/setup) · [Dashboard](https://grademy-study.amirg-860.workers.dev/app) · [Run locally](../README.md#run-locally) · [Host your own](hosting.md)
+[Get started](https://grademy.io/setup) · [Dashboard](https://grademy.io/app) · [Run locally](../README.md#run-locally) · [Host your own](hosting.md)
 
 ## A first session
 
-For ChatGPT, choose **Copy MCP setup prompt** on the [landing page](https://grademy-study.amirg-860.workers.dev/) and paste it into a new chat. For other assistants, [select your app](https://grademy-study.amirg-860.workers.dev/setup) first. Ask the assistant to start setup where available or guide you through the steps below. You can also try a lesson before signing in. To save progress, create a free account with a nickname and keep the sign-in key in a password manager. The key appears once. Add a passkey if your device supports it.
+For ChatGPT, choose **Copy MCP setup prompt** on the [landing page](https://grademy.io/) and paste it into a new chat. For other assistants, [select your app](https://grademy.io/setup) first. Ask the assistant to start setup where available or guide you through the steps below. You can also try a lesson before signing in. To save progress, create a free account with a nickname and keep the sign-in key in a password manager. The key appears once. Add a passkey if your device supports it.
 
 Choose **Add my first subject** and enter a course name, such as Physics. Try Moments as a topic. The goal, reference and date are optional. If you would rather work in chat, choose **Set it up with my AI**. With your permission a connected tutor can propose a syllabus, ask you to confirm the edition and dates, and save the outline.
 
@@ -15,7 +15,7 @@ In Subjects, open **AI workspace prompt** for a course. Ask the assistant to use
 Use the hosted MCP endpoint below or your own deployment. Add each assistant separately. Sign in to the same grademy account to share the study record.
 
 ```text
-https://grademy-study.amirg-860.workers.dev/mcp
+https://grademy.io/mcp
 ```
 
 **ChatGPT.** Where supported, open [Plugins](https://chatgpt.com/plugins), choose **+** and **Add custom MCP server**. Name it grademy and use the address above. Choose OAuth and dynamic registration. Review the warning and select **Create as a plugin**. Inspect the tools, install privately, then use **@grademy** in a new chat. Sign in and review access when prompted. This direct connection needs no marketplace listing or download. [OpenAI connection guide](https://developers.openai.com/plugins/deploy/connect-chatgpt).
@@ -24,13 +24,17 @@ https://grademy-study.amirg-860.workers.dev/mcp
 
 **Check access.** Ask “Use grademy to check my subjects.” Look for a successful `get_study_context` call. An empty subject list is a valid result for a new account. If there is no tool call, the assistant has yet to verify access. You can still study and save a summary yourself.
 
-**Gemini.** On the [Gemini setup page](https://grademy-study.amirg-860.workers.dev/setup?ai=Gemini), choose **Copy the prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Use a prompt without connecting**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
+**Gemini.** On the [Gemini setup page](https://grademy.io/setup?ai=Gemini), choose **Copy the prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Use a prompt without connecting**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
 
-**NotebookLM / Gemini Notebook.** Open **Subjects → a subject → Study summary**. Preview and copy or download the Markdown. Add it to your notebook as a source. Google also offers a [separate Notebook MCP server](https://developers.google.com/notebook/docs/mcp) for clients with the required Google setup. If your assistant has both connections, use **Copy transfer prompt** under the [NotebookLM instructions](https://grademy-study.amirg-860.workers.dev/setup?ai=NotebookLM). Review both the source and the notebook before sending. Each export is a snapshot.
+**NotebookLM / Gemini Notebook.** Open **Subjects → a subject → Study summary**. Preview and copy or download the Markdown. Add it to your notebook as a source. Google also offers a [separate Notebook MCP server](https://developers.google.com/notebook/docs/mcp) for clients with the required Google setup. If your assistant has both connections, use **Copy transfer prompt** under the [NotebookLM instructions](https://grademy.io/setup?ai=NotebookLM). Review both the source and the notebook before sending. Each export is a snapshot.
 
 **Returning from an unconnected chat.** Ask for the topic, your attempt, hints and the next question. In **History → Sessions → Paste a recap**, select the subject and source and review the text before saving. grademy records the recap as a lesson. To continue one exact question, open the saved entry and choose **Continue in a different AI**.
 
 **Desktop and local clients.** In the laptop app choose **Account → AI connections**, create a separate read-only or read-and-save connection key and store it in your client's credential settings. Select Streamable HTTP at `http://127.0.0.1:4173/mcp` with bearer authentication. Keep both kinds of key out of chat. A cloud assistant cannot reach a laptop’s loopback address. Use a hosted instance for that case.
+
+**Other clients.** For a tool that supports a private HTTPS POST, choose [One-time study pass](https://grademy.io/app#study-pass). Review the subject summary, create the pass and copy the one-time prompt. It expires after one read or ten minutes. Replacing it invalidates the old one. For a standard chat that cannot make such requests, use **Copy summary instead**. [Connection options](mcp.md#without-oauth)
+
+**Moving from the beta address.** The new hosted service and its workers.dev beta address use the same study database. Use your existing sign-in key on the new domain and add a passkey there. Passkeys and browser cookies are specific to their original site. Keep existing connections or add the new MCP address in each client. The previous standalone product used a separate account system.
 
 ## Check the connection
 
