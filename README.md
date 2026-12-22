@@ -4,6 +4,8 @@
 
 [Get started](https://grademy-study.amirg-860.workers.dev/setup) · [Open the dashboard](https://grademy-study.amirg-860.workers.dev/app) · [Download the plugin](https://grademy-study.amirg-860.workers.dev/grademy.zip) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md)
 
+[![Repository checks](https://github.com/amirgulubayli/grademy/actions/workflows/check.yml/badge.svg)](https://github.com/amirgulubayli/grademy/actions/workflows/check.yml) · [Latest release and checksums](https://github.com/amirgulubayli/grademy/releases/latest) · [MIT licence](LICENSE)
+
 grademy is a free, open-source tutor for the assistants you already use. Your assistant teaches the lesson. grademy remembers the work you choose to save, organises it by subject and suggests what to practise next.
 
 ![Study overview with a comparison chart and daily activity for four fictional subjects](docs/images/overview.png)

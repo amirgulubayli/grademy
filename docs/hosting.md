@@ -21,12 +21,32 @@ Stop the server before copying the database directory. Store backups outside the
 
 The optional hosted build uses [cloudflare.config.ts](../cloudflare.config.ts) and the project-local `cf` CLI. Your deployment, database, origin and any provider charges belong to your account. Use a separate development database. Review the privacy, age, contact and service terms for your deployment before accepting users.
 
-1. Run `npm ci` and sign in with `npx cf login`. Choose a Worker name and a **new** D1 database. Use `npx cf d1 create my-study-records`, then `npx cf d1 list` to identify its UUID.
+1. Run `npm ci` and sign in with `npx cf auth login`. Choose a Worker name and a **new** D1 database. Use `npx cf d1 create --name my-study-records`, then `npx cf d1 list` to identify its UUID.
 2. Set `GRADEMY_DB_ID` to that database UUID and `GRADEMY_WORKER` to your Worker name. Set `GRADEMY_PLUGIN_ORIGIN` to the canonical public HTTPS origin, without a path. The package builder derives MCP, authorisation, registration and token URLs from this value. The unmodified package points to the project beta.
 3. Run `npx cf d1 migrations list DATABASE_UUID`, check the target, then `npx cf d1 migrations apply DATABASE_UUID`. Substitute the new database UUID in both commands. Schema files are ordered under [migrations](../migrations/0001_core.sql).
 4. Run `npm run worker:build` and `npx cf deploy --prebuilt --dry-run`. Check the displayed database binding and assets, then deploy that build with `npx cf deploy --prebuilt`. For repeat deployments, `npm run deploy` builds first.
 5. Visit `/api/health` and confirm `ready` and `oauth` are true. Check `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource/mcp`. The issuer and resource must use your canonical origin. Unauthenticated requests to `/mcp` should receive 401.
 6. Check the login and consent flow, approve and revoke a test connection, and verify the downloaded `/grademy.zip` before distributing it. Keep the last known good Worker version and a database recovery point. Test restores on a separate database. Rolling the code back does not reverse a schema migration.
+
+### Example environment
+
+Replace each value with your own. Use these settings in the same terminal as the build and deployment commands. Keep your Cloudflare credentials outside the checkout.
+
+PowerShell
+
+```powershell
+$env:GRADEMY_DB_ID = 'your-new-database-uuid'
+$env:GRADEMY_WORKER = 'my-study-worker'
+$env:GRADEMY_PLUGIN_ORIGIN = 'https://study.example.org'
+```
+
+Bash or zsh
+
+```sh
+export GRADEMY_DB_ID='your-new-database-uuid'
+export GRADEMY_WORKER='my-study-worker'
+export GRADEMY_PLUGIN_ORIGIN='https://study.example.org'
+```
 
 Use the same origin consistently. If you move hosts, keep a recovery sign-in method, rebuild the package, reconnect assistants and register new passkeys where necessary. A different origin can affect cookies, issuer checks and passkeys.
 
