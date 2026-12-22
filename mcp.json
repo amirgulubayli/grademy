@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "grademy": {
+      "type": "streamable-http",
+      "url": "https://grademy-study.amirg-860.workers.dev/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "client": {
+              "mode": "dcr"
+            },
+            "baseScopes": [
+              "study:read"
+            ],
+            "defaultScopes": [
+              "study:read",
+              "study:write",
+              "offline_access"
+            ],
+            "authorizationUrl": "https://grademy-study.amirg-860.workers.dev/authorize",
+            "tokenUrl": "https://grademy-study.amirg-860.workers.dev/oauth/token",
+            "registrationUrl": "https://grademy-study.amirg-860.workers.dev/oauth/register"
+          }
+        }
+      }
+    }
+  }
+}

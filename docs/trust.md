@@ -2,6 +2,8 @@
 
 [Plan](../PLAN.md) · [User journeys](experience.md) · [Data model](architecture.md)
 
+The [current beta](guide.md#share-with-another-adult) is limited to adults. The family and school scenarios below describe design goals for future releases. They do not confer access to minors’ records.
+
 ## One account, separate relationships
 
 Someone can be a student, a parent of two children and a tutor at the same time. The workspace switcher changes context. The server checks the actual grant on every request. Signing up as a teacher never unlocks another person's data.

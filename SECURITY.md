@@ -1,15 +1,20 @@
 # Security and privacy
 
-This revision contains documentation, a plain-text teaching brief, a local design example and repository checks. There is no production service in this repository.
+## Reporting an issue
 
-## Reporting a sensitive issue
+[Report a vulnerability privately](https://github.com/amirgulubayli/grademy/security/advisories/new) for the hosted beta or the current 0.1.x release. Include the version, which boundary was affected and a minimal reproduction using invented records. Please leave credentials, real answers and student identities out of reports. Avoid public issues for private problems.
 
-Use the repository's **Security → Report a vulnerability** option when available. If a private channel has not been enabled, request a private contact from a maintainer without describing the issue publicly. Do not post sensitive details in issues, discussions or pull requests.
+## What to protect
 
-Include an affected version, the expected boundary, the observed behaviour and minimal reproduction steps using only invented records. Do not send passwords, access tokens, private notes or student information. Avoid testing other people's instances or accessing anyone else's data.
+- The sign-in key controls the account. Keep it in a password manager. A passkey is an additional way in. Changing your key invalidates other website sessions. Manage passkeys and AI connections separately.
+- An assistant with read access can retrieve your personal study history. Write access also permits saving and updating course content and attempts. Pause AI saves in Teaching preferences or revoke the connection under AI connections. Personal connection keys expire after 30 days.
+- A one-use sharing link still requires the sender to confirm the intended account. Compare the account ID privately before approving. Ending access cannot recall copies already kept by the recipient.
+- A JSON backup contains study content in plain text. A SQLite file can also contain account data. Protect both, including database recovery copies. Never check them into version control.
 
-Before a public launch, maintainers must enable private reporting, publish a monitored alternative contact, document supported versions and verify the recovery and revocation procedures in the [delivery plan](docs/delivery.md).
+## Hosting
 
-## Running examples
+Local mode is designed for the loopback interface. Use the [hosting guide](docs/hosting.md) if you need public HTTPS and OAuth. Treat the browser, course materials, AI-generated text and third-party clients as untrusted input. Do not enable request-body logging or paste sign-in or connection keys into a prompt.
 
-The example page is self-contained. It requires no sign-in and should never ask for credentials. A chat provider receiving a pasted prompt or exercise operates under its own data settings. Check what is included before moving a summary between services.
+The hosted beta accepts adults only. A role is a navigation preference. Data access depends on grants checked by the server. Usage counts are optional and separate from the private study record. See the [privacy notice](https://grademy-study.amirg-860.workers.dev/privacy) and [terms](https://grademy-study.amirg-860.workers.dev/terms).
+
+Tests cover common account, consent and record boundaries. An independent security and privacy review remains a release goal before expansion to schools or minors.

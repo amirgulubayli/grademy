@@ -158,6 +158,12 @@ button.entry:hover,button.subject-row:hover{background:var(--faint);color:var(--
 .line{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-bottom:1px solid var(--fine);padding:10px 0}
 .line b{font-size:14px}
 .line small{text-align:right}
+.practice{padding:16px 0;border-bottom:1px solid var(--fine);display:grid;gap:7px}
+.practice p{font-size:15px;max-width:72ch}
+.practice .apart{flex-wrap:wrap;gap:4px}
+.practice .textlink{min-height:42px}
+.filters button{color:var(--dim);font-size:14px;padding:0 6px}
+.filters button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -2px var(--coral)}
 .search{display:flex;gap:10px;align-items:center;width:100%;border-bottom:1px solid var(--fine);color:var(--dim);padding-bottom:4px}
 .search input{width:100%;border:0;padding-left:0}
 label{display:grid;gap:7px;font-size:14px;font-weight:690}
@@ -302,8 +308,8 @@ const subjects=[
   {name:'Economics',colour:'var(--iris)',topic:'Market failure',due:'Essay · 20 May',topics:['Market failure','Elasticity','Labour markets']}
 ]
 const roles=['Student','Parent','Tutor','Teacher']
-const pages={Student:['Overview','Subjects','Papers','History','Sharing'],Parent:['Family','Updates','Sharing'],Tutor:['Learners','Sessions','Sharing'],Teacher:['Classes','Assignments','Sharing']}
-const glyphs={Overview:'overview',Subjects:'subjects',Papers:'paper',History:'history',Sharing:'sharing',Family:'sharing',Learners:'sharing',Classes:'subjects',Assignments:'paper',Updates:'progress',Sessions:'calendar'}
+const pages={Student:['Overview','Subjects','Progress','History','Sharing'],Parent:['Family','Updates','Sharing'],Tutor:['Learners','Sessions','Sharing'],Teacher:['Classes','Assignments','Sharing']}
+const glyphs={Overview:'overview',Subjects:'subjects',Progress:'progress',History:'history',Sharing:'sharing',Family:'sharing',Learners:'sharing',Classes:'subjects',Assignments:'paper',Updates:'progress',Sessions:'calendar'}
 const state={page:'Overview',role:'Student',range:14,metric:0,selected:13,answer:null,hint:false,host:0,roleShare:'Friend',grants:{}}
 const metrics=['Study time','Questions','Accuracy','Active days']
 const mins=n=>n>=60?Math.floor(n/60)+'h'+(n%60?' '+n%60+'m':''):n+'m'
@@ -315,7 +321,7 @@ const historySeed=[
   {s:0,title:'Gradient of a curve',kind:'Guided practice',when:'Today',provider:0,body:'For y = x² at x = 3, you found 6 after a hint about the derivative. Next, try a different curve without help.'},
   {s:2,title:'External costs',kind:'Essay feedback',when:'Today',provider:1,body:'Your explanation identified the cost to neighbours. Add the gap between private and social cost to finish the argument.'},
   {s:1,title:'Osmosis',kind:'Short test',when:'Yesterday',provider:0,body:'Four correct from five checks. Revisit the direction of water movement when both solutions have the same water potential.'},
-  {s:0,title:'Pure maths · Paper 1',kind:'Timed paper',when:'Monday',provider:1,body:'36 of 50 marks in 45 minutes. Question 4 cost two marks because the tangent was confused with the normal.'}
+  {s:0,title:'Pure maths · Paper 1',kind:'Timed paper',score:'36 / 50',when:'Monday',provider:1,body:'36 of 50 marks in 45 minutes. Question 4 cost two marks because the tangent was confused with the normal.'}
 ]
 // A single fictional dataset drives every date range, subject row and chart.
 const minutes=[
@@ -486,7 +492,7 @@ function showResult(){
   openModal(ok?'Correct · 8':'Review the gradient',`<p>Your answer was <strong>${state.answer}</strong>. ${state.answer===15?'You found the height of the curve. We need the slope.':state.answer===6?'You differentiated x². The term 2x adds 2 to the gradient.':'You included both terms.'}</p>
     <div class="detail"><strong>y = x² + 2x</strong><p>dy/dx = 2x + 2</p><p>At x = 3, the gradient is 2 × 3 + 2 = 8.</p></div>
     <p>${state.hint?'You used a hint. This attempt goes under supported work.':'This attempt goes into your independent checks.'}</p><small>${providers[state.attemptProvider]} · Added to the example history</small>
-    ${btn('View progress','Overview','arrow','dark')}${btn('See history','History','history')}`)
+    ${btn('View progress','Progress','arrow','dark')}${btn('See history','History','history')}`)
 }
 
 const shareDetails={
@@ -507,15 +513,54 @@ function sharing(){
 function subjectList(){
   return headline('Subjects','Next topics and deadlines',cta('Add subject','add'))+`<div class="list">${subjects.map((s,i)=>entry(i,s.name,s.topic,s.due,'subject',i)).join('')}</div><h2>Upcoming work</h2><div class="list">${subjects.map((s,i)=>entry(i,s.due.split(' · ')[0],s.name,s.due.split(' · ')[1],i===0?'paper':'subject',i)).join('')}</div>`
 }
-function papers(){
-  return headline('Papers','Build a practice paper or review a past one.',cta('New paper','paper'))+`<section class="stack"><h2>Suggested practice</h2><div class="list">${subjects.map((s,i)=>entry(i,s.topic,s.name,'Create paper','paper',i)).join('')}</div></section>
-  <section class="stack"><h2>Submitted</h2><div class="list">${entry(0,'Pure maths · Paper 1','45 min · Monday','36 / 50','entry',state.history.findIndex(x=>x.kind==='Timed paper'))}</div></section>`
+function progress(){
+  const [gradient,costs,osmosis,paper]=historySeed
+  const latest=state.history.find(x=>x.result)
+  const independent=state.answer===8&&!state.hint
+  const reason=!latest?'You found 6 for y = x² with a hint. Try a different curve on your own.':
+    independent?'You found 8 without help. Check your recall tomorrow before Paper 1.':
+    state.answer===8?'You found 8 with a hint. Try a new curve without help before tomorrow’s paper.':
+    'You answered '+state.answer+(state.hint?' with a hint. ':' without help. ')+(state.answer===15?'Practise telling height from slope.':'Remember to differentiate the linear term too.')
+  const practice=[
+    [latest||gradient,independent?'Recheck gradients tomorrow':'Find the gradient independently',reason,
+      'Give me one new quadratic with a linear term. Ask me to find the gradient at a point. Wait for my answer before giving any help. '+(state.answer===15?'Then compare the height and slope there.':'Then check my derivative term by term.')],
+    [paper,'Compare a tangent and a normal','You lost two marks on question 4 of Paper 1 by mixing them up. Your next paper is tomorrow.',
+      'Give me a curve and a point with a non-zero gradient. Ask for the tangent and normal gradients. Wait for both answers, then check my reasoning.'],
+    [osmosis,'Predict water movement','You got 4 out of 5 on osmosis. Revisit what happens when water potential is equal.',
+      'Describe two solutions with equal water potential separated by a partially permeable membrane. Ask me to predict net water movement and explain why. Wait for my answer.'],
+    [costs,'Explain the external cost','You identified the cost to neighbours. Your essay still needs to explain the gap between private and social cost.',
+      'Give me a short example of noise pollution. Ask me to explain how the cost to neighbours affects the social cost of production. Wait for my paragraph, then point out any missing link.']
+  ]
+  return headline('Progress','What to work on next')+`<section class="stack">
+    <h2>Suggested practice</h2>
+    <p>Copy a prompt, paste it into your AI and send it. If asked when to begin, say “Go, let’s get started.”</p>
+    <small>This demo doesn’t sync your answers. Choose any study mode in your AI.</small>
+    <div class="list">${practice.map(([source,title,why,prompt],i)=>`
+      <article class="practice">
+        <small class="row">${sq(source.s)}${subjects[source.s].name}</small>
+        <h3>${title}</h3><p>${why}</p>
+        <small>Suggested prompt</small><p id="prompt${i}">${prompt}</p>
+        <div class="apart"><button class="textlink" data-a="entry" data-id="${state.history.indexOf(source)}">Review work ${icon('right')}</button>
+          ${btn('Copy prompt','copy','copy','dark',i)}</div>
+        <small role="status" id="notice${i}"></small>
+      </article>`).join('')}</div>
+  </section>`
 }
-function matches(query=''){
-  return state.history.map((x,i)=>[x,i]).filter(([x])=>(x.title+' '+x.kind+' '+subjects[x.s].name+' '+providers[x.provider]).toLowerCase().includes(query.trim().toLowerCase())).map(([x,i])=>entry(x.s,x.title,x.kind+' · '+subjects[x.s].name,provider(x.provider,true)+' '+x.when,'entry',i)).join('')||'<p class="dim">No saved work matches that search.</p>'
+function matches(query='',papers=false){
+  const term=query.trim().toLowerCase()
+  return state.history.map((x,i)=>[x,i]).filter(([x])=>
+    (!papers||x.kind==='Timed paper')&&[x.title,x.kind,subjects[x.s].name,providers[x.provider]].join(' ').toLowerCase().includes(term)
+  ).map(([x,i])=>entry(x.s,x.title,x.kind+' · '+subjects[x.s].name,
+    x.score?'Submitted · '+x.score:provider(x.provider,true)+' '+x.when,'entry',i)).join('')||'<p class="dim">No saved work matches that search.</p>'
 }
 function historyView(){
-  return headline('History','Saved questions, feedback and papers')+`<label class="search">${icon('search')}<input type="search" id="search" aria-label="Search saved work" placeholder="Search by subject, topic or AI"></label><div id="results">${matches()}</div>`
+  return headline('History','',cta('New paper','paper'))+`
+    <div class="row filters" role="group" aria-label="Filter history">
+      <button data-a="filter" aria-pressed="true">All work</button>
+      <button data-a="filter" id="papersOnly" data-id="papers" aria-pressed="false">Papers</button>
+    </div>
+    <label class="search">${icon('search')}<input type="search" id="search" aria-label="Search saved work" placeholder="Search by subject, topic or AI"></label>
+    <div id="results">${matches()}</div>`
 }
 function supporter(){
   const p=state.page
@@ -533,7 +578,7 @@ function render(){
   const student=state.role==='Student'
   $('initials').textContent=student?'MJ':state.role[0]
   $('person').textContent=student?'Maya Jones':state.role+' view'
-  $('main').innerHTML=student?({Overview:overview,Subjects:subjectList,Papers:papers,History:historyView,Sharing:sharing}[state.page])():supporter()
+  $('main').innerHTML=student?({Overview:overview,Subjects:subjectList,Progress:progress,History:historyView,Sharing:sharing}[state.page])():supporter()
   $('dock').innerHTML=pages[state.role].map(n=>`<button data-a="${n}" ${state.page===n?'aria-current="page"':''}>${icon(glyphs[n])}<span>${n}</span></button>`).join('')
   chart()
 }
@@ -585,6 +630,10 @@ ${entry(2,'Reset demo','Clear example changes on this device','','reset')}</div>
     case 'add':
       openModal('Add a subject',`<p>Take this prompt to your AI with a course name or a page of notes.</p>${copyBox('Help me create a subject in grademy. Confirm the syllabus or source, show a brief outline and teach one concept. Ask before saving my course.')}`)
       break
+    case 'filter':
+      document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.id||'')===id))
+      $('results').innerHTML=matches($('search').value,id==='papers')
+      break
     case 'paper':
       openModal('Create a practice paper',`<label>Subject<select id="paperSubject">${subjects.map((x,n)=>`<option value="${n}" ${n===i?'selected':''}>${x.name}</option>`).join('')}</select></label><label>Duration<select id="duration"><option>15 minutes</option><option selected>30 minutes</option><option>45 minutes</option></select></label><label class="tick"><input type="checkbox" checked id="closed"> Closed book until submission</label><p class="dim">Preview a paper outline and take the instructions into your AI.</p>${btn('Preview paper','outline','arrow','dark')}`)
       break
@@ -620,10 +669,14 @@ ${entry(2,'Reset demo','Clear example changes on this device','','reset')}</div>
     case 'class':openModal(i?'Year 11 biology':'Year 12 maths',`<div class="detail"><strong>${i?'9 of 10':'7 of 12'} submitted</strong><p>${i?'Revisit movement across a membrane before the topic test.':'Three submissions confused the normal with the tangent. Review a worked sketch as a class.'}</p></div><small>Sample assignment summary. No private practice is shown.</small>`);break
     case 'person':openModal(i?'Alex Jones':'Maya Jones',`<p>${i?'Alex has a cell transport check on Monday. Ask for an explanation of osmosis in everyday language.':'Maya has a maths paper tomorrow. Ask how the gradient changes as a point moves along a curve.'}</p><small>Selected topic summary · No private answers</small>`);break
     case 'copy':{
-      const field=$('copyText'),notice=$('notice')
-      function preferManual(){field.focus();field.select();notice.textContent='Prompt selected. Use your device’s Copy command.'}
+      const field=id===''?$('copyText'):$('prompt'+id),notice=$('notice'+id)
+      function preferManual(){
+        if(field.select){field.focus();field.select()}
+        else window.getSelection().selectAllChildren(field)
+        notice.textContent='Prompt selected. Use your device’s Copy command.'
+      }
       if(!navigator.clipboard?.writeText)preferManual()
-      else navigator.clipboard.writeText(field.value).then(()=>notice.textContent='Copied. Paste it into your AI.').catch(preferManual)
+      else navigator.clipboard.writeText(field.value??field.textContent).then(()=>notice.textContent='Copied. Paste it into your AI.').catch(preferManual)
       break
     }
 
@@ -644,7 +697,7 @@ document.addEventListener('change',e=>{
   if(el.id==='lessonHost')state.host=Number(el.value)
 })
 document.addEventListener('input',e=>{
-  if(e.target.id==='search')$('results').innerHTML=matches(e.target.value)
+  if(e.target.id==='search')$('results').innerHTML=matches(e.target.value,$('papersOnly').getAttribute('aria-pressed')==='true')
 })
 window.addEventListener('resize',chart)
 state.history=[...historySeed]

@@ -1,54 +1,72 @@
 # grademy
 
-**Study in the AI you already use. Pick up the exact question you left unfinished, even in another AI.**
+**Study in your own AI chat. Pick up the exact question you left unfinished.**
 
-[Dashboard](docs/dashboard.html) · [Landing page](docs/mockup.html) · [Try a lesson](#try-a-lesson) · [Lesson walkthrough](docs/preview.html) · [Read the plan](PLAN.md) · [Contribute](CONTRIBUTING.md)
+[Get started](https://grademy-study.amirg-860.workers.dev/setup) · [Open the dashboard](https://grademy-study.amirg-860.workers.dev/app) · [Download the plugin](https://grademy-study.amirg-860.workers.dev/grademy.zip) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md)
 
-> **Design preview** · You can try the teaching prompt and explore the interactive example today. The hosted service, installable plugins, automatic sync and self-hosted server are planned. No accounts or network requests are used by the example.
+grademy is a free, open-source tutor for the assistants you already use. Your assistant teaches the lesson. grademy remembers the work you choose to save, organises it by subject and suggests what to practise next.
 
-## Explore the design
+![Study overview with a comparison chart and daily activity for four fictional subjects](docs/images/overview.png)
 
-Open the [dashboard](docs/dashboard.html) in a browser after downloading the repository. Select a metric, compare weeks, then choose **Continue** to try a question. See how a hint affects your results in **Overview** and **History**. Use the name at the top to switch roles.
-
-The [landing page](docs/mockup.html) explains how a lesson can carry over between AI tools. Choose **Sign in** there to open the same dashboard. Both files work offline with fictional records. Sign-in, connections and invitations are simulated. Reload to reset the example.
-
-## One mistake, two study sessions
-
-On Monday, you multiply a force by the whole length of a spanner. Your tutor draws the line of action and shows which distance matters. With that hint you get the answer right.
-
-On Thursday you open another AI. Instead of starting the topic again, it asks you to choose the right distance on a different diagram, unaided. Your history keeps both attempts and explains why Thursday's question was chosen.
-
-That's the behaviour we're building.
+*An example study record in the running app. All names and results are fictional.*
 
 ## Try a lesson
 
-Paste this into a chat, or use the [full teaching brief](skills/grademy/SKILL.md) for more control. No installation or grademy account is needed for this exercise.
+1. [Choose your assistant](https://grademy-study.amirg-860.workers.dev/setup) and copy the starter prompt. You can try a lesson before signing up.
+2. For shared memory, [create an account](https://grademy-study.amirg-860.workers.dev/app?intent=create) and keep your private sign-in key safe. Add a passkey on a supported device. The hosted beta is for adults aged 18 and over.
+3. Connect a compatible client to the same account and say **“Go, let’s get started. I have 15 minutes.”**
 
-> Be my grademy tutor. I have ten minutes. Teach me why the angle matters when I turn a spanner. Start with a concrete example, then ask me one question and wait. If I struggle, give the smallest useful hint. Check me again with a different problem. Finish with a short handover I can paste into another AI. Include what I did myself, what needed help and the exact next question. Don't claim anything was saved online.
+> I’m studying moments in physics. Help me draw the line of action and work out which distance to use. Let me try first. Save the unfinished question so we can continue in a different chat.
 
-For a two-chat trial, paste the [sample handover](examples/continue.md) into a fresh conversation. To compare approaches, use the [evaluation cards](evals/README.md).
+A saved draft appears in Progress. If you ask for a hint, the next tutor can see you used help. A later unaided answer is a separate attempt. You control what gets shared.
 
-Open [the interactive walkthrough](docs/preview.html) locally in a browser after downloading the repository. It uses fictional work. Explore a handover, answer the question and inspect what a supporter would see.
+## Choose how to connect
 
-## What's in the plan
-
-| For | Start here |
+| Route | What it does |
 | --- | --- |
-| Students and educators | [What happens during setup, study and review](docs/experience.md) |
-| Tutor designers | [Teaching decisions, visual activities, exams and feedback](docs/teaching.md) |
-| Developers | [One learning record, MCP tools and self-hosting](docs/architecture.md) |
-| Integration authors | [Platform capabilities and fallback paths](docs/integrations.md) |
-| Families and schools | [Sharing, privacy and data control](docs/trust.md) |
-| Contributors | [Build order and acceptance journeys](docs/delivery.md) |
+| [ChatGPT setup](https://grademy-study.amirg-860.workers.dev/setup?ai=ChatGPT) | Use the [plugin ZIP](https://grademy-study.amirg-860.workers.dev/grademy.zip) in a supported builder, or register the public MCP server and authorise it. Custom connections depend on your workspace. |
+| [Claude setup](https://grademy-study.amirg-860.workers.dev/setup?ai=Claude) | Add the hosted address as a custom connector where available. Sign in to the same grademy account. |
+| [Gemini](https://grademy-study.amirg-860.workers.dev/setup?ai=Gemini) and [NotebookLM](https://grademy-study.amirg-860.workers.dev/setup?ai=NotebookLM) | Copy the tutor prompt or bring your own sources. Save a short summary in History and take it with you. This route is manual. |
+| Other MCP clients | Use Streamable HTTP with OAuth on the hosted instance, or a private connection key with a client that supports bearer tokens. |
 
-The hosted version is intended to be free. The same core will be available to run yourself. Your chosen AI's own access rules and usage limits still apply. There is no billing integration.
+**Hosted MCP address**
 
-## Development
-
-Use Node.js 22 or later to check the planning kit. No package installation is required.
-
-```sh
-node scripts/check.mjs
+```text
+https://grademy-study.amirg-860.workers.dev/mcp
 ```
 
-[MIT licence](LICENSE) · [Security](SECURITY.md) · [Contribution guide](CONTRIBUTING.md)
+An assistant sees the saved study record after authorisation. It cannot read every chat on your device, sign in on your behalf or move your AI subscriptions. A pasted prompt cannot install a connector. See [connection details and test coverage](docs/guide.md).
+
+## What to work on next
+
+![Progress showing ranked suggestions, reasons, durations and prompts](docs/images/progress.png)
+
+- **Overview** compares study time, questions, independent accuracy and active days. Inspect the daily values or switch periods.
+- **Subjects** holds outlines, references, goals, deadlines and a workspace prompt for each course.
+- **Progress** ranks unfinished work, deadlines, delayed recall and mistakes against the time available. Every suggestion comes with a reason and a prompt.
+- **History** keeps attempts, lessons, diagrams and notes. Choose **Papers** to prepare a timed or untimed paper, resume a draft or review submissions.
+- **Sharing** lets you preview exactly what another person will receive, verify their account and revoke access. Parents, tutors and teachers have their own views.
+
+The [tutor skill](skills/grademy/SKILL.md) guides course research, worked examples, teach-back, exam practice and switching between chats. [The planner](src/domain/planner.ts) uses explicit rules. Review dates are estimates. Assistant feedback, uploaded answer keys and study-time estimates can be wrong.
+
+## Run locally
+
+With **Node.js 22.21 or newer**, download the [laptop edition](https://github.com/amirgulubayli/grademy/releases/latest/download/grademy-local.zip), extract it, open a terminal in that folder and run `node start.mjs`. Open `http://127.0.0.1:4173`. Your SQLite database lives in `.grademy/study.sqlite` under your home directory.
+
+To build from source instead, run the following commands.
+
+```sh
+git clone https://github.com/amirgulubayli/grademy.git
+cd grademy
+npm ci
+npm run build
+npm start
+```
+
+The source build stores records in `data/grademy.sqlite`. Both local builds use a separate account from the hosted beta. You can [transfer study content](docs/guide.md#moving-your-record) between instances or [deploy your own Worker](docs/hosting.md). You do not need a GPU, an AI API key or a payment account.
+
+## Privacy and community
+
+Optional weekly usage counters are off by default. Private work, transcripts and credentials stay out of this repository. Use your own AI plan under its provider’s terms. The service includes [privacy controls](https://grademy-study.amirg-860.workers.dev/privacy), [beta terms](https://grademy-study.amirg-860.workers.dev/terms) and [support](https://grademy-study.amirg-860.workers.dev/support).
+
+[Contributor guide](CONTRIBUTING.md) · [Security reporting](SECURITY.md) · [Release checks](docs/hosting.md#verify-a-release) · [Product plan](PLAN.md) · [Offline walkthrough](docs/dashboard.html) · [MIT licence](LICENSE) · [Asset notices](public/notices.txt)

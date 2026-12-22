@@ -1,0 +1,127 @@
+import { useState } from 'react'
+import type { Workspace } from '../domain/types'
+import { api } from './api'
+
+type Report = {
+  subjects: number
+  commitments: number
+  notes: number
+  skipped: number
+  renamed: string[]
+  confirmed: boolean
+}
+
+export function Portability({ workspace, refresh }: { workspace: Workspace; refresh: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [result, setResult] = useState<{ report: Report; backup?: unknown; account: string }>()
+  const account = workspace.profile.id
+  const report = result?.account === account ? result.report : undefined
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not read this backup.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function download() {
+    const data = await api<{ work: unknown[] }>('/api/export')
+    if (!Array.isArray(data?.work)) throw new Error('Download failed. Try again.')
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'grademy-' + new Date().toISOString().slice(0, 10) + '.json'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 30000)
+  }
+  async function preview(file: File) {
+    setResult(undefined)
+    if (file.size > 2_800_000) throw new Error('Choose a JSON file up to 2.8 MB.')
+    let backup: unknown
+    try {
+      backup = JSON.parse(await file.text())
+    } catch {
+      throw new Error('Choose a valid grademy JSON backup.')
+    }
+    const report = await api<Report>('/api/import', { backup })
+    setResult({ backup, report, account })
+  }
+  async function confirm() {
+    if (!result || result.account !== account) return
+    const report = await api<Report>('/api/import', { backup: result.backup, confirm: true })
+    setResult({ report, account })
+    await refresh()
+  }
+  return (
+    <section className="stack divided">
+      <h3>Move your study record</h3>
+      <p>
+        Save subjects, commitments, study work, next steps and submitted paper answers. Keep this file
+        private. It excludes active papers, account details and sharing permissions.
+      </p>
+      <div className="row">
+        <button type="button" className="textlink" disabled={busy} onClick={() => run(download)}>
+          Download JSON backup
+        </button>
+      </div>
+      <label className="stack">
+        Preview a grademy backup
+        <input
+          type="file"
+          accept=".json,application/json"
+          disabled={busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) void run(() => preview(file))
+          }}
+        />
+      </label>
+      <p>
+        Import up to 2.8 MB and 500 entries including each paper question. Your account can hold 100 subjects.
+        Only use your own file. Preview sends it to this instance for checking.
+      </p>
+      <p>
+        Imported work becomes unverified notes. Grades, study time and live attempts stay out. Dates can
+        affect your plan. Existing entries stay unchanged.
+      </p>
+      {report && (
+        <div className="stack notice" role="status">
+          <strong>
+            {report.confirmed ? 'Imported' : 'Ready to add'} for {workspace.profile.name}
+          </strong>
+          <span>
+            {report.subjects} subjects, {report.commitments} commitments, {report.notes} notes.{' '}
+            {report.skipped} duplicates skipped.
+          </span>
+          {!!report.renamed.length && (
+            <span>Separate subjects with new names include {report.renamed.join(', ')}.</span>
+          )}
+          {!report.confirmed && (
+            <div className="row">
+              {!!(report.subjects + report.commitments + report.notes) && (
+                <button type="button" className="solid" disabled={busy} onClick={() => run(confirm)}>
+                  Confirm import
+                </button>
+              )}
+              <button type="button" className="textlink" disabled={busy} onClick={() => setResult(undefined)}>
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  )
+}

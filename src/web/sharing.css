@@ -1,0 +1,151 @@
+.sharing {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  width: 100%;
+  margin-inline: auto;
+  line-height: 1.5;
+}
+.sharing fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.sharing header,
+.sharing form,
+.sharing .sh-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin: 0.7rem 0;
+}
+.sharing header {
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0;
+}
+.sharing header > div {
+  flex: 1;
+  min-width: 180px;
+}
+.sharing header .sh-refresh {
+  border: 0;
+  margin: 0;
+  padding-right: 0;
+  color: var(--dim);
+  font-size: 14px;
+}
+.sharing form button,
+.sharing button.sh-primary {
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--ground);
+}
+.sharing section > .textlink {
+  margin-top: 0.6rem;
+}
+.sharing .sh-text {
+  max-width: 68ch;
+}
+.sharing code {
+  display: block;
+  margin: 6px 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.sharing section,
+.sharing article {
+  border-top: 1px solid var(--fine);
+  padding: 1.1rem 0;
+}
+.sharing :is(h2, h3, h4, p) {
+  margin: 0.35rem 0;
+}
+.sharing p {
+  color: var(--dim);
+  font-size: 0.94rem;
+}
+.sharing .sh-text {
+  white-space: pre-wrap;
+  color: var(--ink);
+  margin-block: 0.65rem;
+}
+.sharing .sh-answer {
+  margin: 1.1rem 0;
+}
+.sharing label {
+  display: grid;
+  gap: 0.28rem;
+  font-size: 0.89rem;
+  font-weight: 700;
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.sharing :is(input, textarea, select, button) {
+  color: var(--ink);
+  font: inherit;
+  background: var(--surface);
+  border: 1px solid var(--fine);
+  border-radius: 0.55rem;
+  min-height: 44px;
+  padding: 0.55rem 0.75rem;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.sharing :is(input, textarea, select) {
+  width: 100%;
+  font-size: 1rem;
+  font-weight: 500;
+}
+.sharing textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+.sharing button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  margin-right: 0.4rem;
+}
+.sharing button.sh-primary {
+  background: var(--ink);
+  color: var(--ground);
+}
+.sharing summary,
+.sharing button {
+  cursor: pointer;
+}
+.sharing summary {
+  padding: 0.65rem 0;
+  font-weight: 700;
+}
+.sharing button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sharing button:hover {
+  border-color: var(--ink);
+}
+.sharing :focus-visible {
+  outline: 3px solid var(--iris);
+  outline-offset: 3px;
+}
+.sharing [role='status']:not(:empty) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.65rem;
+  color: var(--ink);
+  background: var(--ground);
+  border-left: 3px solid var(--leaf);
+}
+@media (max-width: 540px) {
+  .sharing label {
+    flex-basis: 100%;
+  }
+  .sharing button {
+    margin-block: 0.2rem;
+  }
+}

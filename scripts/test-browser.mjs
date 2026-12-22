@@ -1,0 +1,47 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
+import { existsSync } from 'node:fs'
+const port = process.env.PORT || '44231'
+let server
+try {
+  if (!process.env.GRADEMY_TEST_ORIGIN) {
+    if (!existsSync('dist/index.html')) throw Error('Run npm run build before browser tests')
+    const url = 'http://127.0.0.1:' + port
+    server = spawn(process.execPath, ['--import', 'tsx', 'src/local.ts'], {
+      windowsHide: true,
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        GRADEMY_BIND: '127.0.0.1',
+        GRADEMY_DATABASE: ':memory:',
+        GRADEMY_ORIGIN: url,
+        PORT: port,
+      },
+    })
+    process.env.GRADEMY_TEST_ORIGIN = url
+    for (let i = 0; i < 450; i++) {
+      if (server.exitCode !== null) throw Error('Isolated test server failed to start')
+      if ((await fetch(url + '/api/health').catch(() => null))?.ok) break
+      if (i === 449) throw Error('Test server failed its readiness check')
+      await delay(100)
+    }
+  }
+  const child = spawn(
+    process.execPath,
+    [
+      '--test',
+      '--test-concurrency=1',
+      ...(process.argv.length > 2
+        ? process.argv.slice(2)
+        : ['test/study.e2e.mjs', 'test/sharing.e2e.mjs', 'test/widget.e2e.mjs']),
+    ],
+    { stdio: 'inherit', windowsHide: true },
+  )
+  process.exitCode = (await once(child, 'exit'))[0] ?? 1
+} finally {
+  if (server?.exitCode === null) {
+    server.kill()
+    await once(server, 'exit')
+  }
+}

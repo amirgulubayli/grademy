@@ -1,0 +1,228 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { openLocalDatabase } from '../src/server/local-db'
+import { handle } from '../src/server/app'
+import type { Workspace, Work } from '../src/domain/types'
+
+const base = process.env.GRADEMY_TEST_ORIGIN || 'https://grademy.test'
+const db = openLocalDatabase(':memory:')
+const remote = !!process.env.GRADEMY_TEST_ORIGIN
+const fetcher = async (url: string | URL | Request, init?: RequestInit) => {
+  const request = new Request(url, init)
+  if (remote) return fetch(request)
+  return handle(request, { db, origin: base, ip: 'tests', staticFile: async () => new Response('') })
+}
+function browser() {
+  let cookie = ''
+  async function request(path: string, body?: unknown, status = 200, other: Record<string, string> = {}) {
+    const r = await fetcher(base + path, {
+      headers: { origin: base, 'X-Grademy': '1', 'Content-Type': 'application/json', cookie, ...other },
+      method: body === undefined ? 'GET' : 'POST',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    const data = (await r.json()) as Record<string, unknown>
+    assert.equal(r.status, status, path + ' ' + String(data.error ?? ''))
+    if (r.headers.has('set-cookie')) cookie = r.headers.get('set-cookie')!.split(';')[0]
+    assert.match(r.headers.get('cache-control') || '', /no-store/)
+    return data
+  }
+  return {
+    request,
+    async create() {
+      return request('/api/auth/create', { name: 'Sample learner', timezone: 'Europe/London', adult: true })
+    },
+    async study() {
+      return (await request('/api/workspace')) as unknown as Workspace
+    },
+    async remove() {
+      return request('/api/auth/delete', { confirm: 'DELETE' })
+    },
+  }
+}
+async function clientFor(key: string, name: string) {
+  const c = new Client({ name, version: '1.0.0' })
+  const transport = new StreamableHTTPClientTransport(new URL(base + '/mcp'), {
+    requestInit: { headers: { Authorization: 'Bearer ' + key } },
+    fetch: fetcher as typeof fetch,
+  })
+  await c.connect(transport)
+  return c
+}
+const op = () => crypto.randomUUID()
+test('account, role and origin boundaries, client handover, revocation and deletion', async (t) => {
+  const a = browser(),
+    b = browser(),
+    c = browser()
+  const { key } = await a.create()
+  t.after(async () => {
+    await a.remove()
+  })
+  await b.create()
+  t.after(async () => {
+    await b.remove()
+  })
+  await c.request('/api/auth/key', { key })
+  const w = await a.study()
+  assert.equal(w.profile.id, (await c.study()).profile.id)
+  assert.equal(w.subjects.length, 0)
+  await a.request('/api/profile', w.profile, 403, { origin: 'https://unrelated.test' })
+  await a.request('/api/profile', w.profile, 409, { 'X-Grademy-Account': (await b.study()).profile.id })
+  await a.request('/api/auth/rotate', {}, 409, { 'X-Grademy-Account': (await b.study()).profile.id })
+  await a.request('/api/auth/delete', { confirm: 'DELETE' }, 409, {
+    'X-Grademy-Account': (await b.study()).profile.id,
+  })
+  const createKey = async (label: string, canWrite = true) =>
+    String((await a.request('/api/connections/key', { label, canWrite })).key)
+  const first = await createKey('Chat one'),
+    second = await createKey('Chat two'),
+    read = await createKey('Reader', false)
+  const x = await clientFor(first, 'one'),
+    y = await clientFor(second, 'two'),
+    viewer = await clientFor(read, 'reader')
+  t.after(async () => {
+    await Promise.all([x.close(), y.close(), viewer.close()])
+  })
+  const tools = await x.listTools()
+  assert.ok(tools.tools.some((t) => t.name === 'prepare_paper'))
+  const apps = await x.listResources()
+  assert.equal(apps.resources[0].mimeType, 'text/html;profile=mcp-app')
+  const widget = await x.readResource({ uri: apps.resources[0].uri })
+  assert.ok('text' in widget.contents[0] && widget.contents[0].text.includes('Opening your question'))
+  const call = async (client: Client, name: string, args: Record<string, unknown>, error = false) => {
+    const result = await client.callTool({ name, arguments: args })
+    if (!!result.isError !== error)
+      throw new Error(
+        'Unexpected tool result for ' +
+          name +
+          ': ' +
+          (result.isError ? JSON.stringify(result.content).slice(0, 220) : 'expected refusal'),
+      )
+    return result.structuredContent as Record<string, unknown>
+  }
+  const setPause = async (value: boolean) => {
+    const { id, ...profile } = (await a.study()).profile
+    return a.request('/api/profile', {
+      ...profile,
+      preferences: { ...profile.preferences, pauseSaves: value },
+    })
+  }
+  await setPause(true)
+  assert.equal((await call(x, 'get_study_context', {})).canSave, false)
+  await call(x, 'save_course', { name: 'Private practice', operationId: op() }, true)
+  assert.equal((await a.study()).subjects.length, 0)
+  await setPause(false)
+  assert.equal((await call(x, 'get_study_context', {})).canSave, true)
+  const course = {
+    operationId: op(),
+    name: 'Maths',
+    topics: ['Differentiation', 'Integration'],
+    source: 'Example booklet page 9',
+  }
+  await call(viewer, 'save_course', course, true)
+  const saved = await call(x, 'save_course', course)
+  assert.deepEqual(await call(x, 'save_course', course), saved)
+  await call(x, 'save_course', { ...course, name: 'English' }, true)
+  const subjectId = saved.id as string
+  const focus = await call(x, 'get_study_context', { subjectId, minutes: 15 })
+  assert.equal((focus.next as { subjectId: string }).subjectId, subjectId)
+  const question = await call(x, 'issue_activity', {
+    operationId: op(),
+    subjectId,
+    topic: 'Differentiation',
+    title: 'Gradient',
+    mode: 'visual',
+    prompt: 'Find the gradient of x² at x=3.',
+    solution: '6',
+    hint: 'Use the power rule.',
+    explanation: 'The derivative 2x gives 6.',
+  })
+  const activity = question.activity as Work
+  assert.ok(activity.id)
+  assert.equal((activity as unknown as { answer_key: string }).answer_key, undefined)
+  assert.doesNotMatch(JSON.stringify(question), /power rule|derivative 2x/)
+  await b.request('/api/work?id=' + activity.id, undefined, 404)
+  await b.request(
+    '/api/study/submit_attempt',
+    { id: activity.id, answer: '6', operationId: op(), version: 1 },
+    404,
+  )
+  assert.equal((await b.study()).work.length, 0)
+  const draft = await call(x, 'save_checkpoint', {
+    operationId: op(),
+    id: activity.id,
+    version: 1,
+    draft: '2x at 3',
+  })
+  const resumed = await call(y, 'get_study_context', { subjectId })
+  assert.equal((resumed.pending as Work).answer, '2x at 3')
+  assert.equal((resumed.pending as Work).prompt, activity.prompt)
+  await call(y, 'save_checkpoint', { operationId: op(), id: activity.id, version: 1, draft: 'stale' }, true)
+  const hinted = await call(y, 'request_hint', { id: activity.id, operationId: op(), version: draft.version })
+  assert.equal(hinted.hint, 'Use the power rule.')
+  const answer = {
+    id: activity.id,
+    operationId: op(),
+    version: hinted.version,
+    answer: '6',
+    help: 'independent',
+  }
+  const mark = await call(y, 'submit_attempt', answer)
+  assert.equal(mark.correct, true)
+  assert.deepEqual(await call(y, 'submit_attempt', answer), mark)
+  await call(x, 'submit_attempt', { ...answer, operationId: op() }, true)
+  const devices = await c.study()
+  assert.equal(devices.work[0].help, 'assisted')
+  assert.equal(devices.work[0].correct, true)
+  const recovered = await call(x, 'get_work', { id: activity.id })
+  assert.equal((recovered.activity as Work).answer, '6')
+  const before = await call(y, 'get_next_action', {})
+  assert.deepEqual(before.suggestions, devices.plan.suggestions)
+  const connections = await a.request('/api/connections')
+  const id = (connections.keys as { id: string; label: string }[]).find((k) => k.label === 'Chat two')!.id
+  await a.request('/api/connections/revoke', { type: 'key', id })
+  const denied = await fetcher(base + '/mcp', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + second, 'Content-Type': 'application/json' },
+    body: '{}',
+  })
+  assert.equal(denied.status, 401)
+  const studentExport = await a.request('/api/export')
+  assert.doesNotMatch(
+    JSON.stringify(studentExport),
+    /recovery_hash|token_hash|credential_id|answer_key|grant:/,
+  )
+  assert.equal((studentExport.work as Work[]).length, 1)
+  await c.request('/api/auth/logout', {})
+  await c.request('/api/workspace', undefined, 401)
+})
+
+test('one submission wins across tabs and disabled analytics stay empty', { skip: remote }, async () => {
+  const a = browser()
+  await a.create()
+  const course = await a.request('/api/study/save_course', { operationId: op(), name: 'Physics' })
+  const item = await a.request('/api/study/start_practice', {
+    operationId: op(),
+    subjectId: course.id,
+    topic: 'Moments',
+  })
+  const outcomes = await Promise.allSettled(
+    ['1', '2'].map((answer) =>
+      a.request('/api/study/submit_attempt', {
+        operationId: op(),
+        version: 1,
+        id: item.id,
+        answer,
+        help: 'independent',
+      }),
+    ),
+  )
+  assert.equal(outcomes.filter((r) => r.status === 'fulfilled').length, 1)
+  assert.equal((await a.study()).work.length, 1)
+  await a.request('/api/analytics', { event: 'check_complete' })
+  assert.equal((await db.prepare('SELECT * FROM counters').all()).results.length, 0)
+  await a.remove()
+  await a.request('/api/workspace', undefined, 401)
+  assert.equal((await db.prepare('SELECT * FROM work').all()).results.length, 0)
+})

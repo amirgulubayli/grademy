@@ -86,7 +86,7 @@ This is a logical organisation. If a host lacks folders, provide short conversat
 
 **Subjects** is for organising. Search the student's courses. A subject opens on the current topic, with a collapsible outline, source list, deadlines, notes, saved visuals and papers. Show what comes from an official source, what the learner changed and what still needs checking. A material can be replaced without silently rewriting an old question.
 
-**Progress details** open from Overview or a subject. Default to a recent period. Offer date, objective and evidence filters. Use a chart with actual counts and a matching accessible table. Clicking any value opens the underlying attempts in History.
+**Progress** occupies the centre of the bottom bar. Lead with suggested practice, a reason and a copyable prompt for every choice. Include the quick-start tutorial and the available time. Show later reviews below. Open detailed statistics from Overview or a subject. Default to a recent period. Offer date, objective and evidence filters. Use a chart with actual counts and a matching accessible table. Clicking any value opens the underlying attempts in History.
 
 | Measure | Definition and display |
 | --- | --- |
@@ -97,9 +97,9 @@ This is a logical organisation. If a host lacks folders, provide short conversat
 | Next week | Compare remaining activities with available blocks. Show a range, its assumptions and the option to edit availability. |
 | Course readiness | Show evidence by topic and exam conditions. Keep grade predictions out until calibrated on comparable papers. |
 
-**History** is for retrieval. Search by phrase, subject, source, date, artifact type, provider and help level. Compact chronological rows expand into the question, source version, original answer, marks, annotations, hints and the next step. Distinguish incomplete, submitted, awaiting review, checked and superseded items. Show **Resume**, **Improve this answer**, **Try a fresh version** or **Ask my AI** according to state. Pins and exports must preserve the original. Completed papers also appear in their subject and in Papers.
+**History** is for retrieval. Search by phrase, subject, source, date, artifact type, provider and help level. Compact chronological rows expand into the question, source version, original answer, marks, annotations, hints and the next step. Distinguish incomplete, submitted, awaiting review, checked and superseded items. Show **Resume**, **Improve this answer**, **Try a fresh version** or **Ask my AI** according to state. Pins and exports must preserve the original. Completed papers appear in their subject and under History → Papers.
 
-**Papers** keeps new practice and submitted papers together. Choose a subject, duration and whether notes are allowed. Preview the question coverage before starting.
+**History → Papers** keeps new practice and submitted papers together. Choose a subject, duration and whether notes are allowed. Preview the question coverage before starting.
 
 **Sharing** shows what a friend, parent, tutor or teacher can see before an invitation goes out. Include the current access list and an action to revoke each grant.
 
@@ -109,6 +109,6 @@ This is a logical organisation. If a host lacks folders, provide short conversat
 
 Use the lowercase grademy wordmark, warm paper (`#FFF8EF`), dark ink (`#241B17`), white work surfaces and Nunito with a rounded system fallback. Use coral for the primary public action, berry for progress, mint for confirmed outcomes and butter for a hint. Label every state in words. Use the existing six-stroke brand asset only after checking redistribution rights.
 
-Aim for an editorial landing page and a precise activity log. One strong typographic heading, thin rules, compact action rows, no grid of unrelated metrics. Keep the key question in view. Use a single bottom bar for Overview, Subjects, Papers, History and Sharing on desktop and mobile. Keep the account switcher beside the wordmark. Separate rows with fine rules and align figures by column. Keep charts and totals directly on the page. Put filters in a sheet, open an attempt full-width on a phone and restore list position on return.
+Aim for an editorial landing page and a precise activity log. One strong typographic heading, thin rules, compact action rows, no grid of unrelated metrics. Keep the key question in view. Use a single bottom bar for Overview, Subjects, Progress, History and Sharing on desktop and mobile. Keep the account switcher beside the wordmark. Separate rows with fine rules and align figures by column. Keep charts and totals directly on the page. Put filters in a sheet, open an attempt full-width on a phone and restore list position on return.
 
 Test at 360, 390 and 1280 pixels, 200% zoom, keyboard only and reduced motion. Aim for 44px touch targets, visible focus, readable equations and a text equivalent for every chart. A resuming user should never have to dismiss a feature tour.

@@ -1,0 +1,113 @@
+import type { Mode, Profile, Recommendation, Subject } from './types'
+
+const teaching =
+  'Ask one question at a time and wait. Let me try unaided first. Give a small hint if needed, pinpoint the step to fix, then try an unseen variation. Separate help from independent work and label AI marking provisional.'
+const research =
+  'Use only materials I share or accessible official sources. If browsing is available, verify the edition and cite the publisher, date and page or section. Flag gaps or disagreement. Offline, ask for an extract or teach a provisional example.'
+const continuity =
+  'With my permission and a working grademy connection, check for unfinished work first and confirm saves only after success. Otherwise give me a plain-text handover with the topic, help used and next unanswered question. Never request credentials.'
+const organise =
+  'With permission, reuse or create a private grademy workspace, project or folder and one chat per subject where native tools allow. Otherwise suggest chat titles and keep a simple text index. Explain any manual setup. Never assume tools or settings are enabled.'
+
+// Only short course labels cross the copy boundary. Omit notes, links and free-form instructions.
+function label(text: string, fallback: string) {
+  const clean = text.trim()
+  return clean.length <= 90 &&
+    /^[\p{L}\p{N} ()&.,+’'–-]+$/u.test(clean) &&
+    !/\b(answer|solution|response|password|secret|token|key|identifier|id)\b|[\da-f]{8}-[\da-f]{4}-|\d{8}|[a-z\d]{26}/i.test(
+      clean,
+    )
+    ? JSON.stringify(clean)
+    : fallback
+}
+
+function preferences({ preferences: p }: Profile) {
+  const preferred = p.preferredMode && !p.avoidModes.includes(p.preferredMode)
+  return [
+    p.pauseSaves ? 'I have paused AI saves. Keep this practice in our chat.' : '',
+    preferred ? `I prefer ${p.preferredMode}.` : '',
+    p.avoidModes.length ? `Avoid these formats: ${p.avoidModes.join(', ')}.` : '',
+    'Follow my corrections and accept a change of approach at any time.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+function course(s: Subject) {
+  const topics = s.topics
+    .slice(0, 4)
+    .map((t) => label(t, ''))
+    .filter(Boolean)
+  return [label(s.name, 'my subject'), ...topics].join(' / ')
+}
+
+function start(profile: Profile, subjects: Subject[]) {
+  const list = subjects
+    .filter((s) => !s.archived)
+    .slice(0, 5)
+    .map(course)
+  return [
+    `Be my grademy tutor for about ${profile.preferences.minutes} minutes. ${list.length ? 'Course labels and topics: ' + list.join(' • ') : 'Ask what I want to learn.'}`,
+    'Start with one useful check. Ask only what changes the lesson. Confirm my goal, course version and any deadline, then propose a short outline with prerequisites.',
+    preferences(profile),
+    teaching,
+    research,
+    organise,
+    continuity,
+  ].join('\n')
+}
+
+export function setupPrompt(profile: Profile, subjects: Subject[]): string {
+  return start(profile, subjects)
+}
+
+export function subjectPrompt(profile: Profile, subject: Subject): string {
+  return (
+    start(profile, [subject]) +
+    '\nKeep this chat focused on this course. Offer a short lesson, a source check or a fresh question if I want a different starting point.'
+  )
+}
+
+const formats: Record<Mode, string> = {
+  explain: 'After my attempt, connect a concrete example to the principle.',
+  visual: 'Use a labelled diagram or a text table. Have me predict what changes when one variable moves.',
+  practice: 'Give me a small application problem.',
+  recall: 'Ask me to retrieve the idea from memory without notes.',
+  exam: 'Use one original exam-style item. Withhold feedback until submission.',
+  'teach-back': 'Ask me to explain the reasoning in my own words.',
+  research: 'Ask me to check one claim against a source.',
+}
+
+export function practicePrompt(
+  subject: Subject,
+  item: Omit<Recommendation, 'prompt'>,
+  prerequisite: boolean,
+  paper: boolean,
+) {
+  const action = {
+    resume:
+      'Resume the exact pending step if accessible. Otherwise ask me for the unfinished question or offer a fresh equivalent.',
+    repair: prerequisite
+      ? 'Test one prerequisite before retrying the difficult step.'
+      : 'Diagnose the first uncertain step with a fresh example.',
+    review: 'Check delayed recall in a different context.',
+    deadline: 'Prepare one likely skill for the upcoming task.',
+    practice: 'Give me a fresh independent check in a different context.',
+    new: 'Check my starting point with an accessible example.',
+  }[item.kind]
+  if (item.kind === 'resume' && paper) {
+    return 'Help me return to my unfinished paper in grademy. Use the original paper and clock only. If unavailable, ask me to reopen it. Give no hints or solutions.'
+  }
+  return [
+    `Go, let’s get started. Tutor me for ${item.minutes} min on ${label(item.topic, 'one core idea')} in ${label(subject.name, 'my course')}.`,
+    item.kind === 'practice' && item.mode === 'teach-back'
+      ? 'Have me invent an example and check it.'
+      : action,
+    formats[item.mode],
+    teaching,
+    item.mode === 'research' ? research : '',
+    continuity,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}

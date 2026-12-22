@@ -2,7 +2,7 @@
 
 [Plan](../PLAN.md) · [Setup copy](experience.md) · [Tool contract](architecture.md)
 
-**Documentation review · 21 December 2026.** These notes describe provider capabilities. The grademy integrations still need live testing. Recheck each listing, account type, country, age and device on release. Publish the last verified date alongside each supported experience.
+**Documentation review · 21 December 2026.** These notes describe provider capabilities. The [study guide](guide.md) distinguishes live protocol tests from consumer app availability. Recheck each listing, account type, country, age and device on release. Publish the last verified date alongside each supported experience.
 
 ## A portable baseline
 

@@ -2,11 +2,13 @@
 
 [Plan](../PLAN.md) · [Supported paths](integrations.md) · [Privacy](trust.md) · [Synthetic test record](../examples/handover.json) · [Learner handover](../examples/continue.md)
 
+The shipped system uses a Worker with D1 or a local Node process with SQLite. Plans are computed when the client reads the record. See [hosting and verification](hosting.md). The remaining sections describe the longer-term design.
+
 **Proposed design.** One application, one relational database and a small scheduled worker using the same code. No AI gateway, vector database, agent swarm or always-running model is required.
 
 ```text
 Native AI assistant                    Browser
-  teaching brief and tools               Today, History, papers, sharing
+  teaching brief and tools               Progress, History, papers, sharing
          |                                       |
   authenticated MCP                         web endpoints
          +-------------------+-------------------+

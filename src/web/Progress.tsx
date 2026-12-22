@@ -1,0 +1,283 @@
+import { useMemo, useState } from 'react'
+import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Clock3, Plus } from 'lucide-react'
+import { plan } from '../domain/planner'
+import { setupPrompt } from '../domain/prompts'
+import type { Recommendation } from '../domain/types'
+import {
+  Copy,
+  ErrorLine,
+  Modal,
+  Prompt,
+  Square,
+  count,
+  dayOf,
+  formatDate,
+  formats,
+  homes,
+  minutes,
+  useTask,
+} from './ui'
+import { save, useStudy } from './study'
+
+export function Progress({ subjectId }: { subjectId?: string }) {
+  const { data, open, choose } = useStudy()
+  const prefs = data.profile.preferences
+  const [budget, set] = useState(prefs.minutes)
+  const options = [...new Set([5, 10, 15, 25, 45, 60, prefs.minutes])].sort((a, b) => a - b)
+  const selected = useMemo(() => plan({ ...data, subjectId, minutes: budget }), [data, subjectId, budget])
+  const courses = data.subjects.filter((s) => !s.archived)
+  const today = dayOf(data.now, data.profile.timezone)
+  const nextWeek = new Date(Date.parse(today) + 7 * 86400000).toISOString().slice(0, 10)
+  const commitments = data.commitments.filter(
+    (c) =>
+      !c.done &&
+      c.date >= today &&
+      c.date < nextWeek &&
+      (!subjectId || c.subjectId === subjectId) &&
+      courses.some((s) => s.id === c.subjectId),
+  )
+  const total = commitments.reduce((sum, c) => sum + c.minutes, 0)
+  const selectedSubject = courses.find((s) => s.id === subjectId)
+  return (
+    <>
+      <header className="apart pagehead">
+        <div>
+          <h1>Progress</h1>
+          <p>What to work on next</p>
+        </div>
+        <label className="range">
+          <Clock3 size={17} />
+          <select
+            aria-label="Study time available"
+            value={budget}
+            onChange={(e) => set(Number(e.target.value))}
+          >
+            {options.map((n) => (
+              <option key={n} value={n}>
+                {n} min
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={15} />
+        </label>
+      </header>
+      {prefs.pauseSaves && (
+        <p className="callout">
+          AI saves are paused.{' '}
+          <button className="textlink" onClick={() => open({ kind: 'preferences' })}>
+            Change preferences
+          </button>
+        </p>
+      )}
+      <section>
+        <div className="apart practice-head">
+          <h2>Suggested practice</h2>
+          {courses.length > 1 && (
+            <label className="compact-select">
+              <select
+                value={selectedSubject?.id || ''}
+                aria-label="Filter practice by subject"
+                onChange={(e) => {
+                  location.hash = 'progress' + (e.target.value ? '/' + e.target.value : '')
+                }}
+              >
+                <option value="">All subjects</option>
+                {courses.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={14} />
+            </label>
+          )}
+        </div>
+        {selected.suggestions.length > 0 ? (
+          <div className="list">
+            {selected.suggestions.map((p, i) => {
+              const subject = data.subjects.find((s) => s.id === p.subjectId)!
+              return (
+                <article className="suggestion" key={p.subjectId + p.title}>
+                  <div>
+                    <small className="row">
+                      <Square index={subject.colour} />
+                      {subject.name} · {formats[p.mode]} · {p.minutes} min
+                    </small>
+                    <h3>{p.title}</h3>
+                    <p>{p.reason}</p>
+                    <button className="textlink" onClick={() => open({ kind: 'suggestion', item: p })}>
+                      View suggested prompt <ArrowUpRight size={14} />
+                    </button>
+                  </div>
+                  <button className={i ? 'outline' : 'solid'} onClick={() => choose(p)}>
+                    {p.kind === 'resume' ? 'Continue' : 'Start'} <ArrowRight size={15} />
+                  </button>
+                </article>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="stack divided">
+            <p className="dim">
+              Tell us what you’re studying. Add a deadline if you have one, and your first suggestion will
+              appear here.
+            </p>
+            <button className="solid start" onClick={() => open({ kind: 'subject' })}>
+              <Plus size={16} /> Add a subject
+            </button>
+          </div>
+        )}
+      </section>
+      <section className="mini-guide">
+        <div>
+          <h3>“Go, let’s get started.”</h3>
+          <p>
+            Say it in a connected chat. Your tutor can pick up the next question or switch to a diagram,
+            worked example or quick test.
+          </p>
+        </div>
+        <button className="textlink" onClick={() => open({ kind: 'tutorial' })}>
+          How it works <ArrowRight size={15} />
+        </button>
+      </section>
+      {(selected.insights.length > 0 || selected.reviews.length > 0 || total > 0) && (
+        <section className="stack divided">
+          <h2>Looking ahead</h2>
+          {total > 0 && (
+            <p className="dim">
+              {minutes(total)} planned over the next seven days across {commitments.length}{' '}
+              {commitments.length === 1 ? 'task' : 'tasks'}. That’s about {Math.ceil(total / budget)} sessions
+              at {budget} minutes.
+            </p>
+          )}
+          {selected.reviews.slice(0, 5).map((r) => (
+            <div className="apart" key={r.subjectId + r.topic}>
+              <div>
+                <b>{r.topic}</b>
+                <small>{r.reason}</small>
+              </div>
+              <span className="due">{r.date === today ? 'Today' : formatDate(r.date)}</span>
+            </div>
+          ))}
+          {selected.insights.slice(0, 5).map((r, i) => (
+            <div key={i}>
+              <h3>{r.title}</h3>
+              <p className="dim">{r.detail}</p>
+            </div>
+          ))}
+        </section>
+      )}
+      <div className="row divided">
+        <button className="textlink" onClick={() => open({ kind: 'preferences' })}>
+          Teaching preferences <ArrowRight size={14} />
+        </button>
+        <a className="textlink" href="#papers">
+          Create a paper <ArrowRight size={14} />
+        </a>
+      </div>
+    </>
+  )
+}
+export function Tutorial() {
+  const { data, open } = useStudy()
+  const host = data.profile.preferences.host
+  const text = setupPrompt(data.profile, data.subjects)
+  return (
+    <Modal title="Study in your own chat" close={() => open(null)}>
+      <div className="stack">
+        <div>
+          <h3>1. Start with a goal</h3>
+          <p>
+            Tell {host === 'Other' ? 'your assistant' : host} what you want to learn. Give it your course
+            name, a page from your notes or a deadline. Ask it to show you the outline before saving it.
+          </p>
+        </div>
+        <div>
+          <h3>2. Say “Go, let’s get started.”</h3>
+          <p>
+            With grademy connected, your assistant can fetch your next step. It can explain, draw, quiz or ask
+            you to teach it back, using the features available in that chat.
+          </p>
+        </div>
+        <div>
+          <h3>3. Pick up the same question</h3>
+          <p>
+            Ask the tutor to save where you stopped. On another device or in a different connected assistant,
+            ask to continue. Without a connection, save a summary under History.
+          </p>
+        </div>
+        <div className="row">
+          <Copy value={text} label="Copy setup prompt" />
+          {homes[host] && (
+            <a href={homes[host]} className="textlink" target="_blank" rel="noreferrer">
+              Open {host}
+              <ArrowUpRight size={15} />
+            </a>
+          )}
+        </div>
+        <button className="textlink start" onClick={() => open({ kind: 'setup' })}>
+          Connection and workspace guide <ArrowRight size={15} />
+        </button>
+      </div>
+    </Modal>
+  )
+}
+export function Practice({ item: p }: { item: Recommendation }) {
+  const { data, open, refresh, view } = useStudy()
+  const { error, run, busy } = useTask()
+  const [op] = useState(() => crypto.randomUUID())
+  const subject = data.subjects.find((s) => s.id === p.subjectId)!
+  const old = data.work.find((w) => w.id === p.workId)
+  return (
+    <Modal title={p.title} close={() => open(null)} wide>
+      <div className="stack">
+        <small>
+          {subject.name} · {formats[p.mode]} · {p.minutes} min
+        </small>
+        <p>{p.reason}</p>
+        <h3>Suggested prompt</h3>
+        <Prompt value={p.prompt} profile={data.profile} />
+        <div className="row divided">
+          {p.kind === 'resume' && old ? (
+            <button className="outline" onClick={() => view(old)}>
+              Resume saved work <ArrowRight size={15} />
+            </button>
+          ) : (
+            <>
+              <button
+                className="outline"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const saved = await save('start_practice', { subjectId: subject.id, topic: p.topic }, op)
+                    await refresh()
+                    open({ kind: 'work', id: saved.id })
+                  })
+                }
+              >
+                <BookOpen size={16} /> Try a quick question here
+              </button>
+              {old && (
+                <button className="textlink" onClick={() => view(old)}>
+                  Last attempt
+                </button>
+              )}
+            </>
+          )}
+        </div>
+        <ErrorLine message={error} />
+        {error && (
+          <button
+            className="textlink start"
+            onClick={() => {
+              count(data.profile, 'fallback')
+              open({ kind: 'add', subjectId: p.subjectId })
+            }}
+          >
+            Add an activity from my chat <ArrowRight size={16} />
+          </button>
+        )}
+      </div>
+    </Modal>
+  )
+}

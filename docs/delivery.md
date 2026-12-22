@@ -2,7 +2,7 @@
 
 [Plan](../PLAN.md) · [Experience](experience.md) · [Teaching](teaching.md) · [Architecture](architecture.md) · [Trust](trust.md)
 
-Build in the order below. Each row is small enough to open as a focused issue. Sequence is a recommendation. Release gates are based on what a learner can finish. They are not a claim that a client has already passed.
+Use [the release guide](guide.md) for current functionality. This backlog includes proposed work beyond the running beta. Each row is small enough to open as a focused issue. Sequence is a recommendation. Release gates are based on what a learner can finish. They are not a claim that a client has already passed.
 
 ## 0 · Get a useful lesson before building infrastructure
 

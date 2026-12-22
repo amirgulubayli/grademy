@@ -1,0 +1,108 @@
+.gm-papers {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  line-height: 1.5;
+}
+.gm-papers :is(fieldset, form, article) {
+  margin: 0;
+  padding: 1rem 0;
+  border: 0;
+  min-width: 0;
+  max-width: 48rem;
+}
+.gm-papers :is(p, h3) {
+  white-space: pre-wrap;
+  margin: 0.65rem 0;
+}
+.gm-papers :is(p, small) {
+  color: var(--dim);
+}
+.gm-papers small {
+  display: block;
+  font-size: 0.9em;
+}
+.gm-papers :is(button, summary, label) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.gm-papers label {
+  display: block;
+  padding: 0.65rem 0;
+}
+.gm-papers :is(select, input, textarea, button) {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+}
+.gm-papers :is(select, input:not([type='checkbox'], [type='radio']), textarea) {
+  display: block;
+  margin-top: 0.35rem;
+  padding: 0.65rem;
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--dim);
+  border-radius: 0.4rem;
+  min-height: 44px;
+}
+.gm-papers input[type='number'] {
+  max-width: 9rem;
+}
+.gm-papers textarea {
+  resize: vertical;
+}
+.gm-papers button {
+  font-weight: 750;
+  background: transparent;
+  border: 0;
+  padding: 0.5rem;
+  justify-content: center;
+  min-width: 44px;
+}
+.gm-papers button:hover {
+  text-decoration: underline;
+}
+.gm-papers :focus-visible {
+  outline: 2px solid var(--iris);
+  outline-offset: 2px;
+}
+.gm-papers button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.gm-papers button.gp-action {
+  background: var(--coral);
+  color: #211f1c;
+  border-radius: 2rem;
+  padding: 0.6rem 1.15rem;
+}
+.gm-papers :is(.gp-line, .gp-nav, button.gp-row) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding: 0.65rem 0;
+  text-align: left;
+  width: 100%;
+}
+.gm-papers :is(.gp-nav, button.gp-row, article, .gp-line:last-child) {
+  border-top: 1px solid var(--fine);
+}
+.gm-papers .gp-nav {
+  justify-content: start;
+}
+.gm-papers [aria-current] {
+  box-shadow: inset 0 -3px var(--leaf);
+}
+.gm-papers [aria-pressed='true'] {
+  box-shadow: inset 0 -3px var(--iris);
+}
+.gm-papers [role='alert'] {
+  border-left: 3px solid var(--coral);
+  padding-left: 0.7rem;
+  color: var(--ink);
+}

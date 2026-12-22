@@ -1,0 +1,66 @@
+# Study with grademy
+
+[Get started](https://grademy-study.amirg-860.workers.dev/setup) · [Dashboard](https://grademy-study.amirg-860.workers.dev/app) · [Run locally](../README.md#run-locally) · [Host your own](hosting.md)
+
+## A first session
+
+Choose your AI and copy the prompt from the setup page. Try a lesson in an existing chat before deciding whether to sign in. To save progress, create a free account with a nickname and keep the sign-in key in a password manager. The key appears once. Add a passkey if your device supports it.
+
+Choose **Add my first subject** and enter a course name, such as Physics. Try Moments as a topic. The goal, reference and date are optional. If you would rather work in chat, choose **Set it up with my AI**. With your permission a connected tutor can propose a syllabus, ask you to confirm the edition and dates, and save the outline.
+
+In Subjects, open **AI workspace prompt** for a course. Ask the assistant to use a project for that subject, with chats for lessons, practice and revision if useful. Some products only let you create those folders or chats yourself. The tutor can give you text to paste.
+
+## Connect an assistant
+
+Use the hosted MCP endpoint below or your own deployment. Add each assistant separately. Sign in to the same grademy account to share the study record.
+
+```text
+https://grademy-study.amirg-860.workers.dev/mcp
+```
+
+**ChatGPT.** Where supported, open [Plugins](https://chatgpt.com/plugins), choose **+** and **Add custom MCP server**. Name it grademy and use the address above. Choose OAuth and dynamic registration. Review the discovered tools and the permissions before connecting. To include the teaching skill too, use the [standalone package](https://grademy-study.amirg-860.workers.dev/grademy.zip) with a compatible plugin builder. The package includes a skill, two reference guides, a logo, a manifest and a remote server definition. No keys are embedded. [OpenAI connection guide](https://developers.openai.com/plugins/deploy/connect-chatgpt).
+
+**Claude.** Where available, add a custom connector in Settings → Connectors. Use the hosted address and sign in when prompted. The MCP server supplies a tutoring brief and a study prompt. If the client supports skills, the [skill directory](../skills/grademy/SKILL.md) contains the additional teaching and workspace guidance. [Claude connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
+
+**Gemini, NotebookLM and other plain chats.** Use the host-specific setup prompt. For NotebookLM, start with the sources you added to the notebook. At the end ask for the objective, your last attempt, any help and the next unanswered question. Check that summary before saving it in **History → Add work**. For your next chat, open the entry and choose **Continue in a different AI**. These steps transfer the selected information manually.
+
+**Desktop and local clients.** In the laptop app choose **Account → AI connections**, create a separate read-only or read-and-save connection key and store it in your client's credential settings. Select Streamable HTTP at `http://127.0.0.1:4173/mcp` with bearer authentication. Keep both kinds of key out of chat. A cloud assistant cannot reach a laptop’s loopback address. Use a hosted instance for that case.
+
+## Check the connection
+
+1. Ask “Which subjects can you see in grademy?” Compare the result with Subjects. A new record is empty.
+2. Ask the tutor to prepare one question. Give a partial answer, then say “Save this draft and wait.” Wait for confirmation and look under History.
+3. In a fresh connected chat, say “Go, let’s get started. Continue my unfinished question.” Confirm the prompt, draft and help state before submitting.
+4. If saving fails, ask for a short written handover. If you only want to practise, tell the assistant to leave the work in the conversation. **Teaching preferences → Pause saves** enforces this for new AI writes across connections. **AI connections → Revoke** ends read access too.
+
+The dashboard refreshes when you return to it and periodically while visible. Assistants see new work when they call grademy again. It does not watch other applications or silently copy entire conversations.
+
+## Read the numbers
+
+Select a metric in Overview to change the chart. The dashed line shows the preceding period. Open **How these figures work** for daily figures and the split between timed, reported and estimated minutes. An open chat never counts as study by itself.
+
+Accuracy includes answers checked against an answer key with independent work recorded. Hinted, self-marked, provisional or unknown-help responses are tracked separately. A key can be wrong. A high figure from a single question tells you little about a whole subject.
+
+Progress lets you choose a time budget and see up to four alternatives. It uses deadlines, unfinished work, missed questions and gaps since recall. A successful spaced check can lengthen the next review interval. A missed check can bring it forward. Comparisons of teaching formats require repeated independent checks on later days. Turn them off or specify a preferred method in Teaching preferences.
+
+## Take a paper
+
+Choose **History → Papers → New paper**, then a subject, duration and permitted resources. Start with an original set or import a paper created by your assistant using the supplied JSON prompt. A connected assistant can also prepare one and send you a link.
+
+Preview the topics before starting. The timed clock keeps running when you leave. Wait for **Saved** before switching tabs. The link reopens the current attempt. Only saved answers count at expiry. Objective items use the supplied keys. Written work remains available for review. Exam-style questions are original practice material. No official exam papers are bundled.
+
+## Share with another adult
+
+In Sharing, choose a recipient type, item and duration. Preview the disclosure and create a one-use invitation. Send it through the device share menu or copy the link. The recipient requests access, then the sender checks the account ID and approves it. Invitations have a 24-hour claim window. Access can be revoked earlier.
+
+Friends see a frozen check count. Family members see live counts for the chosen subject. Tutors see one selected completed question and can suggest a next step. Teachers can create classes, assign work and respond to submissions. Leaving a class removes its associated submissions and feedback. A role label gives no automatic access.
+
+## Moving your record
+
+In **Account → Your data**, download a JSON backup. On the destination instance create an account, select that file, check the preview and confirm. The preview sends your selected file to the destination for validation. Repeated imports skip recognised records. Existing records are preserved. Imported attempts and submitted paper answers become unverified history notes. Active exam clocks, access grants, connections and passkeys do not move.
+
+An import accepts up to 2.8 MB and 500 entries, with a maximum of 100 subjects on the destination. A larger export may need to be split. For a full laptop restore, stop the server and protect a copy of its entire data directory.
+
+## What has been tested
+
+The release suite exercises the web app in Chrome, two independent MCP SDK clients, a sandboxed MCP Apps widget, OAuth registration and consent, refresh, revocation, private sharing, learner and teacher flows and an extracted laptop build. It uses fictional accounts. This verifies the service and client protocol. Consumer app availability, native mode controls, browsing, installer permissions and widget display vary by provider. It does not establish learning outcomes or public directory approval.

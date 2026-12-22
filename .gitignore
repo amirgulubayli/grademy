@@ -10,6 +10,14 @@
 .auth/
 .vercel/
 .wrangler/
+.cloudflare/
+.dev.vars*
+*.local
+/playwright/.auth/
+/build/
+/dist-worker/
+/src/generated/
+/playwright/.cache/
 
 # Learner records, exports and private research stay outside the checkout
 /private/

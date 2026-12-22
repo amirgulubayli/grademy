@@ -1,0 +1,34 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "grademy",
+  "version": "0.1.1",
+  "description": "Pick up a saved lesson, choose what to practise next and prepare original exam questions with your AI tutor.",
+  "author": {
+    "name": "grademy"
+  },
+  "homepage": "https://grademy-study.amirg-860.workers.dev",
+  "repository": "https://github.com/amirgulubayli/grademy",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "grademy",
+        "shortDescription": "Pick up where you left off",
+        "longDescription": "Plan revision around deadlines, resume unfinished questions and practise with diagrams, hints and original timed papers. Save selected work to a private study record and pick it up in another connected assistant.",
+        "developerName": "grademy",
+        "category": "Education & Research",
+        "capabilities": [
+          "Interactive"
+        ],
+        "logo": "./assets/grademy.svg",
+        "composerIcon": "./assets/grademy.svg",
+        "brandColor": "#F4765F",
+        "defaultPrompt": [
+          "Go, let’s get started. What should I work on in the next 15 minutes?",
+          "Help me set up a subject from my course notes.",
+          "Pick up my last question and let me try before giving me a hint."
+        ]
+      }
+    }
+  }
+}

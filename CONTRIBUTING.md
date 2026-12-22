@@ -1,6 +1,6 @@
 # Contributing to grademy
 
-Start with the [product plan](PLAN.md) and [delivery backlog](docs/delivery.md). This is a planning and teaching kit. The first implementation milestone is a reliable handover between two assistants.
+Start with the [product plan](PLAN.md) and [delivery backlog](docs/delivery.md). The [study guide](docs/guide.md) covers the running application. A useful contribution should help a learner start, understand, resume or verify something.
 
 ## A useful first contribution
 
@@ -11,9 +11,9 @@ Start with the [product plan](PLAN.md) and [delivery backlog](docs/delivery.md).
 
 ## Working locally
 
-1. Use Node.js 22 or later and Git. Clone your fork and open the repository root. No app server, database or API key is required.
-2. Open `docs/preview.html` directly in your browser. Its example data resets on refresh.
-3. Run `node scripts/check.mjs` and `git diff --check`. If you change the demo, also exercise keyboard navigation, the hint, a retry, each role preview and a narrow screen.
+1. Use Node.js 22.21 or later and Git. Clone your fork, open the repository root and run `npm ci`.
+2. Run `npm run build` and `npm start`. Open `http://127.0.0.1:4173`. Local data is stored in `data/grademy.sqlite`. The [offline example](docs/preview.html) resets on refresh.
+3. Run the [release checks](docs/hosting.md#verify-a-release) with the default local test settings. If you change the demo, also exercise keyboard navigation, the hint, a retry, each role preview and a narrow screen.
 4. Explain the learner task and what you actually verified. Keep unrelated formatting changes out of the pull request.
 
 ## Review principles

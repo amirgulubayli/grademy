@@ -64,9 +64,11 @@ Use one illustrative physics objective and a competing deadline in another subje
 
 ## Scope and proof
 
+The free beta is running. The [user guide](docs/guide.md) describes what ships, including separate role views, a local build and a remote MCP server. This plan also contains future work. Browser and protocol tests can establish a saved handover. Measuring how well the tutor teaches still needs evidence from learners.
+
 | Release | What students can actually finish | Expansion waits for |
 | --- | --- | --- |
-| Design preview · this repository | Try a teaching prompt, inspect a synthetic handover and explore a local mockup. | No live product claims. |
+| Offline design preview | Try a teaching prompt, inspect a synthetic handover and explore a local mockup. | No live product claims. |
 | Personal alpha | One lesson, a saved attempt, a deadline-aware next action, another client and a portable fallback. | Repeated authenticated handovers and isolation checks. |
 | Free beta | Self-hosting, searchable work, a reliable paper runner, source-backed courses and a tested host connection guide. | Install from a clean machine and recover a real interrupted paper. |
 | Shared beta | Friends, parents, tutors and classes through revocable grants. | Role-by-role privacy, safety and recovery checks. |

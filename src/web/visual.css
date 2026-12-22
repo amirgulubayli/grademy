@@ -1,0 +1,98 @@
+.visual-lab {
+  margin: 1rem 0;
+  padding: clamp(0.55rem, 3%, 1rem);
+  border-block: 1px solid var(--fine);
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.9rem;
+  min-width: 0;
+}
+.visual-lab svg {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+  margin: auto;
+  overflow: hidden;
+  fill: currentColor;
+  font-size: 14px;
+}
+.visual-lab path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.visual-lab .vl-guide {
+  stroke: var(--dim);
+  stroke-dasharray: 4 5;
+}
+.visual-lab .vl-axis {
+  stroke: var(--dim);
+  stroke-width: 0.85;
+}
+.visual-lab .vl-normal {
+  stroke: var(--leaf);
+  stroke-width: 2;
+}
+.visual-lab .vl-force {
+  stroke: var(--coral);
+  stroke-width: 2;
+}
+.visual-lab .vl-arm {
+  stroke-width: 3;
+}
+.visual-lab figcaption,
+.visual-lab > div {
+  color: var(--dim);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.visual-lab figcaption {
+  margin-bottom: 1rem;
+}
+.visual-lab label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin: 0.25rem 0;
+  font: inherit;
+  color: inherit;
+}
+.visual-lab label span {
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+.visual-lab input[type='range'] {
+  grid-column: 1/-1;
+  width: 100%;
+  height: 2.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--iris);
+  cursor: pointer;
+}
+.visual-lab > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+.visual-lab button {
+  font: inherit;
+  background: var(--ground);
+  color: var(--ink);
+  border: 1px solid var(--fine);
+  border-radius: 0.45rem;
+  min-height: 2.65rem;
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+}
+.visual-lab :focus-visible {
+  outline: 2px solid var(--iris);
+  outline-offset: 2px;
+}
