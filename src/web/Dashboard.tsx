@@ -120,13 +120,7 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
   const [invite, setInvite] = useState(inviteFromHash)
   const [hash, setHash] = useState(location.hash)
   const [panel, open] = useState<Panel | null>(
-    hash === '#study-pass'
-      ? { kind: 'study-pass' }
-      : hash === '#connections'
-        ? { kind: 'connections' }
-        : fresh && !invite && profile.role === 'student'
-          ? { kind: 'intro' }
-          : null,
+    fresh && !invite && profile.role === 'student' ? { kind: 'intro' } : null,
   )
   const [error, say] = useState('')
   const [range, setRange] = useState(14)
@@ -172,14 +166,18 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
     if (fresh) count(profile, 'setup')
     else count(profile, 'return')
     const update = () => {
+      const target = location.hash.slice(1)
+      if (target === 'study-pass' || target === 'connections') {
+        open({ kind: target })
+        history.replaceState(null, '', '/app#progress')
+      }
       setHash(location.hash)
-      if (inviteFromHash()) setInvite(inviteFromHash())
+      const token = inviteFromHash()
+      if (token) setInvite(token)
       main.current?.scrollTo(0, 0)
     }
-    if (location.hash === '#study-pass' || location.hash === '#connections') {
-      history.replaceState(null, '', '/app#progress')
-      setHash('#progress')
-    } else if (location.search) history.replaceState(null, '', '/app' + location.hash)
+    if (location.search) history.replaceState(null, '', '/app' + location.hash)
+    update()
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [fresh, profile])

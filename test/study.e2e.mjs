@@ -214,6 +214,13 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     const calendar = await readFile(await (await ics).path(), 'utf8')
     assert.match(calendar, /DTSTART;VALUE=DATE:20311107/)
     assert.ok(calendar.includes('Mock exam') && !calendar.includes(key))
+    // Setup links must also work when this tab already has the dashboard open.
+    await page.goto('/app#connections')
+    await expect(page.getByRole('heading', { name: 'AI connections' })).toBeVisible()
+    await page.goto('/app#study-pass')
+    await expect(review).toHaveValue(/Maths/)
+    await expect(page).toHaveURL(/\/app#progress$/)
+    await button('Close').click()
     await link('History').click()
     await button('Papers').click()
     await button('New paper').click()
