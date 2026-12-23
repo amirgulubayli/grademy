@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { ArrowRight, BookOpen, Check, ChevronDown, Plus, Search } from 'lucide-react'
 import { evidenceLabel, verified } from '../domain/evidence'
 import { retryPrompt } from '../domain/prompts'
-import { MODES, type Work } from '../domain/types'
+import { MODES, SIGNALS, type Work } from '../domain/types'
+import { canReflect, methodLabels, signalLabels } from '../domain/teaching'
+import { plan } from '../domain/planner'
 import { api } from './api'
 import { useStudy, save } from './study'
 import { Entry, ErrorLine, Mark, Modal, formats, stamp, useTask, minutes, count, Copy } from './ui'
 import { Papers } from './Papers'
-import { Sessions } from './Sessions'
+import { LessonMethod, Sessions } from './Sessions'
 import { VisualLab } from './Visual'
 
 const nice: Record<Work['kind'], string> = {
@@ -305,6 +307,9 @@ export function AddWork({ subjectId }: { subjectId?: string }) {
                     {
                       ...base,
                       kind: check,
+                      ...(check === 'lesson' && get('teachingMethod')
+                        ? { teachingMethod: get('teachingMethod') }
+                        : {}),
                       minutes: Number(f.get('minutes')),
                       timeKind: 'reported',
                       answer: get('answer'),
@@ -408,7 +413,7 @@ export function AddWork({ subjectId }: { subjectId?: string }) {
         )}
         <div className="fields">
           <label>
-            Method
+            Format
             <select name="mode" defaultValue={check === 'lesson' ? 'explain' : 'practice'}>
               {MODES.map((m) => (
                 <option key={m} value={m}>
@@ -424,6 +429,7 @@ export function AddWork({ subjectId }: { subjectId?: string }) {
             </label>
           )}
         </div>
+        {check === 'lesson' && <LessonMethod />}
         {check !== 'open' && (
           <label>
             Next step
@@ -484,9 +490,13 @@ export function WorkDialog({ id }: { id: string }) {
       say(
         action === 'save_checkpoint'
           ? 'Draft saved.'
-          : action === 'request_hint'
-            ? 'Hint recorded.'
-            : 'Saved in History.',
+          : action === 'reflect_on_work'
+            ? item.reflection
+              ? 'Tutor feedback saved.'
+              : 'Tutor feedback removed.'
+            : action === 'request_hint'
+              ? 'Hint recorded.'
+              : 'Saved in History.',
       )
       set(item)
       await refresh()
@@ -636,9 +646,68 @@ export function WorkDialog({ id }: { id: string }) {
               {w.marker !== 'pending' || w.status === 'review'
                 ? evidenceLabel(w)
                 : 'Saved ' + nice[w.kind].toLowerCase()}
+              {w.teachingMethod ? ' · ' + methodLabels[w.teachingMethod] : ''}
               {w.help === 'assisted' ? ' · Help used' : ''}
               {w.minutes ? ' · ' + minutes(w.minutes) + ' ' + w.timeKind : ''}
             </small>
+            {canReflect(w) && (
+              <details>
+                <summary>Tell my tutor{w.reflection && ' · ' + signalLabels[w.reflection.signal]}</summary>
+                <form
+                  key={w.version}
+                  className="stack"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const fields = new FormData(e.currentTarget)
+                    const signal = fields.get('signal')
+                    if (signal) act('reflect_on_work', { signal, step: fields.get('step') })
+                  }}
+                >
+                  <label>
+                    What would help next?
+                    <select name="signal" required defaultValue={w.reflection?.signal || ''}>
+                      <option value="" disabled>
+                        Select one
+                      </option>
+                      {SIGNALS.map((s) => (
+                        <option key={s} value={s}>
+                          {signalLabels[s]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Which step? (optional)
+                    <input
+                      name="step"
+                      maxLength={160}
+                      defaultValue={w.reflection?.step || ''}
+                      placeholder="Choosing the original price"
+                    />
+                  </label>
+                  <small>
+                    {w.reflection?.via === 'assistant' && 'Recorded by a connected assistant. '}
+                    Your connected tutors can read this. Feedback on your latest work guides the next lesson
+                    on this topic for up to 30 days. Your mark stays the same.
+                  </small>
+                  <div className="row">
+                    <button className="solid" disabled={task.busy || changed}>
+                      Save tutor feedback
+                    </button>
+                    {w.reflection && (
+                      <button
+                        type="button"
+                        className="textlink"
+                        disabled={task.busy || changed}
+                        onClick={() => act('reflect_on_work', { signal: null })}
+                      >
+                        Remove feedback
+                      </button>
+                    )}
+                  </div>
+                </form>
+              </details>
+            )}
             {w.correction && (
               <p>
                 <b>Correction · {w.correct === null ? 'Unsure' : w.correct ? 'Correct' : 'Needs work'}</b>
@@ -717,7 +786,13 @@ export function WorkDialog({ id }: { id: string }) {
               <button
                 className="outline start"
                 onClick={() =>
-                  open({ kind: 'suggestion', item: retryPrompt(course, w, data.profile.preferences.minutes) })
+                  open({
+                    kind: 'suggestion',
+                    item:
+                      plan({ ...data, subjectId: course.id, topic: w.topic }).suggestions.find(
+                        (s) => s.workId === w.id && !s.commitmentId && s.kind !== 'resume',
+                      ) ?? retryPrompt(course, w, data.profile.preferences.minutes),
+                  })
                 }
               >
                 Try a fresh question

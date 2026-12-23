@@ -24,6 +24,7 @@ test('upgrading a populated 0.1.3 schema keeps work intact and assigns no retroa
     const before = db.prepare("SELECT * FROM work WHERE id='w'").get()!
     db.exec('BEGIN IMMEDIATE')
     db.exec(read('0006_learning_evidence.sql'))
+    db.exec(read('0007_teaching_feedback.sql'))
     db.exec('COMMIT')
     const after = db.prepare("SELECT * FROM work WHERE id='w'").get()!
     for (const [key, value] of Object.entries(before)) assert.equal(after[key], value)
@@ -31,6 +32,7 @@ test('upgrading a populated 0.1.3 schema keeps work intact and assigns no retroa
       [after.key_origin, after.first_answer, after.first_at, after.related_id],
       ['legacy', '', null, null],
     )
+    assert.deepEqual([after.reflection, after.teaching_method], [null, null])
     assert.equal(db.prepare("SELECT answer FROM work WHERE id='w2'").get()?.answer, 'My saved draft')
     assert.equal(db.prepare('SELECT key_origin FROM papers').get()?.key_origin, 'legacy')
     const task = db.prepare('SELECT * FROM commitments').get()!

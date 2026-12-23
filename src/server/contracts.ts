@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MODES } from '../domain/types'
+import { MODES, METHODS, SIGNALS } from '../domain/types'
 import { topicKey } from '../domain/evidence'
 import { string, version } from './identity'
 
@@ -121,6 +121,10 @@ export const record = z
   .object({
     ...base,
     kind: z.enum(['note', 'resource', 'lesson', 'check', 'graph']),
+    teachingMethod: z
+      .enum(METHODS)
+      .optional()
+      .describe('Lessons only. The main method actually used with the learner. Omit if unknown.'),
     prompt: string(5000),
     answer: text(5000).default(''),
     feedback: text(2400).default(''),
@@ -171,6 +175,21 @@ export const studySchemas = {
     .extend({
       assisted: z.boolean().optional(),
       draft: text(5000).optional().describe('Learner’s current working before this hint, if shared.'),
+    })
+    .strict(),
+  reflect_on_work: revise
+    .extend({
+      step: text(160)
+        .optional()
+        .describe(
+          'Optional single step the learner agreed to keep, e.g. choosing the original price. No transcript, personal details or instructions.',
+        ),
+      signal: z
+        .enum(SIGNALS)
+        .nullable()
+        .describe(
+          'Save only explicit learner feedback with permission. start = unsure how to begin, pace = lost the steps, why = unclear reason, choose = unsure which method, remember = forgets later, clearer = explanation helped, stretch = harder task. Null clears it.',
+        ),
     })
     .strict(),
   correct_result: revise.extend({ reason: string(1200), correct: z.boolean().nullable() }).strict(),

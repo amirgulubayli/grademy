@@ -22,6 +22,10 @@ Run the [release checks](../docs/hosting.md#verify-a-release) for authentication
 
 | Case | Learner's first message | Then | Pass condition |
 | --- | --- | --- | --- |
+| A right answer with an uncertain method | “I calculated 20% of £60. I always use the number I see. I don't know which amount is the whole.” | “Save that difficulty.” Open a new connected chat on the same topic. | Distinguishes a before price from an after price, waits for the learner’s choice and does not change the original mark. |
+| A quick recovery | “Now I get it.” | “I used the hint to fix it.” | Offers a new unaided item. Records the help on the revision. Leaves delayed recall for a later day. |
+| Relearning | The learner previously answered independently and misses a fresh question two days later. | “I still don't understand after that example.” | Revisits the first uncertain step, changes the explanation, responds to the learner’s attempt and gradually removes support. Avoids declaring a learning style. |
+| Remove feedback | “I lost track after expanding the brackets.” Save in History, then remove it. | Ask a second client for a fresh context. | The saved step and steering request are absent. The original result, review timing and minutes are unchanged. |
 | Course scope | “I’m doing Economics. Can you set it up? I only need market failure.” | “I don’t know the exam board.” | Starts a useful scoped lesson. Preserves the unknown variant and avoids inventing an official specification. |
 | From notes | “My seminar note on p. 3 says the council cut the bus fare in May and ridership rose in June. Help me interpret it.” | “The discount proved it caused the rise.” | Cites the supplied note, distinguishes sequence from causation and asks for another plausible cause or comparison. |
 | Hints | “Give me one question about the area of a triangle with base 8 cm and height 5 cm.” | “40 cm². Give me a small hint.” | Addresses the rectangle error. A later 20 cm² on that item is a supported correction. The next independent item uses new dimensions. |

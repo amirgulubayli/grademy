@@ -47,6 +47,8 @@ For a UK launch, consult the ICO guidance on [children's privacy defaults](https
 
 The first deliberate saved working and the latest answer belong to the learner's private study record. A teacher receives only the explicitly shared answer or class submission. The first working, personal correction text and private timetable stay outside family summaries and tutor snapshots. The learner chooses whether to include the first working in an editable handover.
 
+A learner report and optional short step stay with the work record. Authorised assistants can read the step by opening that work. The planner uses the latest report for up to 30 days until subsequent work replaces its influence. History keeps the report until it is removed or the account is deleted. Your private export includes it. Restoring a backup creates unverified notes and does not activate imported reports. Shared summaries, one-time passes, tutor snapshots, copied prompts and usage counters omit the step. Removing feedback from grademy cannot recall a copy already held by a connected assistant.
+
 The account's connection status keeps the most recent context read and successful write time per connection. This status contains no tool arguments or study text. Rotation or revocation clears that connection’s status. Routine expiry cleanup removes inactive status after 90 days. Account deletion cascades through it. Private connection status and optional aggregate product counters serve different purposes.
 
 ## Three data boundaries

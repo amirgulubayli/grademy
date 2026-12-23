@@ -74,6 +74,8 @@ npm run test:worker
 git diff --check
 ```
 
+The [teaching feedback migration](../migrations/0007_teaching_feedback.sql) adds two nullable fields to work. Existing lessons stay unlabelled. Apply it before updating the service. Health checks require both fields. Rolling back the Worker leaves these optional fields in place.
+
 The [learning evidence migration](../migrations/0006_learning_evidence.sql) adds columns and connection status timestamps. Existing keys default to `legacy`. Previous marks remain stored and lose independent credit where their origin cannot be established. Apply migrations before switching the Worker. [The upgrade test](../test/upgrade.test.ts) covers an existing record and a write using the older column set.
 
 `npm run test:worker` loads the prebuilt Worker into Miniflare on loopback with disposable D1 databases. It checks the MCP clients, OAuth and browser journeys. To run one suite, append `-- sdk`, `-- oauth` or `-- browser`. Tests that manipulate the SQLite fixture directly stay in `npm test`. No provider account is needed.

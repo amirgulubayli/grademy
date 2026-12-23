@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 const { outputFiles } = await build({
   entryPoints: ['src/widget.tsx'],
   outdir: 'dist-widget',
@@ -20,3 +20,10 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 ${code('.css')}</style></head><body><div id="root" aria-live="polite">Opening your question…</div><script>${code('.js').replaceAll('</script', '<\\/script')}</script></body></html>`
 mkdirSync('src/generated', { recursive: true })
 writeFileSync('src/generated/widget.ts', 'export const widget:string=' + JSON.stringify(html) + '\n')
+// Ship the same reference in the hosted Worker, laptop server and plugin.
+// Clients without resource support still get a short decision in each plan.
+const guide = readFileSync('skills/grademy/references/teaching.md', 'utf8').replaceAll('\r\n', '\n')
+writeFileSync(
+  'src/generated/teaching.ts',
+  'export const teachingGuide:string=' + JSON.stringify(guide) + '\n',
+)

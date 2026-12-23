@@ -230,3 +230,37 @@ test('bounded batches deduplicate repeated work in a large backup', async () => 
   assert.equal(report.skipped, 1)
   assert.equal((await listStudy(b)).work.length, 497)
 })
+
+test('a private backup keeps teaching history but an import cannot manufacture feedback or comparisons', async () => {
+  const { a, b, subjectId } = await fixture()
+  const { id, version } = await change(a, 'record_study', {
+    operationId: 'lesson-first',
+    subjectId,
+    topic: 'Area',
+    title: 'Square',
+    kind: 'lesson',
+    mode: 'explain',
+    prompt: 'A single row of tiles',
+    teachingMethod: 'small-steps',
+  })
+  await change(a, 'reflect_on_work', { id, version, operationId: 'my-feedback', signal: 'remember' })
+  const data = await download(a)
+  const row = data.work.find((w) => w.id === id)!
+  assert.equal(row.teachingMethod, 'small-steps')
+  assert.equal(row.reflection?.signal, 'remember')
+  await upload(b, data, true)
+  for (const note of (await listStudy(b)).work) {
+    assert.equal(note.kind, 'note')
+    assert.equal(note.reflection, undefined)
+    assert.equal(note.teachingMethod, undefined)
+    await assert.rejects(
+      change(b, 'reflect_on_work', {
+        id: note.id,
+        version: note.version,
+        operationId: crypto.randomUUID(),
+        signal: 'clearer',
+      }),
+      { status: 409 },
+    )
+  }
+})

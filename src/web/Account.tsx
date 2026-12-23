@@ -273,6 +273,10 @@ export function Preferences() {
           <input type="checkbox" name="infer" defaultChecked={prefs.inferModes} /> Compare later independent
           answers to suggest teaching methods.
         </label>
+        <small>
+          Turning this off stops comparisons. Your own feedback still guides the next lesson. Edit or remove
+          it under History → Tell my tutor.
+        </small>
         <label className="tick">
           <input type="checkbox" name="analytics" defaultChecked={prefs.analytics} /> Contribute optional
           weekly counts of setup and practice actions.

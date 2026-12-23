@@ -44,7 +44,7 @@ export function setupFor(
         instructions +
         '\n' +
         studyMethods +
-        '\nKeep this session in chat. Finish with one editable summary I can copy to grademy including my topic, first attempt, hints, revised answer and next unanswered question. Leave out private details and solutions to the next question.',
+        '\nKeep this session in chat. Finish with one editable summary I can copy to grademy including my topic, first attempt, hints, revised answer, how we practised, any feedback I volunteered and my next unanswered question. Leave out private details and solutions to the next question.',
     }
   }
   const manual =

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowUpRight, Download } from 'lucide-react'
-import type { Subject, Work } from '../domain/types'
+import { METHODS, type Subject, type Work } from '../domain/types'
+import { methodLabels } from '../domain/teaching'
 import {
   calendarItems,
   calendarFile,
@@ -175,6 +176,22 @@ export function Sessions({ rows, subjectId }: { rows: Work[]; subjectId?: string
   )
 }
 
+export function LessonMethod() {
+  return (
+    <label>
+      How did you practise?
+      <select name="teachingMethod" defaultValue="">
+        <option value="">Optional · leave blank if unsure</option>
+        {METHODS.map((m) => (
+          <option key={m} value={m}>
+            {methodLabels[m]}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 export function Recap({ subjectId }: { subjectId?: string }) {
   const { data, open, refresh } = useStudy()
   const courses = data.subjects.filter((s) => !s.archived)
@@ -197,6 +214,7 @@ export function Recap({ subjectId }: { subjectId?: string }) {
                 kind: 'lesson',
                 subjectId: subject.id,
                 mode: 'explain',
+                ...(read('teachingMethod') && { teachingMethod: read('teachingMethod') }),
                 topic: read('topic') || subject.name,
                 title: read('source') + ' · Recap',
                 prompt: read('recap'),
@@ -253,6 +271,7 @@ export function Recap({ subjectId }: { subjectId?: string }) {
             placeholder="What did you try? What made sense?"
           />
         </label>
+        <LessonMethod />
         <label>
           Next step
           <input name="next" maxLength={1500} placeholder="An unanswered question or a topic to revisit" />

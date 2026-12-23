@@ -70,13 +70,14 @@ async function route(req: Request, env: Runtime) {
   if (path === '/health' || path === '/api/health') {
     const ok = await db
       .prepare(
-        `SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table'
-           AND name IN ('users','work','subjects','papers','shares','connection_status')`,
+        `SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table'
+           AND name IN ('users','work','subjects','papers','shares','connection_status')) +
+           (SELECT COUNT(*) FROM pragma_table_info('work') WHERE name IN ('reflection','teaching_method')) AS n`,
       )
       .first<number>('n')
     return json(
-      { service: 'grademy', version: '0.2.0', ready: ok === 6, oauth: !!oauth },
-      ok === 6 ? 200 : 503,
+      { service: 'grademy', version: '0.3.0', ready: ok === 8, oauth: !!oauth },
+      ok === 8 ? 200 : 503,
     )
   }
   if (isPost)

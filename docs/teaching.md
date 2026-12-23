@@ -36,9 +36,27 @@ A course has a learner title, goal, scope, optional awarding body, specification
 - Give a nudge before a worked solution when the learner is trying. If they directly request an explanation or answer, provide it outside an agreed assessment. Mark later work on that item as supported.
 - A first independent miss prompts a targeted explanation. Two distinct recent misses on the same concept prompt a smaller prerequisite check. A retry or duplicate delivery is never a second miss.
 - After help, issue an unseen variation. Check again later with a changed context. A later failure updates what needs review while preserving prior success.
-- Distinguish “too hard”, fatigue and dislike of a format from failure evidence. Use explicit preferences immediately. Treat inferred preferences as tentative, scoped to a subject and reversible. Offer **Use less**, **Try again** and **Forget this preference**.
+- Treat an explicit request about pace or format as guidance. The learner can change formats, turn off comparisons or remove a report in **History → Tell my tutor**.
 - Don't turn a preference into a fixed learning style. Compare outcomes on comparable, later, independent checks before favouring a representation. Silence, pace or one fast response cannot diagnose ability.
 - An interrupted lesson keeps its topic, original question, relevant variables, draft and next move. If the host cannot save, acknowledge that and give a portable handover.
+
+## How a lesson changes the next one
+
+A format describes how the material is presented. A method describes the teaching decision. Two tutors might both use a diagram. One points out the first step of a worked example. The other asks the learner to compare two diagrams that differ in one detail. Record only the method that actually took place.
+
+1. Read the chosen objective. The [decision rules](../src/domain/teaching.ts) return one first move and separate follow-ups for a difficulty, a sound response and a later visit. The AI writes the actual question using the learner’s materials. Wait after the first move.
+2. Act on feedback now. A student who says “I can calculate 20%, but which amount counts as 100%?” needs practice choosing the base. Compare £60 before a discount with £60 after a discount. Ask which quantity is known in each. If that is hard, align two labelled bars and ask them to mark the whole. If it is clear, remove the bars and change the setting.
+3. Save only with agreement. Store the actual lesson method separately from the student’s report. A private step is optional. One report can guide the next action on the same course topic. A newer completed lesson or attempt supersedes it. After 30 days the planner ignores it. Removing feedback changes neither the underlying answer nor the review clock.
+4. Revisit the idea. Even without a built-in answer key, a lesson with a recorded method gets a follow-up after 24 hours if it has no independent result. Exercises in the first hour can push this check later. A subsequent check outside the lesson consumes this reminder. Neither the reminder nor the learner’s confidence awards credit.
+5. Keep the evidence visible. A single later outcome describes that check only. If a delayed question goes wrong, try a different example. Repeated clear differences can suggest a method to try during a repair. The learner can always request another approach.
+
+See the [portable tutor guide](../skills/grademy/references/teaching.md) for examples across six fields.
+
+### Why these teaching moves
+
+The [Institute of Education Sciences practice guide](https://ies.ed.gov/ncee/wwc/PracticeGuide/1) informs our use of spaced review, worked problems interspersed with independent practice, explanatory questions and links between everyday cases and general principles. The [Education Endowment Foundation on feedback](https://educationendowmentfoundation.org.uk/education-evidence/guidance-reports/feedback) informs the immediate revision step. Its [metacognition guidance](https://educationendowmentfoundation.org.uk/education-evidence/guidance-reports/metacognition) informs the short plan, self-check and gradual removal of support.
+
+We take preferences seriously and avoid assigning a permanent learner type. The [EEF review of learning styles](https://educationendowmentfoundation.org.uk/education-evidence/teaching-learning-toolkit/learning-styles/) describes the limited evidence for such categories. The sources inform design. They do not validate these thresholds, this software or a particular AI’s teaching quality. See the [evaluation protocol](../evals/README.md) for how to test those questions.
 
 ## How the connected planner interprets a check
 
@@ -57,7 +75,9 @@ A built-in key establishes whether the final answer matches. A correct result ca
 
 The intervals start at one day and increase to three, nine, 27 and at most 28 days after qualifying checks. The rules distinguish repeat wording from a new question and require an explicit transfer task with different wording beyond the numbers. They are heuristics. They cannot establish equivalent difficulty, the learner's underlying method or lasting understanding.
 
-A format comparison needs at least three qualifying later checks in each of two modes on the same topic. Immediate practice belongs to the lesson. Only one later check within 14 days can inform each comparison. Treat the comparison as tentative and follow the learner’s preference.
+The system compares formats separately from the four ways of explaining a difficult idea (working an example, taking smaller steps, linking a concrete case to a rule or contrasting two cases). It never infers an unrecorded method. For each lesson, immediate questions in the first hour extend the exposure window. A new lesson replaces the earlier one. Only the first subsequent check can qualify, and it must start at least 24 hours after exposure, within 14 days of the lesson, on a fresh question with an independent built-in result.
+
+Comparisons use the last 90 days of qualifying checks on this course topic. Each of the two strongest alternatives needs at least three results, with a success rate gap of at least 20 percentage points. The comparison is descriptive. Difficulty, intervening practice and selection effects can all distort it. A preference overrides the suggested format. Disabling comparisons stops both format and method inference.
 
 ## From diagrams to real practice
 

@@ -5,7 +5,8 @@ import { matchesKey, normalise } from './marking'
 import { topicKey, itemKey, familyKey } from '../domain/evidence'
 import { studySchemas, type StudyAction } from './contracts'
 import { makePractice } from './practice'
-import type { Work } from '../domain/types'
+import type { Work, Reflection } from '../domain/types'
+import { canReflect } from '../domain/teaching'
 import type { z } from 'zod'
 
 type Receipt = {
@@ -207,8 +208,8 @@ async function prepareChange(
         .prepare(
           `INSERT INTO work
       (id,owner,subject_id,topic,title,kind,mode,host,created_at,updated_at,source,minutes,time_kind,help,status,
-       correct,marker,prompt,answer,feedback,choices,visual,next,answer_key,explanation,hint,key_origin,purpose,related_id)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       correct,marker,prompt,answer,feedback,choices,visual,next,answer_key,explanation,hint,key_origin,purpose,related_id,teaching_method)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         )
         .bind(
           detail.id,
@@ -240,6 +241,7 @@ async function prepareChange(
           detail.keyOrigin ?? 'none',
           detail.purpose ?? 'practice',
           detail.relatedId ?? null,
+          detail.teachingMethod ?? null,
         ),
       detail.id,
       1,
@@ -249,11 +251,12 @@ async function prepareChange(
   const { id: key, version } = body as { id: string; version: number }
   const old = await db
     .prepare(
-      'SELECT status,version,answer_key,explanation,hint,help,answer,choices,next,visual,marker,kind,key_origin,first_answer,first_help,first_at FROM work WHERE id=? AND owner=?',
+      'SELECT status,version,answer_key,explanation,hint,help,answer,choices,next,visual,marker,kind,key_origin,first_answer,first_help,first_at,reflection FROM work WHERE id=? AND owner=?',
     )
     .bind(key, owner)
     .first<{
-      status: string
+      status: Work['status']
+      reflection: string | null
       kind: Work['kind']
       key_origin: NonNullable<Work['keyOrigin']>
       first_answer: string
@@ -273,6 +276,44 @@ async function prepareChange(
   ensure(old, 404, 'Activity not found.')
   ensure(old.version === version, 409, conflict)
   const where = ' WHERE owner=? AND id=? AND version=?'
+  if (action === 'reflect_on_work') {
+    ensure(
+      canReflect({ ...old, keyOrigin: old.key_origin }),
+      409,
+      'Choose a finished lesson, question or diagram.',
+    )
+    const prior: Reflection | null = old.reflection ? JSON.parse(old.reflection) : null
+    ensure(
+      actor.client === 'web' || prior?.via !== 'learner',
+      403,
+      'Change feedback you entered yourself in History.',
+    )
+    const { signal, step } = studySchemas.reflect_on_work.parse(body)
+    ensure(
+      !step || (signal !== null && !/[\r\n]/.test(step)),
+      400,
+      'Save one short step with the feedback, or omit the step to clear it.',
+    )
+    const reflection: Reflection | null =
+      signal === null
+        ? null
+        : {
+            signal,
+            ...(step && { step }),
+            via: actor.client === 'web' ? 'learner' : 'assistant',
+            at: now,
+          }
+    // No updated_at write. Reporting a difficulty is neither a study session
+    // nor a new exposure. Receipts store no copy of a cleared response.
+    return build(
+      db
+        .prepare('UPDATE work SET reflection=?,version=version+1' + where)
+        .bind(reflection ? JSON.stringify(reflection) : null, owner, key, version),
+      key,
+      version + 1,
+      { status: old.status },
+    )
+  }
   if (action === 'correct_result') {
     ensure(actor.client === 'web', 403, 'Make corrections in History.')
     ensure(
@@ -490,6 +531,7 @@ async function newWork(
   }
   if (action === 'record_study') {
     const p = studySchemas.record_study.parse(body)
+    ensure(!p.teachingMethod || p.kind === 'lesson', 400, 'Record a teaching method only on a lesson.')
     const assessed = p.kind === 'check' && p.correct !== undefined
     ensure(!assessed || !!p.answer, 400, 'Include the answer being reviewed.')
     return {
@@ -497,6 +539,7 @@ async function newWork(
       topic: p.topic,
       title: p.title,
       kind: p.kind,
+      teachingMethod: p.teachingMethod,
       mode: p.mode,
       source: p.source || subject.source,
       minutes: p.minutes,
@@ -520,7 +563,7 @@ async function newWork(
     const recent = (
       await ctx.db
         .prepare(
-          "SELECT topic,prompt FROM work WHERE owner=? AND subject_id=? AND kind IN ('check','graph') ORDER BY updated_at DESC LIMIT 120",
+          "SELECT topic,prompt FROM work WHERE owner=? AND subject_id=? AND kind IN ('check','graph','lesson') ORDER BY updated_at DESC LIMIT 120",
         )
         .bind(ctx.user.id, subject.id)
         .all<{ topic: string; prompt: string }>()

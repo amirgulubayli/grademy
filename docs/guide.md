@@ -53,6 +53,14 @@ If your assistant is already connected to both services, **Copy transfer prompt*
 
 The dashboard refreshes when you return to it and periodically while visible. Assistants see new work when they call grademy again. It does not watch other applications or silently copy entire conversations.
 
+## Tell your tutor what you need
+
+Say “I know the formula, but I don’t know when to use it. Remember that for next time.” A connected tutor can save that request on your last completed lesson, question or diagram and try two contrasting examples. It should wait for you to choose before explaining the difference.
+
+In **History**, open the item and select **Tell my tutor**. Choose one response, optionally name the exact step and save. You can edit or remove it here. Connected assistants can read the note. The recommendation uses the latest work on that topic for up to 30 days. Feedback never changes a mark or adds study time.
+
+After a lesson in another app, use **History → Sessions → Paste a recap** and choose **How did you practise?** if you know. Check **Progress → Looking ahead** for a follow-up. When you get a fresh question, try it before asking for a hint. In the prompt view, **How we’ll practise** shows the reason for this approach.
+
 ## Sessions and deadlines
 
 The Sessions filter groups recent saves for one subject on the same local day when successive saves are at most 30 minutes apart. Time shown is the sum of the recorded minutes. Opening a chat never starts a timer. Practice papers have their own history.

@@ -1,6 +1,33 @@
 /** Times are Unix milliseconds. Calendar deadlines are ISO days in the learner's zone. */
 export const MODES = ['explain', 'visual', 'practice', 'recall', 'exam', 'teach-back', 'research'] as const
 export type Mode = (typeof MODES)[number]
+// A format is where the work happens. A teaching method describes what the
+// learner actually did in a lesson. A suggestion never fills in this field.
+export const METHODS = [
+  'probe',
+  'prerequisite',
+  'worked-example',
+  'small-steps',
+  'concrete-link',
+  'contrast',
+  'retrieval',
+  'transfer',
+  'self-explanation',
+] as const
+export type TeachingMethod = (typeof METHODS)[number]
+export const SIGNALS = ['start', 'pace', 'why', 'choose', 'remember', 'clearer', 'stretch'] as const
+export type LearnerSignal = (typeof SIGNALS)[number]
+export type Reflection = { signal: LearnerSignal; step?: string; via: 'learner' | 'assistant'; at: number }
+export type Teaching = {
+  method: TeachingMethod
+  reason: string
+  first: string
+  ifStuck: string
+  ifReady: string
+  later: string
+  observation?: string
+  fromFeedback?: boolean
+}
 export type Role = 'student' | 'parent' | 'tutor' | 'teacher'
 export type Help = 'independent' | 'assisted' | 'unknown'
 export type KeyOrigin = 'built-in' | 'assistant' | 'learner' | 'legacy' | 'imported' | 'none'
@@ -74,6 +101,8 @@ export type Work = {
   purpose?: Purpose
   relatedId?: string
   correction?: string
+  teachingMethod?: TeachingMethod
+  reflection?: Reflection
   paperDeadline?: number | null
   prompt: string
   answer: string
@@ -116,6 +145,7 @@ export type Recommendation = {
   taskTitle?: string
   needsTaskTopic?: boolean
   remainingMinutes?: number
+  teaching?: Teaching
 }
 export type Plan = {
   suggestions: Recommendation[]

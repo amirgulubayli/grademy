@@ -4,7 +4,8 @@ import { ensure, type Context } from './http'
 import { paperEvidence, releasedQuestion } from './papers'
 
 type CourseRow = Omit<Subject, 'topics' | 'archived'> & { topics: string; archived: number }
-type Row = Omit<Work, 'choices' | 'visual' | 'correct'> & {
+type Row = Omit<Work, 'choices' | 'visual' | 'correct' | 'reflection'> & {
+  reflection: string | null
   choices: string | null
   visual: string | null
   correct: number | null
@@ -13,10 +14,12 @@ export const courseFields =
   'id,name,goal,source,topics,colour,deadline,archived,created_at as createdAt,updated_at as updatedAt,version'
 // Never select keys, the worked solution or a hidden hint in a client-facing query.
 const workFields =
-  'id,subject_id as subjectId,topic,title,kind,mode,host,created_at as createdAt,updated_at as updatedAt,source,minutes,time_kind as timeKind,help,status,correct,marker,prompt,answer,feedback,version,choices,visual,next,key_origin as keyOrigin,CASE WHEN hint_shown=1 THEN hint END AS shownHint,first_answer as firstAnswer,first_help as firstHelp,first_at as firstAt,purpose,related_id as relatedId,correction'
+  'id,subject_id as subjectId,topic,title,kind,mode,host,created_at as createdAt,updated_at as updatedAt,source,minutes,time_kind as timeKind,help,status,correct,marker,prompt,answer,feedback,version,choices,visual,next,key_origin as keyOrigin,CASE WHEN hint_shown=1 THEN hint END AS shownHint,first_answer as firstAnswer,first_help as firstHelp,first_at as firstAt,purpose,related_id as relatedId,correction,teaching_method as teachingMethod,reflection'
 const asSubject = (s: CourseRow): Subject => ({ ...s, topics: JSON.parse(s.topics), archived: !!s.archived })
 const asWork = (w: Row): Work => ({
   ...w,
+  teachingMethod: w.teachingMethod ?? undefined,
+  reflection: w.reflection ? JSON.parse(w.reflection) : undefined,
   shownHint: w.shownHint || undefined,
   firstAt: w.firstAt ?? undefined,
   relatedId: w.relatedId ?? undefined,

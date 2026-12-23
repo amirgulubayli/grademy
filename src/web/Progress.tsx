@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Clock3, Plus } from 'lucide-react'
+import { methodLabels } from '../domain/teaching'
 import { stageLabel } from '../domain/learning'
 import { plan } from '../domain/planner'
 import { NotebookSteps } from './NotebookGuide'
@@ -237,8 +238,8 @@ export function Tutorial() {
         <div>
           <h3>2. Say “Go, let’s get started.”</h3>
           <p>
-            With grademy connected, your assistant can fetch your next step. It can explain, draw, quiz or ask
-            you to teach it back, using the features available in that chat.
+            Try “I can do it, but I don’t know why.” Your tutor can try a different example and check what you
+            remember later. Choose Tell my tutor in History to save or change your feedback.
           </p>
         </div>
         <div>
@@ -282,8 +283,19 @@ export function Practice({ item: p }: { item: Recommendation }) {
         {objective && objective.stage !== 'diagnose' && (
           <small>
             {stageLabel[objective.stage]}
-            {p.reason !== objective.reason ? ' · ' + objective.reason : ''}
+            {!old?.reflection && p.reason !== objective.reason ? ' · ' + objective.reason : ''}
           </small>
+        )}
+        {p.teaching && (
+          <details>
+            <summary>How we’ll practise · {methodLabels[p.teaching.method]}</summary>
+            {p.reason !== p.teaching.reason && <p>{p.teaching.reason}</p>}
+            {p.teaching.observation && <p>{p.teaching.observation}</p>}
+            <p>
+              After your turn, the tutor can give a smaller clue or try a fresh example. Use “Tell my tutor”
+              in History to change what comes next.
+            </p>
+          </details>
         )}
         {task && (
           <button

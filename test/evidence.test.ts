@@ -460,3 +460,179 @@ test('exhausting the available exercise set offers a new question in chat instea
   })
   assert.equal((await listStudy(a)).work.length, 6)
 })
+
+test('learner feedback is reversible, owned, revision safe and separate from sessions and independent evidence', async () => {
+  const { a, b, subjectId, original } = await student()
+  const { id } = await original()
+  const add = { operationId: op(), id, version: 1, signal: 'start' }
+  await assert.rejects(change(a, 'reflect_on_work', add, ai), { status: 409 })
+  const question = await getWork(a, id)
+  const saved = await change(a, 'submit_attempt', {
+    id,
+    version: 1,
+    operationId: op(),
+    help: 'independent',
+    answer: answerToSquare(question),
+    minutes: 4,
+  })
+  const snapshot = await getWork(a, id)
+  assert.ok(eligible(snapshot))
+  a.now += 2 * 86400000
+  const lesson = async () => (await workspace(a, { subjectId, topic: 'Area' })).plan
+  const before = await lesson()
+  const update = { ...add, version: saved.version, signal: 'pace' }
+  await assert.rejects(change(b, 'reflect_on_work', update, ai), { status: 404 })
+  await assert.rejects(change(a, 'reflect_on_work', { ...update, via: 'learner' }, ai))
+  await assert.rejects(change(a, 'reflect_on_work', { ...update, signal: 'raw conversation' }, ai))
+  await assert.rejects(change(a, 'reflect_on_work', { ...update, step: 'a'.repeat(161) }, ai))
+  await assert.rejects(change(a, 'reflect_on_work', { ...update, step: 'private\ntranscript' }, ai), {
+    status: 400,
+  })
+  const throughChat = await change(a, 'reflect_on_work', update, ai)
+  assert.deepEqual(await change(a, 'reflect_on_work', update, ai), throughChat)
+  assert.equal((await lesson()).suggestions[0].teaching?.method, 'small-steps')
+  const reflected = await getWork(a, id)
+  assert.deepEqual(reflected, {
+    ...snapshot,
+    version: throughChat.version,
+    reflection: { signal: 'pace', via: 'assistant', at: a.now },
+  })
+  assert.deepEqual((await lesson()).reviews, before.reviews)
+  assert.deepEqual((await lesson()).objectives, before.objectives)
+  await assert.rejects(change(a, 'reflect_on_work', { ...update, operationId: op() }), { status: 409 })
+  const own = await change(a, 'reflect_on_work', {
+    ...update,
+    version: throughChat.version,
+    signal: 'why',
+    step: 'private step · count square units',
+    operationId: op(),
+  })
+  assert.doesNotMatch(JSON.stringify(await lesson()), /private step/)
+  assert.equal((await lesson()).suggestions[0].teaching?.method, 'concrete-link')
+  const clear = { id, version: own.version, signal: null, operationId: op() }
+  await assert.rejects(change(a, 'reflect_on_work', clear, ai), { status: 403 })
+  const removed = await change(a, 'reflect_on_work', clear)
+  assert.deepEqual(await getWork(a, id), { ...snapshot, version: removed.version })
+  assert.deepEqual(await lesson(), before)
+  assert.deepEqual(await change(a, 'reflect_on_work', update, ai), throughChat)
+  assert.equal((await getWork(a, id)).reflection, undefined, 'old retry cannot resurrect deleted feedback')
+})
+
+test('a tutor can record the actual lesson method and adapt outside the built-in question bank', async () => {
+  const { a } = await student()
+  const { id: subjectId } = await change(a, 'save_course', {
+    operationId: op(),
+    name: 'Literature',
+    topics: ['Narrator reliability'],
+  })
+  const body = {
+    subjectId,
+    topic: 'Narrator reliability',
+    title: 'Voice and evidence',
+    mode: 'research',
+    kind: 'lesson',
+    teachingMethod: 'contrast',
+    prompt: 'Compare two accounts of the same event.',
+    operationId: op(),
+  }
+  await assert.rejects(change(a, 'record_study', { ...body, kind: 'note' }, ai), { status: 400 })
+  const saved = await change(a, 'record_study', body, ai)
+  assert.equal((await getWork(a, saved.id)).teachingMethod, 'contrast')
+  await change(
+    a,
+    'reflect_on_work',
+    { operationId: op(), id: saved.id, version: saved.version, signal: 'why' },
+    ai,
+  )
+  const action = (await workspace(a, { subjectId })).plan
+  assert.equal(action.suggestions[0].teaching?.method, 'concrete-link')
+  assert.equal(action.suggestions[0].stage, 'practise')
+  assert.equal(action.reviews.length, 1)
+  assert.match(action.reviews[0].reason, /No independent result/)
+  assert.equal(action.reviews[0].date, '2026-04-11')
+  assert.doesNotMatch(action.suggestions[0].prompt, /Compare two accounts|Voice and evidence/)
+})
+
+test('from an early success through forgetting to a new explanation and a later independent recovery', async () => {
+  const { a, subjectId } = await student()
+  const topic = 'Area'
+  const decision = async () => (await workspace(a, { subjectId, topic })).plan
+  const day = 86400000
+  async function lesson(method: 'worked-example' | 'small-steps') {
+    a.now += 60000
+    return change(
+      a,
+      'record_study',
+      {
+        operationId: op(),
+        subjectId,
+        topic,
+        mode: 'explain',
+        kind: 'lesson',
+        title: 'Area of squares',
+        teachingMethod: method,
+        prompt:
+          method === 'worked-example' ? 'Cover a square with tiles.' : 'Start with one row, then count rows.',
+      },
+      ai,
+    )
+  }
+  async function attempt(pass: boolean, gap: number) {
+    a.now += gap
+    const next = (await decision()).suggestions[0]
+    const { id } = await change(
+      a,
+      'start_practice',
+      { operationId: op(), subjectId, topic, relatedId: next.workId, purpose: next.purpose },
+      ai,
+    )
+    const question = await getWork(a, id)
+    a.now += 12000
+    await change(
+      a,
+      'submit_attempt',
+      {
+        operationId: op(),
+        id,
+        version: question.version,
+        answer: pass ? answerToSquare(question) : '0',
+        help: 'independent',
+      },
+      ai,
+    )
+    return getWork(a, id)
+  }
+  await lesson('worked-example')
+  const first = await attempt(true, 30000)
+  assert.equal((await decision()).objectives[0].stage, 'independent')
+  const missed = await attempt(false, day + 1000)
+  assert.equal(missed.purpose, 'recall')
+  assert.equal((await decision()).suggestions[0].teaching?.method, 'contrast')
+  assert.match((await decision()).insights[0].detail, /missed/)
+  await change(
+    a,
+    'reflect_on_work',
+    {
+      id: missed.id,
+      version: missed.version,
+      operationId: op(),
+      signal: 'pace',
+      step: 'Going from tiles in one row to the full square',
+    },
+    ai,
+  )
+  assert.equal((await decision()).suggestions[0].teaching?.method, 'small-steps')
+  await lesson('small-steps')
+  const recovery = await attempt(true, 30000)
+  assert.equal((await decision()).objectives[0].stage, 'independent')
+  const later = await attempt(true, 2 * day)
+  assert.equal(new Set([first, missed, recovery, later].map((q) => q.prompt)).size, 4)
+  const current = await decision()
+  assert.equal(current.objectives[0].stage, 'remembered')
+  assert.equal(current.suggestions[0].teaching?.method, 'transfer')
+  assert.match(current.insights[0].title, /One step at a time/)
+  assert.match(current.insights[0].detail, /2 days later.*solved/)
+  assert.equal((await getWork(a, missed.id)).correct, false)
+  assert.equal((await getWork(a, missed.id)).reflection?.signal, 'pace')
+  assert.equal(current.suggestions[0].teaching?.fromFeedback, undefined)
+})

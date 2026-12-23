@@ -67,6 +67,10 @@ test('GET is passive, only one claimant wins and the owner must confirm that acc
 
 test('family counts update independently while friend and tutor snapshots stay frozen', async () => {
   const { db, send, view, connect } = await setup()
+  await db
+    .prepare("UPDATE work SET reflection=? WHERE id='one'")
+    .bind(JSON.stringify({ signal: 'start', via: 'learner', at: 1, step: 'Secret step' }))
+    .run()
   const first = await connect('family', 'math')
   await connect('family', 'art', 'b', 'd')
   await connect('friend', 'math', 'c')
@@ -78,6 +82,7 @@ test('family counts update independently while friend and tutor snapshots stay f
   assert.match(family, /2 completed/)
   assert.doesNotMatch(family, /Secret|1\/2/)
   assert.match(JSON.stringify(await view('c')), /1 completed/)
+  assert.doesNotMatch(JSON.stringify(await view('c')), /Secret|reflection/)
   const brief = JSON.stringify(await view('d'))
   assert.match(brief, /1\/2/)
   assert.doesNotMatch(brief, /Secret/)

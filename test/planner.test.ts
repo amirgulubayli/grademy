@@ -404,3 +404,208 @@ test('a recent explanation or a hint prevents an immediate answer being labelled
   const current = plan(fixture(check(4, { correct: true }), check(2, { correct: true }), startedEarlier))
   assert.equal(current.objectives[0].stage, 'remembered')
 })
+
+test('a request changes what the tutor does next without writing a mark, minutes or a review date', () => {
+  const correct = check(0, { correct: true })
+  const before = plan(fixture(correct))
+  const methods = {
+    start: 'worked-example',
+    pace: 'small-steps',
+    why: 'concrete-link',
+    choose: 'contrast',
+    remember: 'retrieval',
+    clearer: 'probe',
+    stretch: 'transfer',
+  } as const
+  for (const signal of Object.keys(methods) as Array<keyof typeof methods>) {
+    const item = { ...correct, reflection: { signal, via: 'learner' as const, at: now } }
+    const input = fixture(item)
+    const result = plan(input)
+    const first = result.suggestions[0]
+    assert.equal(first.teaching?.method, methods[signal])
+    assert.ok(first.prompt.includes(first.teaching.first))
+    assert.ok(first.teaching.ifReady && first.teaching.ifStuck && first.teaching.later)
+    assert.doesNotMatch(first.prompt, /private-canary|reflection|learner_signal/)
+    assert.deepEqual(result.objectives, before.objectives)
+    assert.deepEqual(result.reviews, before.reviews)
+    assert.equal(result.suggestions.length, 1)
+    assert.equal(input.work[0].minutes, 5)
+  }
+})
+
+test('feedback belongs to the last event in one course topic and gives way to fresh work, including in a second chat', () => {
+  const lesson = check(2, {
+    kind: 'lesson',
+    teachingMethod: 'worked-example',
+    marker: 'pending',
+    keyOrigin: 'none',
+    correct: null,
+    reflection: { signal: 'choose', via: 'assistant', at: now - day },
+  })
+  const input = fixture(lesson, check(1, { kind: 'note' }))
+  input.subjects.push({ ...subject('econ'), topics: ['Moments'] })
+  input.subjects[0].topics.push('Mass')
+  const method = (subjectId = 'science', topic = 'Moments') =>
+    top({ ...input, subjectId, topic }).teaching?.method
+  assert.equal(method(), 'contrast')
+  assert.equal(method('science', 'Mass'), 'probe')
+  assert.equal(method('econ'), 'probe')
+  input.profile.preferences.inferModes = false
+  assert.equal(method(), 'contrast', 'explicit requests survive disabling comparisons')
+  assert.equal(
+    top({ ...input, subjectId: 'science', topic: 'Moments', now: now + 31 * day }).teaching?.method,
+    'retrieval',
+  )
+  input.work.push(check(0, { correct: true }))
+  assert.equal(method(), 'self-explanation')
+  input.work.push({ ...lesson, version: 2, reflection: { signal: 'start', via: 'learner', at: now } })
+  assert.equal(method(), 'self-explanation', 'editing older work does not make it the latest lesson')
+})
+
+test('two different misses justify a smaller prerequisite, repeating one question does not', () => {
+  const one = check(3)
+  const same = check(2, { prompt: one.prompt.toUpperCase() + '   ' })
+  assert.equal(top(fixture(one, same)).teaching?.method, 'worked-example')
+  assert.equal(top(fixture(one, same, check(1))).teaching?.method, 'prerequisite')
+  assert.equal(top(fixture(check(25), same)).teaching?.method, 'worked-example')
+  assert.equal(top(fixture(one, check(2, { correct: true }), check(1))).teaching?.method, 'worked-example')
+  assert.equal(top(fixture(one, check(2, { correct: true, help: 'assisted' }))).teaching?.method, 'probe')
+  assert.equal(top(fixture(one, check(2, { marker: 'model', keyOrigin: 'none' }))).teaching?.method, 'probe')
+})
+
+test('a later miss can change the example. Only repeated delayed evidence supports a teaching method comparison', () => {
+  const input = fixture()
+  for (let i = 0; i < 6; i++) {
+    const offset = (5 - i) * 4 + 3
+    input.work.push(
+      check(offset, {
+        kind: 'lesson',
+        mode: 'explain',
+        teachingMethod: i < 3 ? 'small-steps' : 'worked-example',
+        correct: null,
+      }),
+      check(offset - 2, { correct: i < 3 }),
+    )
+  }
+  // Interleave a fresh successful check to separate the last two misses.
+  input.work.push(check(4, { correct: true }))
+  const first = () => top(input).teaching!
+  assert.equal(first().method, 'small-steps')
+  assert.match(first().observation!, /3\/3.*0\/3.*difficulty/)
+  input.work[1].help = 'assisted'
+  assert.equal(first().observation, undefined)
+  assert.equal(first().method, 'contrast')
+  input.work[1].help = 'independent'
+  input.work[2].teachingMethod = undefined
+  assert.equal(first().observation, undefined, 'never substitute format labels for lesson methods')
+  input.work[2].teachingMethod = 'small-steps'
+  input.profile.preferences.inferModes = false
+  assert.equal(first().observation, undefined)
+  assert.equal(first().method, 'worked-example')
+  input.profile.preferences.inferModes = true
+  input.profile.preferences.preferredMode = 'visual'
+  assert.equal(first().observation, undefined)
+  assert.equal(top(input).mode, 'visual')
+  input.profile.preferences.preferredMode = undefined
+  input.profile.preferences.avoidModes = ['explain']
+  assert.equal(first().observation, undefined)
+  assert.equal(first().method, 'contrast')
+  input.profile.preferences.avoidModes = []
+  input.now += 100 * day
+  assert.equal(first().observation, undefined)
+})
+
+test('drafts, unlinked homework and an open paper never get a new lesson over the top', () => {
+  const input = fixture(
+    check(2, { reflection: { signal: 'stretch', via: 'learner', at: now } }),
+    check(0, { status: 'open' }),
+  )
+  assert.equal(top(input).kind, 'resume')
+  assert.equal(top(input).teaching, undefined)
+  input.work[1].kind = 'paper'
+  input.work[1].paperDeadline = now + day
+  assert.equal(top(input).teaching, undefined)
+  assert.doesNotMatch(top(input).prompt, /choose a method|predict|learner/)
+  input.work.pop()
+  input.commitments.push({
+    id: 'task',
+    title: 'Essay',
+    subjectId: 'science',
+    date: '2026-03-30',
+    done: false,
+    minutes: 10,
+    version: 1,
+  })
+  assert.ok(top(input).needsTaskTopic)
+  assert.equal(top(input).teaching, undefined)
+  input.commitments[0].topic = 'Moments'
+  assert.equal(top(input).teaching?.method, 'transfer')
+  assert.match(top(input).prompt, /Essay/)
+})
+
+test('a single delayed observation can be reported without declaring a learning style or making a comparison', () => {
+  const lesson = check(3, { kind: 'lesson', teachingMethod: 'contrast', correct: null })
+  const attempt = check(1, { correct: true })
+  const input = fixture(lesson, attempt)
+  const observation = () => plan(input).insights.find((s) => s.title.includes('Compare two cases'))
+  assert.match(observation()!.detail, /2 days later.*solved.*One check/)
+  assert.equal(top(input).teaching?.observation, undefined)
+  attempt.correct = false
+  assert.match(observation()!.detail, /missed/)
+  attempt.help = 'assisted'
+  assert.equal(observation(), undefined)
+  attempt.help = 'independent'
+  input.profile.preferences.inferModes = false
+  assert.equal(observation(), undefined)
+})
+
+test('a lesson without a trusted answer bank gets one delayed opportunity without awarding mastery', () => {
+  const lesson = check(2, {
+    kind: 'lesson',
+    teachingMethod: 'contrast',
+    correct: null,
+    marker: 'pending',
+    keyOrigin: 'none',
+  })
+  const rehearsal = check(2 - 1 / 48, { marker: 'model', keyOrigin: 'none', correct: true, help: 'assisted' })
+  const input = fixture(lesson, rehearsal)
+  const dueAt = rehearsal.updatedAt + day
+  assert.notEqual(top({ ...input, now: dueAt - 1 }).kind, 'review')
+  assert.equal(top({ ...input, now: dueAt }).teaching?.method, 'retrieval')
+  assert.equal(top(input).workId, rehearsal.id)
+  assert.equal(top(input).stage, 'practise')
+  input.work.push(check(0, { relatedId: rehearsal.id, marker: 'model', keyOrigin: 'none', correct: true }))
+  assert.equal(top(input).stage, 'practise')
+  assert.deepEqual(plan(input).reviews, [])
+  assert.equal(top(input).teaching?.observation, undefined)
+  assert.deepEqual(plan(fixture({ ...lesson, teachingMethod: undefined })).reviews, [])
+})
+
+test('an exact worked example cannot earn independent recall or credit a method', () => {
+  const lesson = check(3, {
+    kind: 'lesson',
+    teachingMethod: 'contrast',
+    correct: null,
+    prompt: 'Find 15% of £200.',
+  })
+  const repeated = check(1, { prompt: ' find   15% of £200. ', correct: true })
+  const current = plan(fixture(lesson, repeated))
+  assert.equal(current.objectives[0].stage, 'practise')
+  assert.deepEqual(current.reviews, [])
+  assert.deepEqual(current.insights, [])
+  assert.match(current.suggestions[0].reason, /exact question/)
+})
+
+test('three out of five vs two out of five meets the twenty point comparison threshold', () => {
+  const input = fixture()
+  for (let i = 0; i < 10; i++) {
+    const d = i * 3 + 2
+    input.work.push(
+      check(d, { kind: 'lesson', mode: i < 5 ? 'explain' : 'visual', correct: null }),
+      check(d - 1, { correct: i < 3 || (i >= 5 && i < 7) }),
+    )
+  }
+  assert.match(plan(input).insights[0].detail, /3\/5.*2\/5/)
+  input.work[1].correct = false
+  assert.deepEqual(plan(input).insights, [])
+})

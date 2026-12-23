@@ -1,4 +1,4 @@
-import type { Commitment, LearningStage, Mode, Work } from './types'
+import type { Commitment, LearningStage, Mode, TeachingMethod, Work } from './types'
 import { eligible, familyKey, isAssessment, itemKey, topicKey } from './evidence'
 
 const dayMs = 86_400_000
@@ -53,6 +53,10 @@ export function learningState(history: Work[], day: (time: number) => number) {
   for (const w of history) {
     if (w.kind === 'lesson') {
       if (stage === 'diagnose') stage = 'practise'
+      // A worked question shown in a lesson has already been seen, even
+      // when the learner never submitted an answer to that example.
+      seen.add(itemKey(w))
+      families.add(familyKey(w))
       lastExposure = w.updatedAt
     }
     if (!isAssessment(w)) continue
@@ -106,12 +110,29 @@ export function learningState(history: Work[], day: (time: number) => number) {
   const key = checks.at(-1)
   // The calendar day remains fixed after rehearsal. A new recall check only
   // becomes useful after the same elapsed gap we require for credit.
-  const reviewReadyAt = lastPass ? Math.max(lastPass.updatedAt + interval * dayMs, lastExposure + dayMs) : 0
+  // An explicitly taught lesson deserves a follow-up even when no trusted
+  // key exists. Keep a single reminder through the immediate exercises.
+  // A later attempt consumes it without conferring a mark or a longer interval.
+  const lesson = history.findLast((w) => w.kind === 'lesson')
+  const lessonReview = !!(
+    !key &&
+    lesson?.teachingMethod &&
+    (!recent ||
+      recent.updatedAt <= lesson.updatedAt ||
+      (recent.createdAt >= lesson.updatedAt && recent.createdAt - lesson.updatedAt < 3_600_000))
+  )
+  const reviewReadyAt = lastPass
+    ? Math.max(lastPass.updatedAt + interval * dayMs, lastExposure + dayMs)
+    : lessonReview
+      ? lastExposure + dayMs
+      : 0
   const reviewDay = lastPass
     ? Math.max(day(lastPass.updatedAt) + interval, day(lastPass.updatedAt + interval * dayMs))
     : key
       ? day(key.updatedAt)
-      : Infinity
+      : lessonReview
+        ? day(reviewReadyAt)
+        : Infinity
   const reason =
     recent?.help === 'assisted'
       ? 'Your last attempt used help. Try a different question unaided.'
@@ -120,20 +141,29 @@ export function learningState(history: Work[], day: (time: number) => number) {
         : repeatedItem && recent?.correct
           ? 'You have seen that exact question. Try a different one.'
           : reasons[stage]
-  return { stage, reason, reviewDay, reviewReadyAt, key, checks, recent, repeatedItem }
+  return { stage, reason, reviewDay, reviewReadyAt, key, checks, recent, repeatedItem, lessonReview }
 }
 
 // Associate one later independent question with one lesson. Immediate
 // exercises are part of the same session. Intervening lessons replace the
 // association. An assisted or ambiguous delayed test cannot earn credit.
-export function comparison(history: Work[]) {
-  const counts = new Map<Mode, { passed: number; total: number }>()
+export type LessonOutcome = {
+  mode: Mode
+  method?: TeachingMethod
+  passed: boolean
+  checkedAt: number
+  checkId: string
+  elapsedDays: number
+}
+export function lessonOutcomes(history: Work[]): LessonOutcome[] {
+  const outcomes: LessonOutcome[] = []
   const seen = new Set<string>()
   let lesson: Work | undefined
   let end = 0
   for (const w of history) {
     if (w.kind === 'lesson') {
       lesson = w
+      seen.add(itemKey(w))
       end = w.updatedAt
       continue
     }
@@ -150,19 +180,50 @@ export function comparison(history: Work[]) {
       continue
     }
     if (w.createdAt - end >= dayMs && fresh && eligible(w)) {
-      const c = counts.get(lesson.mode) ?? { passed: 0, total: 0 }
-      c.total++
-      if (w.correct) c.passed++
-      counts.set(lesson.mode, c)
+      outcomes.push({
+        mode: lesson.mode,
+        method: lesson.teachingMethod,
+        passed: !!w.correct,
+        checkedAt: w.updatedAt,
+        checkId: w.id,
+        elapsedDays: Math.floor((w.createdAt - end) / dayMs),
+      })
     }
     lesson = undefined
+  }
+  return outcomes
+}
+
+// Compare like observations only. Untagged lessons can inform the format,
+// never a guess about the teaching method the tutor actually used.
+export function compareOutcomes<K extends string>(
+  outcomes: LessonOutcome[],
+  group: (o: LessonOutcome) => K | undefined,
+) {
+  const counts = new Map<K, { passed: number; total: number }>()
+  for (const outcome of outcomes) {
+    const key = group(outcome)
+    if (!key) continue
+    const count = counts.get(key) ?? { passed: 0, total: 0 }
+    count.total++
+    if (outcome.passed) count.passed++
+    counts.set(key, count)
   }
   const rows = [...counts]
     .filter(([, n]) => n.total >= 3)
     .sort(([, a], [, b]) => b.passed / b.total - a.passed / a.total)
   if (rows.length < 2) return
-  const [[mode, a], [other, b]] = rows
-  if (a.passed / a.total - b.passed / b.total < 0.2) return
+  const [[best, a], [other, b]] = rows
+  // Integer comparison keeps a gap of exactly 20 points (e.g. 3/5 vs
+  // 2/5) from being discarded through floating-point subtraction.
+  if (5 * (a.passed * b.total - b.passed * a.total) < a.total * b.total) return
+  return { best, a, other, b }
+}
+
+export function comparison(outcomes: LessonOutcome[]) {
+  const trend = compareOutcomes(outcomes, (o) => o.mode)
+  if (!trend) return
+  const { best: mode, a, other, b } = trend
   return {
     mode,
     detail: `Later independent checks after ${mode} were ${a.passed}/${a.total}, after ${other} ${b.passed}/${b.total}. Small samples and question difficulty may explain this. You can change formats.`,

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { SIGNALS } from '../domain/types'
 import { plan } from '../domain/planner'
 import { topicKey } from '../domain/evidence'
 import { course, commitment, record, activity, subjectId } from './contracts'
@@ -35,6 +36,16 @@ const item = record.omit({ operationId: true }).extend({
   firstHelp: z.enum(['assisted', 'independent', 'unknown']).optional(),
   firstAt: time.optional(),
   correction: z.string().max(1200).default(''),
+  // Private exports preserve the original report. Restore never promotes
+  // imported notes to feedback, evidence or a method comparison.
+  reflection: z
+    .strictObject({
+      signal: z.enum(SIGNALS),
+      step: z.string().max(160).optional(),
+      via: z.enum(['assistant', 'learner']),
+      at: time,
+    })
+    .optional(),
   title: string(180),
   topic: string(160),
   host: z.string().max(512),

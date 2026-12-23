@@ -4,7 +4,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { openLocalDatabase } from '../src/server/local-db'
 import { handle } from '../src/server/app'
-import type { Workspace, Work } from '../src/domain/types'
+import type { Workspace, Work, Recommendation } from '../src/domain/types'
 
 const base = process.env.GRADEMY_TEST_ORIGIN || 'https://grademy.test'
 const db = openLocalDatabase(':memory:')
@@ -87,9 +87,17 @@ test('account, role and origin boundaries, client handover, revocation and delet
   const tools = await x.listTools()
   assert.ok(tools.tools.some((t) => t.name === 'prepare_paper'))
   assert.ok(!tools.tools.some((t) => t.name === 'correct_result'))
+  assert.ok(tools.tools.some((t) => t.name === 'reflect_on_work' && !t.annotations?.readOnlyHint))
   const apps = await x.listResources()
-  assert.equal(apps.resources[0].mimeType, 'text/html;profile=mcp-app')
-  const widget = await x.readResource({ uri: apps.resources[0].uri })
+  const practice = apps.resources.find((r) => r.mimeType === 'text/html;profile=mcp-app')
+  assert.ok(practice)
+  const guide = apps.resources.find((r) => r.uri === 'grademy://guides/teaching')
+  assert.ok(guide)
+  const resource = await viewer.readResource({ uri: guide.uri })
+  assert.ok(
+    'text' in resource.contents[0] && resource.contents[0].text.includes('Relearning in a later chat'),
+  )
+  const widget = await x.readResource({ uri: practice.uri })
   assert.ok('text' in widget.contents[0] && widget.contents[0].text.includes('Opening your question'))
   const call = async (client: Client, name: string, args: Record<string, unknown>, error = false) => {
     const result = await client.callTool({ name, arguments: args })
@@ -211,6 +219,46 @@ test('account, role and origin boundaries, client handover, revocation and delet
   assert.equal((recovered.activity as Work).shownHint, hinted.hint)
   const before = await call(y, 'get_next_action', {})
   assert.deepEqual(before.suggestions, devices.plan.suggestions)
+  const reflect = {
+    operationId: op(),
+    id: activity.id,
+    version: mark.version,
+    signal: 'choose',
+    step: 'private step · distinguishing the gradient from the value',
+  }
+  await call(viewer, 'reflect_on_work', reflect, true)
+  await setPause(true)
+  await call(x, 'reflect_on_work', reflect, true)
+  await setPause(false)
+  const feedback = await call(x, 'reflect_on_work', reflect)
+  assert.deepEqual(await call(x, 'reflect_on_work', reflect), feedback)
+  const newChat = await call(y, 'get_study_context', { subjectId, topic: activity.topic })
+  assert.equal((newChat.next as Recommendation).teaching?.method, 'contrast')
+  assert.equal((newChat.previousAttempt as Work).reflection?.via, 'assistant')
+  assert.equal((newChat.previousAttempt as Work).version, feedback.version)
+  assert.doesNotMatch(JSON.stringify(newChat), /private step/)
+  assert.equal((newChat.previousAttempt as { reflection: { hasStep: boolean } }).reflection.hasStep, true)
+  assert.equal(
+    ((await call(y, 'get_work', { id: activity.id })).activity as Work).reflection?.step,
+    reflect.step,
+  )
+  assert.deepEqual((newChat.next as Recommendation).teaching, (await c.study()).plan.suggestions[0].teaching)
+  assert.doesNotMatch(
+    String((await call(y, 'get_study_brief', { subjectId })).markdown),
+    /choose|contrast|reflection|private step/,
+  )
+  const fromHistory = await c.request('/api/study/reflect_on_work', {
+    ...reflect,
+    version: feedback.version,
+    operationId: op(),
+    signal: 'pace',
+  })
+  const handoff = await call(x, 'get_study_context', { subjectId, topic: activity.topic })
+  assert.equal((handoff.next as Recommendation).teaching?.method, 'small-steps')
+  const remove = { id: activity.id, operationId: op(), signal: null, version: fromHistory.version }
+  await call(x, 'reflect_on_work', remove, true)
+  await c.request('/api/study/reflect_on_work', remove)
+  assert.deepEqual((await call(y, 'get_next_action', {})).suggestions, before.suggestions)
   // A second assistant may read a released item and link a new attempt. Before
   // submission the timer is visible, but the question and key stay on the paper.
   const paper = await call(x, 'prepare_paper', {
@@ -241,6 +289,11 @@ test('account, role and origin boundaries, client handover, revocation and delet
   const during = await call(y, 'get_study_context', { subjectId })
   assert.equal((during.activeTimer as { open: string }).open, base + '/app#papers/' + summaryId)
   assert.doesNotMatch(JSON.stringify(during), /five rows|3 tiles|Area/)
+  assert.equal(during.next, null)
+  assert.deepEqual(
+    (await call(y, 'get_next_action', { subjectId, topic: 'Differentiation' })).suggestions,
+    [],
+  )
   assert.deepEqual((await call(y, 'find_work', { query: 'tiles' })).items, [])
   await a.request(path + '/submit', { version: active.version, current: 0, flags: [false], answers: ['8'] })
   await b.request('/api/work?id=' + item, undefined, 404)

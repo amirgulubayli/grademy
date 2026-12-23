@@ -52,6 +52,8 @@ Choose **Streamable HTTP** with OAuth and dynamic client registration. Ask the a
 
 [The planner](src/domain/planner.ts) looks at unfinished work, time available, deadlines, mistakes and delayed recall. For a worksheet due tomorrow, it can suggest a short check on the step that needed a hint. Select a topic in Subjects to change direction.
 
+Say “I can do it, but I don’t know why.” Your tutor can change one detail in a familiar example and ask you to predict the effect. Save that request in **History → Tell my tutor** or ask your connected tutor to remember it. [How a lesson changes the next one](docs/teaching.md#how-a-lesson-changes-the-next-one) explains the teaching methods, privacy controls and evidence limits.
+
 The [built-in question bank](src/server/practice.ts) covers 32 topics in 11 subjects. After an unaided answer, a fresh check on a later day tests recall. A different setting then checks whether the learner can apply the idea. Your AI can create other questions and full practice papers. Its marking stays provisional. [Run the teaching checks](evals/README.md).
 
 ![Progress showing suggested practice, time available and reasons for each suggestion](docs/images/progress.png)

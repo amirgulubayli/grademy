@@ -7,7 +7,8 @@ import {
   verified,
   needsRepair,
 } from './evidence'
-import { comparison, learningState, taskTopic } from './learning'
+import { comparison, learningState, lessonOutcomes, taskTopic } from './learning'
+import { currentReflection, distinctMisses, teach, methodLabels } from './teaching'
 import type { Mode, Plan, PlanInput, Recommendation, Work } from './types'
 import { practicePrompt } from './prompts'
 
@@ -115,6 +116,7 @@ export function plan(input: PlanInput): Plan {
         stage,
         reason: stageReason,
         repeatedItem,
+        lessonReview,
       } = learningState(history, day)
       const identity = objectiveId(subjectId, topic)
       const syntheticTopic = topic === subject.name && !topicsForTasks.includes(topic)
@@ -132,22 +134,45 @@ export function plan(input: PlanInput): Plan {
           reason: stageReason,
           evidenceId: (recent ?? history.at(-1))?.id,
         })
-      const trend = prefs.inferModes ? comparison(history) : undefined
+      const outcomes = prefs.inferModes
+        ? lessonOutcomes(history).filter(
+            (o) => now - o.checkedAt <= 90 * dayMs && !prefs.avoidModes.includes(o.mode),
+          )
+        : []
+      const trend = comparison(outcomes)
+      const report = currentReflection(history, now)
+      const requestMode: Mode | undefined = report
+        ? report.signal === 'remember'
+          ? 'recall'
+          : report.signal === 'start' || report.signal === 'pace' || report.signal === 'why'
+            ? 'explain'
+            : 'practice'
+        : undefined
+      const latestOutcome = outcomes.at(-1)
+      if (latestOutcome?.method && latestOutcome.checkId === history.at(-1)?.id && !prefs.preferredMode) {
+        const days = latestOutcome.elapsedDays
+        result.insights.push({
+          subjectId,
+          title: `${topic} · ${methodLabels[latestOutcome.method]}`,
+          detail: `${days === 1 ? 'One day' : days + ' days'} later, you ${latestOutcome.passed ? 'solved' : 'missed'} a fresh question without help. One check can’t tell us which method works best.`,
+        })
+      }
       if (trend && !prefs.preferredMode && !prefs.avoidModes.includes(trend.mode))
         result.insights.push({ subjectId, title: `Try ${trend.mode} for ${topic}`, detail: trend.detail })
       const overdue = today - reviewDay
       const waitingForRecall = overdue >= 0 && now < reviewReadyAt && stage === 'independent' && !pressure
-      if (key)
+      if (key || lessonReview)
         result.reviews.push({
           subjectId,
           topic,
           date: iso(reviewDay),
-          reason: key.correct ? 'Try a fresh question after a gap.' : 'Revisit the missed step.',
+          reason: lessonReview
+            ? 'Follow up on your lesson with a new question. No independent result yet.'
+            : key?.correct
+              ? 'Try a fresh question after a gap.'
+              : 'Revisit the missed step.',
         })
-      const repeated =
-        key?.correct === false &&
-        checks.at(-2)?.correct === false &&
-        today - day(checks.at(-2)!.updatedAt) <= 14
+      const repeated = distinctMisses(checks, now)
       if (repeated)
         result.insights.push({
           subjectId,
@@ -168,7 +193,7 @@ export function plan(input: PlanInput): Plan {
         const format =
           paper && kind === 'resume'
             ? 'exam'
-            : [prefs.preferredMode, trend?.mode, mode, ...MODES].find(
+            : [prefs.preferredMode, kind === 'resume' ? mode : requestMode, trend?.mode, mode, ...MODES].find(
                 (m) => m && !prefs.avoidModes.includes(m),
               )
         if (!format) return
@@ -217,10 +242,32 @@ export function plan(input: PlanInput): Plan {
           ...(evidence && { workId: evidence.id }),
           ...(date && { due: date }),
         }
-        const item = { ...base, prompt: practicePrompt(subject, base, !!repeated, !!paper) }
+        const teaching = teach(base, history, now, prefs, outcomes, repeated)
+        if (teaching) {
+          base.teaching = teaching
+          const latest = history.at(-1)
+          if (latest?.kind === 'lesson') base.workId = latest.id
+          if (report && !assignment) {
+            base.workId = history.at(-1)!.id
+            base.title = methodLabels[teaching.method] + ' · ' + topic
+            base.reason = teaching.reason
+          }
+          if (report)
+            base.purpose =
+              teaching.method === 'transfer'
+                ? 'transfer'
+                : teaching.method === 'retrieval' && kind === 'review'
+                  ? 'recall'
+                  : 'practice'
+        }
+        const item = { ...base, prompt: practicePrompt(subject, base, repeated, !!paper) }
+        const requestedHelp = report && report.signal !== 'clearer' && report.signal !== 'stretch'
         options.push({
           item,
-          score: priority + importance + neglect,
+          score:
+            (requestedHelp && !assignment && kind !== 'resume' ? Math.max(45, priority) : priority) +
+            importance +
+            neglect,
           age: assignment ? -days : Number.isFinite(overdue) ? overdue : -Infinity,
         })
       }
@@ -297,7 +344,7 @@ export function plan(input: PlanInput): Plan {
             : 'Your next recall check is due today.',
           'recall',
           42 + Math.min(24, overdue),
-          key,
+          key ?? history.at(-1),
         )
       } else if (recent && (!marked(recent) || repeatedItem)) {
         add('practice', `Try ${topic} unaided`, stageReason, 'practice', 38, recent)
@@ -336,6 +383,7 @@ export function plan(input: PlanInput): Plan {
         )
       }
       if (
+        !report &&
         topics.size === 1 &&
         stage !== 'applied' &&
         !waitingForRecall &&

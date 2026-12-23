@@ -494,6 +494,12 @@ export function Policy({ path }: { path: string }) {
           working alongside your latest answer. Use a nickname. We store public passkey details and a one-way
           check for your sign-in key. We don’t need an email address or a password for your AI account.
         </p>
+        <p>
+          You can save how you practised, what helped and a short step you found difficult. Connected
+          assistants can read this feedback. Change or remove it in History under Tell my tutor. Turn off
+          comparisons of later results in Teaching preferences. Your feedback stays out of study passes,
+          sharing summaries and usage counts.
+        </p>
         <h2>Your choices</h2>
         <p>
           Connected assistants can read your saved study record and, when authorised, write study work. They
