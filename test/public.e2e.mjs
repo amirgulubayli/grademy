@@ -4,6 +4,31 @@ import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { fits, openBrowser, visit } from './browser-kit.mjs'
 
+test('A first visit and setup still work when the optional session check fails', async (t) => {
+  const browser = await openBrowser(t)
+  const { context, page, link, button, errors } = await visit(browser, 390, 844)
+  try {
+    await page.route('**/api/auth/session', (route) =>
+      route.fulfill({ status: 403, json: { error: 'Gateway unavailable' } }),
+    )
+    const failedSession = () =>
+      page.waitForResponse(
+        (res) => new URL(res.url()).pathname === '/api/auth/session' && res.status() === 403,
+      )
+    await Promise.all([failedSession(), page.goto('/')])
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Studying with AI')
+    await expect(link('Sign in')).toBeVisible()
+    await Promise.all([failedSession(), link('Get Started').click()])
+    await button('Claude').click()
+    await expect(button('Claude')).toHaveAttribute('aria-pressed', 'true')
+    await button('View prompt').click()
+    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/get_study_context/)
+    assert.deepEqual(errors, [])
+  } finally {
+    await context.close()
+  }
+})
+
 test('Landing, interactive teaching, sample progress, recall and notebook setup', async (t) => {
   const browser = await openBrowser(t)
   const { context, page, button, link, errors } = await visit(browser)

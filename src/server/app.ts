@@ -202,9 +202,14 @@ export async function handle(req: Request, env: Runtime): Promise<Response> {
       response = json({ error: 'We could not confirm this request. Refresh and try again.' }, 500)
     }
   }
+  return secureResponse(req, response)
+}
+
+export function secureResponse(req: Request, response: Response) {
+  const url = new URL(req.url)
   const headers = new Headers(response.headers)
   for (const [name, value] of Object.entries(securityHeaders)) headers.set(name, value)
-  if (!new URL(req.url).pathname.startsWith('/assets/')) headers.set('Cache-Control', 'private, no-store')
-  if (env.origin.startsWith('https:')) headers.set('Strict-Transport-Security', 'max-age=31536000')
+  if (!url.pathname.startsWith('/assets/')) headers.set('Cache-Control', 'private, no-store')
+  if (url.protocol === 'https:') headers.set('Strict-Transport-Security', 'max-age=31536000')
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }

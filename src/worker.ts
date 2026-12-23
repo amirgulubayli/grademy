@@ -1,6 +1,6 @@
-import { handle } from './server/app'
+import { handle, secureResponse } from './server/app'
 import { oauth } from './server/oauth'
-import { edgeRequest, gatewayError, type TrustedEdge } from './server/edge'
+import { edgeRequest, gatewayError, publicAssetRequest, type TrustedEdge } from './server/edge'
 
 declare const __GRADEMY_EDGE__: TrustedEdge | undefined
 
@@ -8,6 +8,8 @@ type Env = { DB: D1Database; ASSETS: Fetcher }
 
 export default {
   async fetch(incoming: Request, env: Env, execution: ExecutionContext) {
+    const asset = publicAssetRequest(incoming)
+    if (asset) return secureResponse(asset, await env.ASSETS.fetch(asset))
     const edge = await edgeRequest(incoming, __GRADEMY_EDGE__)
     if (!edge) return gatewayError(incoming)
     const req = edge.request

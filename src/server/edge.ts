@@ -4,6 +4,33 @@ import { json } from './http'
 
 export type TrustedEdge = { origin: string; digest: string }
 
+const publicPage = /^\/(?:(?:setup|privacy|terms|support)\/?)?$/
+const publicFile =
+  /^\/(?:assets\/[\w-]+\.(?:js|css)|[\w-]+\.(?:svg|woff2)|(?:percentages|notices)\.txt|grademy\.zip)$/
+
+// These routes only read the published bundle. Build a fresh request so that
+// no account, gateway or query data is passed to the static file store.
+export function publicAssetRequest(request: Request) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null
+  const url = new URL(request.url)
+  if (publicPage.test(url.pathname)) url.pathname = '/'
+  else if (!publicFile.test(url.pathname)) return null
+  url.search = ''
+  const headers = new Headers()
+  for (const name of [
+    'Accept',
+    'Accept-Encoding',
+    'If-None-Match',
+    'If-Modified-Since',
+    'Range',
+    'If-Range',
+  ]) {
+    const value = request.headers.get(name)
+    if (value !== null) headers.set(name, value)
+  }
+  return new Request(url, { method: request.method, headers })
+}
+
 // The visitor is only a rate-limit key. Parse socket addresses without counting
 // each source port separately. Never infer a port from the end of a bare IPv6 IP.
 function visitorKey(value: string | null) {

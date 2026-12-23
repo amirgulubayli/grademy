@@ -1,7 +1,82 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { edgeRequest, gatewayError } from '../src/server/edge'
+import { edgeRequest, gatewayError, publicAssetRequest } from '../src/server/edge'
+import { secureResponse } from '../src/server/app'
 import { random, digest } from '../src/server/identity'
+
+test('The landing page and setup bundle need no session or gateway identity', async () => {
+  const origin = 'https://original.example'
+  for (const path of ['/', '/setup?ai=Claude', '/privacy', '/support/', '/terms', '/?code=private']) {
+    const req = new Request(origin + path, {
+      headers: {
+        Accept: 'text/html',
+        Cookie: 'session=private',
+        Authorization: 'Bearer private',
+        'X-Grademy-Edge': 'invalid',
+        'X-Grademy-Visitor': 'unknown',
+        'X-Forwarded-Host': 'wrong.example',
+      },
+    })
+    assert.equal(await edgeRequest(req), null)
+    const page = publicAssetRequest(req)
+    assert.ok(page)
+    assert.equal(page.url, origin + '/')
+    assert.deepEqual([...page.headers], [['accept', 'text/html']])
+    const response = secureResponse(page, new Response('public'))
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+    assert.equal(response.headers.get('X-Frame-Options'), 'DENY')
+    assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer')
+    assert.ok(response.headers.has('Content-Security-Policy'))
+    assert.ok(response.headers.has('Strict-Transport-Security'))
+  }
+  for (const path of [
+    '/assets/index-x_12.js',
+    '/assets/index-a82.css',
+    '/grademy.svg',
+    '/nunito.woff2',
+    '/percentages.txt',
+    '/grademy.zip',
+    '/notices.txt',
+  ]) {
+    const asset = publicAssetRequest(
+      new Request(origin + path + '?cache=1', {
+        method: 'HEAD',
+        headers: { 'If-None-Match': '"etag"', Cookie: 'private' },
+      }),
+    )
+    assert.equal(asset?.method, 'HEAD')
+    assert.equal(asset.url, origin + path)
+    assert.deepEqual([...asset.headers], [['if-none-match', '"etag"']])
+  }
+})
+
+test('Public delivery excludes protected routes, arbitrary files and writes', () => {
+  for (const path of [
+    '/app',
+    '/authorize',
+    '/api/auth/session',
+    '/api/workspace',
+    '/api/health',
+    '/api/export',
+    '/mcp',
+    '/mcp/',
+    '/.well-known/oauth-authorization-server',
+    '/oauth/token',
+    '/health',
+    '/assets/../app',
+    '/assets/other/file.js',
+    '/assets/script.js.map',
+    '/setup/app',
+    '/unknown',
+  ]) {
+    assert.equal(publicAssetRequest(new Request('https://original.example' + path)), null, path)
+  }
+  for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS']) {
+    for (const path of ['/', '/setup', '/assets/index.js']) {
+      assert.equal(publicAssetRequest(new Request('https://original.example' + path, { method })), null)
+    }
+  }
+})
 
 test('A direct request keeps its original host, and forwarded headers alone do not change identity', async () => {
   const request = new Request('https://original.example/api/health', {
