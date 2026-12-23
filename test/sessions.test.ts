@@ -1,3 +1,5 @@
+import { studySummary } from '../src/domain/routine'
+import type { Profile } from '../src/domain/types'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Subject, Work, Commitment } from '../src/domain/types'
@@ -125,4 +127,57 @@ test('All-day iCalendar files preserve local days, omit completed tasks, escape 
   )
   assert.doesNotMatch(file, /private|mailto|ATTENDEE/)
   assert.throws(() => calendarFile([{ title: 'Unknown', date: '2027-02-29' }], base))
+})
+test('The private routine is scoped by course and objective with no inflated estimates, drafts or task details', () => {
+  const task = {
+    id: 'a',
+    subjectId: subject.id,
+    topic: 'Moments',
+    title: 'private task',
+    minutes: 10,
+    done: false,
+    version: 1,
+  }
+  const input = {
+    profile: { timezone: 'Pacific/Auckland' } as Profile,
+    now: base + 8 * 3600000,
+    topic: '  MOMENTS',
+    subjectId: subject.id,
+    subjects: [subject, { ...subject, id: 'archived', archived: true }],
+    work: [
+      record(0, { minutes: 10 }),
+      record(2, { minutes: 5 }),
+      record(75, { minutes: 8 }),
+      record(200, { help: 'independent', minutes: 22 }),
+      record(240, { minutes: 90, timeKind: 'estimated' }),
+      record(241, { status: 'open', minutes: 100 }),
+      record(242, { minutes: 100, keyOrigin: 'imported' }),
+      record(245, { subjectId: 'archived', minutes: 100 }),
+      record(244, { topic: 'Charges', minutes: 100 }),
+      record(500, { minutes: 100 }),
+      record(-7 * 24 * 60, { minutes: 25 }),
+      record(310, { kind: 'paper', paperId: 'p', timeKind: 'timed', minutes: 19, help: 'unknown' }),
+    ],
+    commitments: [
+      { ...task, date: '2026-04-01' },
+      { ...task, date: '2026-04-02' },
+      { ...task, date: '2026-04-08' },
+      { ...task, date: '2026-04-09' },
+      { ...task, date: '2026-04-06', done: true },
+      { ...task, date: '2026-04-05', topic: 'Charges' },
+      { ...task, date: '2026-04-05', subjectId: 'archived' },
+    ],
+  }
+  const s = studySummary(input)
+  assert.equal(s.through, '2026-04-02')
+  assert.equal(s.activeDays, 2)
+  assert.equal(s.previousActiveDays, 1)
+  assert.equal(s.reportedSessions, 3)
+  assert.equal(s.medianReportedMinutes, 15)
+  assert.deepEqual(s.minutes, { timed: 19, reported: 45, estimated: 90 })
+  assert.deepEqual(s.checks, { total: 6, assisted: 4, independent: 1, independentCorrect: 1, unverified: 1 })
+  assert.deepEqual(s.tasks, { open: 4, overdue: 1, dueInNextSevenDays: 2, plannedMinutesDue: 20 })
+  assert.equal(studySummary({ ...input, work: input.work.slice(0, 3) }).medianReportedMinutes, null)
+  assert.equal(studySummary({ ...input, work: [], topic: undefined, subjectId: undefined }).tasks.open, 5)
+  assert.doesNotMatch(JSON.stringify(s), /private|Moments|Charges|Physics|desktop/i)
 })

@@ -1,16 +1,45 @@
 export const descriptions = {
-  friend: 'Friend · snapshot of completed check count',
-  family: 'Family · live counts for one subject, including future checks',
-  tutor: 'Teacher or tutor · one completed check and a suggested next step',
+  friend: 'Friend · a snapshot of completed checks',
+  family: 'Family · live check counts for one subject',
+  tutor: 'Teacher or tutor · one question and your answer',
   class: 'Class · all assignments and your own submissions and feedback',
 }
 export type Scope = keyof typeof descriptions
+export type FamilyWeek = {
+  activeDays: number
+  checks: number
+  reported: number
+  estimated: number
+  due: number
+}
+export type Invitation = {
+  scope: Scope
+  weekly: boolean
+  expires: number
+  claimUntil: number
+}
+export const invitationRole = {
+  friend: 'student',
+  class: 'student',
+  family: 'parent',
+  tutor: 'teacher',
+} as const
+
+// Just a label for matching requests in conversation. It never grants access.
+export function requestReference(id: string) {
+  const value = id.replaceAll('-', '').slice(-8).toUpperCase()
+  return value.slice(0, 4) + ' ' + value.slice(4)
+}
 export type Link = {
+  familyGroup?: string
+  week: FamilyWeek | null
+  weekly: number
   id: string
   scope: Scope
   mine: number
   person: string | null
   claimant: string | null
+  reference: string | null
   approved: number
   expires: number
   claimUntil: number
@@ -29,4 +58,10 @@ export type Submission = {
   feedback: string | null
   name: string
 }
-export type SharingData = { links: Link[]; rooms: Room[]; tasks: Assignment[]; submissions: Submission[] }
+export type SharingData = {
+  asOf: number
+  links: Link[]
+  rooms: Room[]
+  tasks: Assignment[]
+  submissions: Submission[]
+}

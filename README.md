@@ -48,6 +48,12 @@ Choose **Streamable HTTP** with OAuth and dynamic client registration. Ask the a
 
 **No connector available?** Copy a subject summary, or [create a one-time pass](https://grademy.io/app#study-pass) for a client that can send an HTTPS POST. The pass shares only the reviewed summary, once, within ten minutes. Bring the recap back to **History → Sessions**. A recap is saved as a lesson and never counts as a verified mark.
 
+## What carries over between chats
+
+Connected assistants read the same account when you ask to continue. They can save selected work with permission. The **cloud icon** shows when the dashboard checked and when a study action last succeeded. It checks every 15 seconds while visible. [How to sync a session](docs/guide.md) covers read-only access, pausing saves and using a recap.
+
+**Overview** shows study habits and upcoming work from saved records. [Invite another adult](docs/guide.md#share-with-another-adult) to a single subject, compare the request reference and approve them. Family links start with check counts. Weekly totals are optional. Friends receive a snapshot. Teachers and tutors see individually selected answers or classroom work.
+
 ## How the next question is chosen
 
 [The planner](src/domain/planner.ts) looks at unfinished work, time available, deadlines, mistakes and delayed recall. For a worksheet due tomorrow, it can suggest a short check on the step that needed a hint. Select a topic in Subjects to change direction.

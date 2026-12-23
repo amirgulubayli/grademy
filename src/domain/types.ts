@@ -161,6 +161,7 @@ export type Plan = {
   reviews: { subjectId: string; topic: string; date: string; reason: string }[]
 }
 export type Workspace = {
+  sync?: import('./sync').SyncStatus
   profile: Profile
   subjects: Subject[]
   commitments: Commitment[]

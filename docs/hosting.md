@@ -74,6 +74,8 @@ npm run test:worker
 git diff --check
 ```
 
+Apply the [study sync migration](../migrations/0008_study_sync.sql) before deploying 0.4.0. It adds one last-update row per active account on the first new study save and two fields for sharing. Existing family links default to counts only. The health check requires the table and both columns. The preceding Worker tolerates these additions. A rollback to 0.3.0 hides weekly views and will not advance the study cursor. Reload the dashboard after restoring the newer Worker.
+
 The [teaching feedback migration](../migrations/0007_teaching_feedback.sql) adds two nullable fields to work. Existing lessons stay unlabelled. Apply it before updating the service. Health checks require both fields. Rolling back the Worker leaves these optional fields in place.
 
 The [learning evidence migration](../migrations/0006_learning_evidence.sql) adds columns and connection status timestamps. Existing keys default to `legacy`. Previous marks remain stored and lose independent credit where their origin cannot be established. Apply migrations before switching the Worker. [The upgrade test](../test/upgrade.test.ts) covers an existing record and a write using the older column set.

@@ -478,6 +478,26 @@ test('Progress follows an overdue assignment, a linked topic and a confirmed cou
     assert.equal(after.commitments[0].minutes, 6)
     assert.equal(after.plan.suggestions[0].needsTaskTopic, true)
     await fits(page, 'course update')
+    // An open form must not overwrite another device's change to save permissions.
+    await button('Account and settings').click()
+    await button(/Teaching preferences/).click()
+    await page.getByLabel('Instructions for connected tutors').fill('Keep my draft visible.')
+    const { id: owner, ...profile } = after.profile
+    await api('/api/profile', {
+      ...profile,
+      preferences: { ...profile.preferences, minutes: 45, pauseSaves: true },
+    })
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByRole('alert')).toContainText('preferences changed')
+    await expect(button('Save preferences')).toBeDisabled()
+    await expect(page.getByLabel('Instructions for connected tutors')).toHaveValue('Keep my draft visible.')
+    await button('Close').click()
+    await link('Progress').click()
+    await expect(page.getByLabel('Study time available')).toHaveValue('45')
+    await expect(page.getByText(/AI saves are paused/)).toBeVisible()
+    await button('Sync status').click()
+    await expect(page.getByRole('dialog')).toContainText('Assistant saves are paused')
+    await expect(button('Copy end-of-session prompt')).toHaveCount(0)
     assert.deepEqual(errors, [])
   } finally {
     await cleanup()

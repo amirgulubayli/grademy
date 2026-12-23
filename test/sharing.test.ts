@@ -1,3 +1,6 @@
+import { syncStatus } from '../src/server/sync'
+import { inspectInvitation } from '../src/server/sharing'
+import type { FamilyWeek } from '../src/domain/sharing'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { openLocalDatabase } from '../src/server/local-db'
@@ -36,7 +39,8 @@ async function setup() {
   async function connect(scope: Scope, target: string, guest = 'b', owner = 'a') {
     const { id, token } = await invite(scope, target, owner)
     await send(guest, { action: 'claim', token })
-    await send(owner, { action: 'approve', id, claimant: guest })
+    const claimant = (await view(owner)).links.find((g) => g.id === id)!.claimant
+    await send(owner, { action: 'approve', id, claimant })
     return id
   }
   return { db, send, view, invite, connect }
@@ -51,10 +55,13 @@ test('GET is passive, only one claimant wins and the owner must confirm that acc
   await assert.rejects(send('a', claim), ApiError)
   const race = await Promise.allSettled([send('b', claim), send('c', claim)])
   assert.equal(race.filter((r) => r.status === 'fulfilled').length, 1)
-  const guest = (await view('a')).links[0].claimant!
+  const request = (await view('a')).links[0]
+  const guest = race[0].status === 'fulfilled' ? 'b' : 'c'
+  assert.notEqual(request.claimant, guest)
+  assert.equal(request.reference, (await view(guest)).links[0].reference)
   const other = guest === 'b' ? 'c' : 'b'
   assert.doesNotMatch(JSON.stringify(await view(guest)), /Alice|Math/)
-  const approval = { action: 'approve', id, claimant: guest }
+  const approval = { action: 'approve', id, claimant: request.claimant }
   await assert.rejects(send(other, approval), ApiError)
   await assert.rejects(send('a', { ...approval, claimant: other }), ApiError)
   await send('a', approval)
@@ -146,4 +153,86 @@ test('class isolation, deliberate submissions, reviewed revisions, withdrawal an
   await send('a', { action: 'archive', id: room })
   assert.deepEqual((await view('c')).links, [])
   assert.deepEqual((await view('c')).tasks, [])
+})
+test('A family week is optional, private until approval, live and bound to an exact recipient preview', async () => {
+  const { db, send, view, connect } = await setup()
+  const day = 86400000
+  const now = Date.parse('2026-03-14T18:00:00Z')
+  const status = (user: string, at = now) =>
+    syncStatus({ db, origin: 'https://example.org', now: at, user: { id: user, version: 1 } as Profile })
+  const second = now - day
+  await db.exec(`UPDATE work SET updated_at=${now},time_kind='reported',minutes=12 WHERE id='one';
+    UPDATE work SET updated_at=${now},time_kind='estimated',minutes=100 WHERE id='two';
+    INSERT INTO work(id,owner,subject_id,topic,title,kind,status,minutes,updated_at,time_kind)
+    VALUES('lesson','a','math','Hidden','Secret lesson','lesson','completed',8,${second},'estimated'),
+    ('note','a','math','Hidden','Secret note','note','completed',90,${now},'reported'),
+    ('past','a','math','Hidden','Past lesson','lesson','completed',70,${now - 7 * day},'reported'),
+    ('other','a','geo','Hidden','Other subject','lesson','completed',60,${now},'reported');
+    INSERT INTO commitments(id,owner,subject_id,title,date,minutes,done) VALUES
+    ('task','a','math','Secret task','2026-03-14',30,0),('later','a','math','Hidden','2026-03-21',30,0),
+    ('done','a','math','Done','2026-03-15',30,1),('other-task','a','geo','Private','2026-03-16',30,0);`)
+  const selection = { scope: 'family', target: 'math', weekly: true }
+  const preview = () =>
+    send<{ week: FamilyWeek; detail: string }>('a', { action: 'preview', ...selection }, now)
+  const details = await preview()
+  assert.deepEqual(details.week, { activeDays: 2, checks: 1, reported: 12, estimated: 8, due: 1 })
+  await assert.rejects(send('a', { action: 'preview', ...selection, scope: 'friend' }, now), ApiError)
+  const invite = { action: 'invite', ...selection, ...details, days: 7 }
+  await assert.rejects(send('a', { ...invite, week: undefined }, now), ApiError)
+  await db.exec("UPDATE commitments SET done=1 WHERE id='task'")
+  await assert.rejects(send('a', invite, now), ApiError)
+  const { token, id } = await send<{ token: string; id: string }>(
+    'a',
+    { ...invite, ...(await preview()) },
+    now,
+  )
+  const info = await inspectInvitation(db, { token }, now)
+  assert.deepEqual(await info.json(), {
+    scope: 'family',
+    weekly: true,
+    expires: now + 7 * day,
+    claimUntil: now + day,
+  })
+  assert.equal((await status('a')).awaitingApproval, 0)
+  await send('b', { action: 'claim', token }, now)
+  await assert.rejects(inspectInvitation(db, { token }, now), ApiError)
+  assert.equal((await status('a')).awaitingApproval, 1)
+  assert.equal((await status('a', now + day)).awaitingApproval, 0)
+  assert.equal((await status('b')).awaitingApproval, 0)
+  const request = (await view('b', now)).links[0]
+  assert.equal(request.week, null)
+  assert.equal(request.detail, null)
+  assert.equal(request.person, null)
+  assert.equal(request.familyGroup, undefined)
+  const { claimant, reference } = (await view('a', now)).links[0]
+  assert.ok(reference && reference === request.reference)
+  assert.notEqual(claimant, 'b')
+  await assert.rejects(send('a', { action: 'approve', id, claimant: reference }, now), ApiError)
+  await send('a', { action: 'approve', id, claimant }, now)
+  assert.equal((await status('a')).awaitingApproval, 0)
+  const family = await view('b', now)
+  assert.deepEqual(family.links[0].week, { ...details.week, due: 0 })
+  assert.doesNotMatch(JSON.stringify(family), /Secret|Hidden|1\/2|Half|Other|Private|familyOwner|"task"/)
+  assert.equal(family.links[0].familyGroup, id)
+  await db.exec("UPDATE work SET minutes=27 WHERE id='one'")
+  assert.equal((await view('b', now)).links[0].week?.reported, 27)
+  assert.equal((await view('b', now + 6 * day)).links[0].week?.estimated, 0)
+  await send('a', { action: 'revoke', id }, now)
+  assert.deepEqual((await view('b', now)).links, [])
+  await connect('family', 'math')
+  assert.equal((await view('b')).links[0].week, null)
+})
+
+test('A family can distinguish two learners with the same name without an account ID', async () => {
+  const { db, view, connect } = await setup()
+  await db.exec("UPDATE users SET name='Alex' WHERE id IN ('a','d')")
+  await connect('family', 'math')
+  await connect('family', 'geo')
+  await connect('family', 'art', 'b', 'd')
+  const [art, geo, math] = (await view('b')).links
+  assert.equal(art.person, geo.person)
+  assert.equal(geo.familyGroup, math.familyGroup)
+  assert.notEqual(art.familyGroup, geo.familyGroup)
+  assert.equal(art.familyGroup, art.id)
+  assert.equal(geo.familyGroup, geo.id)
 })

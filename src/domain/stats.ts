@@ -56,7 +56,7 @@ export function report(work: Work[], end: number, range: number, timezone: strin
         .slice(0, 10)
       const rows = (buckets.get(date) || []).filter((w) => !subject || subject === w.subjectId)
       const daily = aggregate(rows)
-      if (daily.time || daily.checks || rows.some((w) => w.kind === 'lesson')) active++
+      if (daily.time || daily.checks || rows.some((w) => w.kind === 'lesson' && w.status !== 'open')) active++
       return { date, rows, active, ...daily }
     })
     return { data, active, ...aggregate(data.flatMap((d) => d.rows)) }

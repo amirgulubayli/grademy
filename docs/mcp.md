@@ -54,6 +54,12 @@ One pass is active per learner for up to ten minutes. Redeeming it consumes it a
 
 Use one new `operationId` for each change and reuse it only when retrying the same change. Refresh an item before editing a stale version. The [connected tutor reference](../skills/grademy/references/connected.md) explains the handover and the [automated journey](../test/journey.test.ts) exercises different clients.
 
+## Staying in sync
+
+Read `get_study_context` on a new or resumed chat and before replanning. Re-read after an approved save. Other clients may have changed the record. Use the returned `canSave` flag, current versions, a unique operation ID for each change and the same ID for a retry. Only a successful write receipt confirms persistence. Prompt copies and open conversations generate no study records. A successful read does not subscribe the assistant to later changes.
+
+The private `studySummary` covers the last seven local days, active days in the previous seven, timed, reported and estimated minutes, check outcomes and current open, overdue and upcoming tasks. It follows the subject and topic filter, covers active courses only and omits task titles, answers and sharing information. The companion `commitments` list supplies task details for the selected course. `medianReportedMinutes` requires three fully reported sessions. `limitedHistory` flags a large record where older activity may be incomplete. Use the learner’s current time budget first. During a timed paper the summary is withheld.
+
 ## Adaptive teaching
 
 `get_study_context` and `get_next_action` return a short teaching decision on each new, mapped recommendation. Use `next.teaching.first` for one turn, wait and choose `ifStuck` or `ifReady` based on the answer. Save only the actual method used. `later` describes the follow-up. A draft resumes in place. If `activeTimer` is present, return the paper link and wait for submission. A client that supports MCP resources can also read `grademy://guides/teaching` for the [full teaching examples](../skills/grademy/references/teaching.md).

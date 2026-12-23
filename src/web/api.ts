@@ -10,6 +10,26 @@ export class RequestError extends Error {
     super(message)
   }
 }
+// Wake other tabs without putting study data, names or account IDs in the message.
+export function listenForChanges(check: () => void) {
+  try {
+    const channel = new BroadcastChannel('grademy-refresh')
+    channel.onmessage = () => check()
+    return () => channel.close()
+  } catch {
+    // Browsers without storage access still check on a timer and on focus.
+    return () => {}
+  }
+}
+function notifyTabs() {
+  try {
+    const channel = new BroadcastChannel('grademy-refresh')
+    channel.postMessage('refresh')
+    channel.close()
+  } catch {
+    // A blocked channel must never change the outcome of a save.
+  }
+}
 export async function api<T = unknown>(
   path: string,
   data?: unknown,
@@ -25,6 +45,11 @@ export async function api<T = unknown>(
     },
     credentials: 'same-origin',
     cache: 'no-store',
+    ...((path === '/api/sync' || path === '/api/sharing' || path === '/api/workspace') &&
+    method === 'GET' &&
+    typeof AbortSignal.timeout === 'function'
+      ? { signal: AbortSignal.timeout(20000) }
+      : {}),
     body: data === undefined ? undefined : JSON.stringify(data),
   })
   const value = (await response.json().catch(() => null)) as { error?: string } | null
@@ -33,5 +58,13 @@ export async function api<T = unknown>(
       response.status,
       value?.error || 'That change could not be saved. Please try again.',
     )
+  if (method === 'POST' && /^\/api\/(study\/|profile$|papers|import$|sharing$)/.test(path)) {
+    const input = data as { action?: string; confirm?: boolean } | undefined
+    if (
+      (path !== '/api/import' || input?.confirm) &&
+      (path !== '/api/sharing' || !['preview', 'inspect'].includes(input?.action || ''))
+    )
+      notifyTabs()
+  }
   return value as T
 }

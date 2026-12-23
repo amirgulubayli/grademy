@@ -332,6 +332,11 @@ export function Subjects({ id }: { id?: string }) {
         <button className="textlink" onClick={setup}>
           AI workspace prompt
         </button>
+        {!s.archived && (
+          <a className="textlink" href={'#sharing/' + s.id}>
+            Share progress
+          </a>
+        )}
       </div>
       <Summary subject={s} items={items} />
       <section className="stack divided">

@@ -4,7 +4,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { expect } from '@playwright/test'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { origin, openBrowser, visit } from './browser-kit.mjs'
+import { origin, openBrowser, visit, fits } from './browser-kit.mjs'
 
 test('An SDK host opens the served widget and records a draft, help and an answer', async (t) => {
   const browser = await openBrowser(t)
@@ -23,6 +23,45 @@ test('An SDK host opens the served widget and records a draft, help and an answe
         requestInit: { headers: { Authorization: 'Bearer ' + key } },
       }),
     )
+    // Use an actual SDK write while a separate dashboard surface stays open.
+    // No reload, shared JS store or manual focus change may be needed.
+    await page.goto('/app#overview')
+    await expect(page.locator('.routine')).toContainText('0 tasks due')
+    const changed = await client.callTool({
+      name: 'save_commitment',
+      arguments: {
+        operationId: crypto.randomUUID(),
+        subjectId,
+        topic: 'Differentiation',
+        title: 'Practice for a quiz',
+        date: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+        minutes: 18,
+      },
+    })
+    assert.ok(!changed.isError)
+    await expect(page.locator('.routine')).toContainText('1 task due in the next 7 days · 18m planned', {
+      timeout: 30000,
+    })
+    await page.getByRole('button', { name: 'Sync status' }).click()
+    await expect(page.getByRole('dialog')).toContainText('Task · Connected assistant')
+    await fits(page, 'sync panel')
+    if (process.env.GRADEMY_CAPTURE === '1')
+      await page.screenshot({ path: 'test-results/sync-panel.png', animations: 'disabled' })
+    await page.getByRole('button', { name: 'Copy end-of-session prompt' }).click()
+    const prompt = await page.evaluate(() => navigator.clipboard.readText())
+    assert.match(prompt, /approval/)
+    assert.ok(!prompt.includes(key) && !prompt.includes(subjectId))
+    await page.getByRole('button', { name: 'Check now' }).click()
+    await expect(page.getByRole('button', { name: 'Check now' })).toBeEnabled()
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    const interrupted = origin + '/api/sync'
+    await page.route(interrupted, (r) => r.abort('internetdisconnected'))
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByText(/Couldn’t check for updates/)).toBeVisible()
+    await expect(page.locator('.routine')).toContainText('1 task due')
+    await page.unroute(interrupted)
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect(page.getByText(/Couldn’t check for updates/)).toHaveCount(0)
     const result = await client.callTool({
       name: 'start_practice',
       arguments: { subjectId, topic: 'Differentiation', operationId: crypto.randomUUID() },

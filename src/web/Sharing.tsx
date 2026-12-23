@@ -1,22 +1,32 @@
+import { InvitationReview, WeekTotals, FamilyView } from './Invitation'
+import { requestReference, type FamilyWeek } from '../domain/sharing'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Copy, RefreshCw, Share2 } from 'lucide-react'
 import type { Workspace } from '../domain/types'
 import { descriptions, type Scope, type SharingData } from '../domain/sharing'
-import { api } from './api'
+import { api, listenForChanges } from './api'
 import { save } from './study'
 import { topicKey } from '../domain/evidence'
 import './sharing.css'
 
-type Props = { workspace: Workspace; refresh: () => Promise<void>; invite?: string; view: string }
+type Props = {
+  workspace: Workspace
+  refresh: () => Promise<void>
+  invite?: string
+  view: string
+  subjectId?: string
+  pendingCount?: number
+}
 const path = '/api/sharing'
-const date = (ms: number) => new Date(ms).toLocaleString()
+const date = (ms: number) =>
+  new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Please try again.')
 
 export function Sharing(props: Props) {
   return <SharingPanel key={props.workspace.profile.id} {...props} />
 }
 
-function SharingPanel({ workspace, invite, view, refresh }: Props) {
+function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCount }: Props) {
   const role = workspace.profile.role
   const teaching = role === 'teacher' || role === 'tutor'
   const sharing = view === 'sharing'
@@ -27,11 +37,18 @@ function SharingPanel({ workspace, invite, view, refresh }: Props) {
   const [data, setData] = useState<SharingData>()
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
-  const [scope, setScope] = useState<Scope>(teaching ? 'class' : 'friend')
-  const [target, setTarget] = useState('')
+  const [scope, setScope] = useState<Scope>(!subjectId && teaching ? 'class' : 'friend')
+  const [target, setTarget] = useState(
+    workspace.subjects.find((s) => s.id === subjectId && !s.archived)?.id || '',
+  )
+  const [weekly, setWeekly] = useState(false)
+  const [week, setWeek] = useState<FamilyWeek | null>(null)
+  const [offline, setOffline] = useState('')
+  const [showInvite, setShowInvite] = useState(false)
   const [days, setDays] = useState(7)
   const [detail, setDetail] = useState('')
-  const [claimed, setClaimed] = useState('')
+  const [claimed, setClaimed] = useState(false)
+  useEffect(() => setClaimed(false), [invite])
   const [link, setLink] = useState<{ id: string; url: string }>()
   const generation = useRef(0)
   const load = useCallback(async () => {
@@ -39,51 +56,104 @@ function SharingPanel({ workspace, invite, view, refresh }: Props) {
     try {
       const next = await api<SharingData & { account: string }>(path)
       if (next.account !== workspace.profile.id) throw new Error('Account changed. Reload before sharing.')
-      if (request === generation.current) setData(next)
+      if (request === generation.current) {
+        setData(next)
+        setOffline('')
+        setLink((current) =>
+          current && next.links.some((g) => g.id === current.id && !g.claimant) ? current : undefined,
+        )
+      }
     } catch (e) {
       if (request === generation.current) {
         setData(undefined)
-        setNotice(message(e))
+        setOffline(message(e))
       }
     }
   }, [workspace.profile.id])
+  const waiting = data?.links.some((g) => !g.approved) ?? false
   useEffect(() => {
     void load()
-    window.addEventListener('focus', load)
-    const timer = setInterval(() => {
+  }, [load, pendingCount])
+  useEffect(() => {
+    const visible = () => {
       if (!document.hidden) void load()
-    }, 30000)
-    return () => {
-      window.removeEventListener('focus', load)
-      clearInterval(timer)
     }
-  }, [load])
+    const unavailable = () => {
+      generation.current++
+      setData(undefined)
+      setOffline('You’re offline. Reconnect to check access.')
+    }
+    const stop = listenForChanges(visible)
+    window.addEventListener('focus', visible)
+    window.addEventListener('online', visible)
+    window.addEventListener('offline', unavailable)
+    document.addEventListener('visibilitychange', visible)
+    const timer = setInterval(visible, waiting ? 5000 : 15000)
+    return () => {
+      stop()
+      clearInterval(timer)
+      window.removeEventListener('focus', visible)
+      window.removeEventListener('online', visible)
+      window.removeEventListener('offline', unavailable)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }, [load, waiting])
+  useEffect(() => {
+    if (!data?.links.length) return
+    const until = Math.min(
+      ...data.links.map((g) => (g.approved ? g.expires : Math.min(g.expires, g.claimUntil))),
+    )
+    const remaining = until - data.asOf
+    if (remaining > 86400000) return
+    const timer = setTimeout(
+      () => {
+        generation.current++
+        setData(undefined)
+        void load()
+      },
+      Math.max(0, remaining),
+    )
+    return () => clearTimeout(timer)
+  }, [data, load])
   async function act(body: Record<string, unknown>, form?: HTMLFormElement) {
     setBusy(true)
     setNotice('')
     try {
-      const result = await api<{ id: string; token: string; detail: string }>(path, {
+      const result = await api<{ id: string; token: string; detail: string; week: FamilyWeek | null }>(path, {
         ...body,
         actor: workspace.profile.id,
       })
       if (body.action === 'preview') {
         setDetail(result.detail)
+        setWeek(result.week)
         return
       }
       if (body.action === 'invite') {
         setLink({ id: result.id, url: location.origin + '/app#invite=' + encodeURIComponent(result.token) })
         setDetail('')
+        setWeekly(false)
+        setWeek(null)
       }
       if (body.action === 'claim') {
-        setClaimed(invite || '')
+        setClaimed(true)
         location.replace('/app#sharing')
       }
       form?.reset()
       setNotice(
-        body.action === 'claim' ? 'Waiting for approval. Confirm your account ID with the sender.' : 'Saved.',
+        body.action === 'claim'
+          ? ''
+          : body.action === 'approve'
+            ? 'Access approved.'
+            : body.action === 'revoke'
+              ? 'Access removed.'
+              : body.action === 'invite'
+                ? ''
+                : 'Saved.',
       )
       await load()
+      if (body.action === 'revoke' || body.action === 'approve') void refresh().catch(() => {})
     } catch (e) {
+      if (body.action === 'invite') setDetail('')
       setNotice(message(e))
     } finally {
       setBusy(false)
@@ -228,6 +298,11 @@ function SharingPanel({ workspace, invite, view, refresh }: Props) {
       )
     })
   }
+  const incoming = invite !== undefined && !claimed
+  const requests = data?.links.filter((g) => !g.approved && (g.claimant || !g.mine)) ?? []
+  const others = data?.links.filter((g) => !requests.includes(g)) ?? []
+  const canInvite =
+    !incoming && (showInvite || !!subjectId || (role !== 'parent' && !requests.some((g) => !g.mine)))
   const shared = (data?.links || []).filter(
     (g) => !g.mine && g.approved && g.scope === (family ? 'family' : 'tutor'),
   )
@@ -250,9 +325,10 @@ function SharingPanel({ workspace, invite, view, refresh }: Props) {
           <RefreshCw size={15} /> Refresh
         </button>
       </header>
-      {!data && !notice && <p>Checking access…</p>}
+      {!data && !offline && <p>Checking access…</p>}
+      {offline && <p role="alert">{offline}</p>}
       <p role="status">{notice}</p>
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy || !!offline}>
         {!classes && !sharing && data && (
           <>
             {shared.length === 0 ? (
@@ -268,6 +344,8 @@ function SharingPanel({ workspace, invite, view, refresh }: Props) {
                   Manage invitations →
                 </a>
               </section>
+            ) : family ? (
+              <FamilyView links={shared} summary={summary} />
             ) : (
               <>
                 {shared.map((g) => {
@@ -278,27 +356,18 @@ function SharingPanel({ workspace, invite, view, refresh }: Props) {
                       <p>
                         {summary ? course : g.person} · Access ends {date(g.expires)}
                       </p>
-                      {family ? (
-                        <>
-                          <p className="sh-text">{rest.join('\n')}</p>
-                          {!summary && (
-                            <p>Ask which step felt easier this time and what they want to practise next.</p>
-                          )}
-                        </>
-                      ) : (
-                        <details>
-                          <summary>{rest[0]} · Review answer and suggest a next step</summary>
-                          <p className="sh-text">{rest.join('\n')}</p>
-                          {g.suggestion && <p className="sh-text">Last suggestion · {g.suggestion}</p>}
-                          <form onSubmit={submit({ action: 'suggest', id: g.id })}>
-                            <label>
-                              Next step for {g.person}
-                              <textarea name="text" maxLength={8000} required />
-                            </label>
-                            <button>{g.suggestion ? 'Replace suggestion' : 'Share suggestion'}</button>
-                          </form>
-                        </details>
-                      )}
+                      <details>
+                        <summary>{rest[0]} · Review answer and suggest a next step</summary>
+                        <p className="sh-text">{rest.join('\n')}</p>
+                        {g.suggestion && <p className="sh-text">Last suggestion · {g.suggestion}</p>}
+                        <form onSubmit={submit({ action: 'suggest', id: g.id })}>
+                          <label>
+                            Next step for {g.person}
+                            <textarea name="text" maxLength={8000} required />
+                          </label>
+                          <button>{g.suggestion ? 'Replace suggestion' : 'Share suggestion'}</button>
+                        </form>
+                      </details>
                     </section>
                   )
                 })}
@@ -308,165 +377,221 @@ function SharingPanel({ workspace, invite, view, refresh }: Props) {
         )}
         {sharing && (
           <>
-            {invite && invite !== claimed && (
-              <section>
-                <h3>Accept an invitation</h3>
-                <p>
-                  The sender will see your name and account ID for approval. For classes, the teacher sees
-                  only responses you submit. Leaving or archiving removes submissions and feedback.
-                </p>
-                <button onClick={() => void act({ action: 'claim', token: invite })}>
-                  Request access as {workspace.profile.name}
-                </button>
-              </section>
+            {invite === '' && (
+              <p role="alert">
+                This invitation is incomplete. Ask the sender for a new link.{' '}
+                <a href="#sharing">Back to Sharing</a>
+              </p>
             )}
-            {(data?.links.some((g) => !g.mine && !g.approved) || invite) && (
-              <section>
-                <p>Confirm your account ID with the sender in a separate conversation.</p>
-                <code>{workspace.profile.id}</code>
-                <button
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(workspace.profile.id)
-                      setNotice('Account ID copied.')
-                    } catch {
-                      setNotice('Select and copy your account ID.')
-                    }
-                  }}
-                >
-                  Copy account ID
-                </button>
-              </section>
+            {incoming && invite && (
+              <InvitationReview
+                token={invite}
+                name={workspace.profile.name}
+                claim={() => void act({ action: 'claim', token: invite })}
+              />
             )}
-            <section>
-              <h3>Invite someone</h3>
-              <div className="sh-row">
-                <label>
-                  What to share
-                  <select
-                    value={scope}
-                    onChange={(e) => {
-                      setScope(e.target.value as Scope)
-                      setTarget('')
-                      setDetail('')
-                    }}
-                  >
-                    {Object.entries(descriptions)
-                      .filter(([key]) => key !== 'class' || teaching || rooms.length)
-                      .map(([key, text]) => (
-                        <option value={key} key={key}>
-                          {text}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <label>
-                  {scope === 'class' ? 'Class' : scope === 'tutor' ? 'Completed check' : 'Subject'}
-                  <select
-                    value={target}
-                    onChange={(e) => {
-                      setTarget(e.target.value)
-                      setDetail('')
-                    }}
-                  >
-                    <option value="">Choose one</option>
-                    {choices.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Access from today
-                  <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-                    {[1, 7, 30].map((n) => (
-                      <option key={n} value={n}>
-                        {n} day{n === 1 ? '' : 's'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              {!choices.length ? (
+            {requests.map((g) => (
+              <section key={g.id} className="sh-request">
+                <h2>{g.mine ? g.person + ' requested access' : 'Waiting for approval'}</h2>
                 <p>
-                  {scope === 'class'
-                    ? 'Create a class in Classes first.'
-                    : scope === 'tutor'
-                      ? 'Complete a check to share one.'
-                      : 'Add a subject to get started.'}
+                  {g.mine
+                    ? 'Ask them for their reference directly. Approve only if it matches.'
+                    : 'Tell the sender this reference in your usual conversation so they can approve you.'}
                 </p>
-              ) : (
-                <button disabled={!target} onClick={() => void act({ action: 'preview', scope, target })}>
-                  Preview as recipient
-                </button>
-              )}
-              {detail && (
-                <div>
-                  <h4>
-                    {workspace.profile.name} · {descriptions[scope]}
-                  </h4>
-                  <p className="sh-text">{detail}</p>
-                  <p>
-                    {scope === 'class'
-                      ? 'Includes existing and future assignments. '
-                      : scope === 'family'
-                        ? 'Counts cover all completed checks, including new ones. '
-                        : ''}
-                    Private drafts, notes and other subjects stay hidden. People may keep copies. Claim and
-                    approve within 24 hours.
-                  </p>
+                <code className="sh-reference">{requestReference(g.reference || g.id)}</code>
+                <p>
+                  {descriptions[g.scope]}
+                  {g.weekly ? ' with weekly totals' : ''}
+                </p>
+                {g.detail && <p className="sh-text">{g.detail}</p>}
+                {g.week && <WeekTotals week={g.week} />}
+                <p>
+                  <small>
+                    Approve by {date(g.claimUntil)} · Ends {date(g.expires)}
+                  </small>
+                </p>
+                {g.mine ? (
                   <button
                     className="sh-primary"
-                    onClick={() => void act({ action: 'invite', scope, target, days, detail })}
+                    onClick={() => void act({ action: 'approve', id: g.id, claimant: g.claimant })}
                   >
-                    Create one-use link
+                    Approve {g.person}
                   </button>
-                </div>
-              )}
-              {link && activeLink && (
-                <div>
+                ) : null}
+                <button onClick={() => void act({ action: 'revoke', id: g.id })}>
+                  {g.mine ? 'Decline request' : 'Withdraw request'}
+                </button>
+              </section>
+            ))}
+            {!incoming && !canInvite && <button onClick={() => setShowInvite(true)}>Invite someone</button>}
+            {canInvite && (
+              <section>
+                <h3>Invite someone</h3>
+                <p>Choose one item, check what they’ll see, then send a private link.</p>
+                <div className="sh-row">
                   <label>
-                    Invitation for {activeLink.detail?.split('\n')[0]}
-                    <input readOnly value={link.url} onFocus={(e) => e.target.select()} />
+                    What to share
+                    <select
+                      value={scope}
+                      onChange={(e) => {
+                        setScope(e.target.value as Scope)
+                        setWeekly(false)
+                        setTarget(
+                          ['friend', 'family'].includes(e.target.value) &&
+                            workspace.subjects.some((s) => s.id === target && !s.archived)
+                            ? target
+                            : '',
+                        )
+                        setDetail('')
+                      }}
+                    >
+                      {Object.entries(descriptions)
+                        .filter(([key]) => key !== 'class' || teaching || rooms.length)
+                        .map(([key, text]) => (
+                          <option value={key} key={key}>
+                            {text}
+                          </option>
+                        ))}
+                    </select>
                   </label>
-                  {typeof navigator.share === 'function' && (
+                  <label>
+                    {scope === 'class' ? 'Class' : scope === 'tutor' ? 'Completed check' : 'Subject'}
+                    <select
+                      value={target}
+                      onChange={(e) => {
+                        setTarget(e.target.value)
+                        setDetail('')
+                      }}
+                    >
+                      <option value="">Choose one</option>
+                      {choices.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Access from today
+                    <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                      {[1, 7, 30].map((n) => (
+                        <option key={n} value={n}>
+                          {n} day{n === 1 ? '' : 's'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                {scope === 'family' && (
+                  <div className="sh-options">
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={weekly}
+                        onChange={(e) => {
+                          setWeekly(e.target.checked)
+                          setDetail('')
+                          setWeek(null)
+                        }}
+                      />
+                      Include weekly activity and upcoming task counts
+                    </label>
+                    <p>
+                      For this subject only. Includes active days, completed checks, reported and estimated
+                      lesson and check time. Task names and answers stay private.
+                    </p>
+                  </div>
+                )}
+                {!choices.length ? (
+                  <p>
+                    {scope === 'class'
+                      ? 'Create a class in Classes first.'
+                      : scope === 'tutor'
+                        ? 'Complete a check to share one.'
+                        : 'Add a subject to get started.'}
+                  </p>
+                ) : (
+                  <button
+                    disabled={!target || !choices.some((c) => c.id === target)}
+                    onClick={() => void act({ action: 'preview', scope, target, weekly })}
+                  >
+                    Preview as recipient
+                  </button>
+                )}
+                {detail && (
+                  <div>
+                    <h4>
+                      {workspace.profile.name} · {descriptions[scope]}
+                    </h4>
+                    <p className="sh-text">{detail}</p>
+                    {week && <WeekTotals week={week} />}
+                    <p>
+                      {scope === 'class'
+                        ? 'Includes existing and future assignments. '
+                        : scope === 'family'
+                          ? 'Counts cover all completed checks, including new ones. '
+                          : ''}
+                      Private drafts, notes and other subjects stay hidden. People may keep copies. Claim and
+                      approve within 24 hours.
+                    </p>
                     <button
+                      className="sh-primary"
                       onClick={() =>
-                        void navigator
-                          .share({
-                            url: link.url,
-                            title: 'grademy invitation',
-                            text:
-                              activeLink.scope === 'class'
-                                ? 'Join my class on grademy.'
-                                : 'I’ve invited you to follow my progress on grademy.',
-                          })
-                          .catch(() => setNotice('Sharing cancelled. You can copy the link.'))
+                        void act({ action: 'invite', scope, target, days, detail, weekly, week })
                       }
                     >
-                      <Share2 size={15} /> Share
+                      Create one-use link
                     </button>
-                  )}
-                  <button
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(link.url)
-                        setNotice('Link copied.')
-                      } catch {
-                        setNotice('Select and copy the link above.')
-                      }
-                    }}
-                  >
-                    <Copy size={15} /> Copy link
-                  </button>
-                </div>
-              )}
-            </section>
-            {data?.links.length ? (
+                  </div>
+                )}
+                {link && activeLink && (
+                  <div>
+                    <p>
+                      Send this link to one person. Once they request access, compare the reference and
+                      approve them here within 24 hours. The link is only shown on this screen.
+                    </p>
+                    <label>
+                      Invitation for {activeLink.detail?.split('\n')[0]}
+                      <input readOnly value={link.url} onFocus={(e) => e.target.select()} />
+                    </label>
+                    {typeof navigator.share === 'function' && (
+                      <button
+                        onClick={() =>
+                          void navigator
+                            .share({
+                              url: link.url,
+                              title: 'grademy invitation',
+                              text:
+                                activeLink.scope === 'class'
+                                  ? 'Join my class on grademy.'
+                                  : 'I’ve invited you to follow my progress on grademy.',
+                            })
+                            .catch(() => setNotice('Sharing cancelled. You can copy the link.'))
+                        }
+                      >
+                        <Share2 size={15} /> Share
+                      </button>
+                    )}
+                    <button
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(link.url)
+                          setNotice('Link copied.')
+                        } catch {
+                          setNotice('Select and copy the link above.')
+                        }
+                      }}
+                    >
+                      <Copy size={15} /> Copy link
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+            {others.length ? (
               <section>
                 <h3>People and access</h3>
-                {data.links.map((g) => (
+                {others.map((g) => (
                   <article key={g.id}>
                     <h4>{g.person || (g.mine ? 'Unclaimed invitation' : 'Waiting for approval')}</h4>
                     <p>
@@ -478,17 +603,16 @@ function SharingPanel({ workspace, invite, view, refresh }: Props) {
                       </p>
                     )}
                     {g.detail && <p className="sh-text">{g.detail}</p>}
-                    {!!g.mine && !g.approved && g.claimant && (
-                      <>
-                        <p>
-                          Verify this ID with the person directly before approving <code>{g.claimant}</code>
-                        </p>
-                        <button
-                          onClick={() => void act({ action: 'approve', id: g.id, claimant: g.claimant })}
-                        >
-                          Approve {g.person}
-                        </button>
-                      </>
+                    {g.week && <WeekTotals week={g.week} />}
+                    {!!g.approved && !g.mine && role === 'parent' && g.scope === 'family' && (
+                      <a className="textlink" href="#family">
+                        Open Family →
+                      </a>
+                    )}
+                    {!!g.approved && !g.mine && teaching && g.scope === 'tutor' && (
+                      <a className="textlink" href="#learners">
+                        Open Learners →
+                      </a>
                     )}
                     <button
                       onClick={() => {

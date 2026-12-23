@@ -193,7 +193,7 @@ export function StudyStory() {
           </p>
           <p>
             <strong>Family</strong>
-            <span>Updated counts for one subject.</span>
+            <span>One subject’s check counts, with optional weekly totals.</span>
           </p>
           <p>
             <strong>Teachers &amp; tutors</strong>

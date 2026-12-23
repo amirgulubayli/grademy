@@ -138,7 +138,10 @@ export function Account() {
 }
 export function Preferences() {
   const { data, open, refresh } = useStudy()
-  const p = data.profile
+  // Keep the version the form was opened against. A background refresh
+  // must never silently rebase older inputs over a privacy change elsewhere.
+  const [p] = useState(data.profile)
+  const stale = p.version !== data.profile.version
   const [prefs, edit] = useState(p.preferences)
   const { busy, error, run } = useTask()
   return (
@@ -288,7 +291,13 @@ export function Preferences() {
           </a>
         </small>
         <ErrorLine message={error} />
-        <button disabled={busy} className="solid">
+        {stale && (
+          <p role="alert">
+            Your preferences changed on another device. Copy any edits you want to keep, then close and reopen
+            this form.
+          </p>
+        )}
+        <button disabled={busy || stale} className="solid">
           Save preferences
         </button>
       </form>

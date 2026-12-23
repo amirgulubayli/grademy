@@ -1,3 +1,4 @@
+import { studyUpdate } from './sync'
 import { z } from 'zod'
 import { SIGNALS } from '../domain/types'
 import { plan } from '../domain/planner'
@@ -327,7 +328,8 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
         work,
       ),
     ]
-    if (statements.length) await ctx.db.batch(statements)
+    if (statements.length)
+      await ctx.db.batch([...statements, studyUpdate(ctx, 'import', 'dashboard', 'import')])
   }
   return json({
     confirmed: input.confirm,

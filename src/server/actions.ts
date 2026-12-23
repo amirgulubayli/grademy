@@ -1,3 +1,4 @@
+import { studyUpdate } from './sync'
 import { ensure, id, ApiError, type Context } from './http'
 import { digest } from './identity'
 import { getSubject, getWork } from './records'
@@ -65,6 +66,7 @@ export async function change(
           'INSERT INTO receipts(owner,operation_id,fingerprint,result,created_at) SELECT ?,?,?,?,? WHERE changes()=1',
         )
         .bind(user.id, op, fingerprint, JSON.stringify(receipt), now),
+      studyUpdate(ctx, action, actor.client === 'mcp' ? 'assistant' : 'dashboard'),
     ])
     ensure(updated.meta.changes && recorded.meta.changes, 409, conflict)
     return receipt

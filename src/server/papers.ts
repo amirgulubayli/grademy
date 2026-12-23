@@ -1,3 +1,4 @@
+import { studyUpdate } from './sync'
 import { z } from 'zod'
 import { matchesKey } from './marking'
 import {
@@ -167,14 +168,16 @@ export async function preparePaper(
     flags: spec.questions.map(() => false),
     current: 0,
   })
-  await db
-    .prepare(
-      `INSERT INTO papers(id,owner,subject_id,operation_id,blueprint,created,draft,key_origin)
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO papers(id,owner,subject_id,operation_id,blueprint,created,draft,key_origin)
     SELECT ?,owner,id,?,?,?,?,? FROM subjects WHERE owner=? AND id=? AND archived=0
     ON CONFLICT(owner,operation_id) DO NOTHING`,
-    )
-    .bind(id(), spec.operationId, blueprint, now, draft, origin, user.id, spec.subjectId)
-    .run()
+      )
+      .bind(id(), spec.operationId, blueprint, now, draft, origin, user.id, spec.subjectId),
+    studyUpdate(ctx, 'prepare_paper', origin === 'assistant' ? 'assistant' : 'dashboard'),
+  ])
   const row = await db
     .prepare('SELECT * FROM papers WHERE owner=? AND operation_id=?')
     .bind(user.id, spec.operationId)
@@ -348,12 +351,14 @@ export async function papersRoute(request: Request, ctx: Context): Promise<Respo
   if (action === 'start' && row.started === null) {
     const { untimed } = z.strictObject({ untimed: z.boolean().default(false) }).parse(await request.json())
     const minutes = read(row).minutes
-    await db
-      .prepare(
-        'UPDATE papers SET started=?,deadline=?,version=version+1 WHERE id=? AND owner=? AND started IS NULL',
-      )
-      .bind(now, untimed || !minutes ? null : now + minutes * 60000, paperId, user.id)
-      .run()
+    await db.batch([
+      db
+        .prepare(
+          'UPDATE papers SET started=?,deadline=?,version=version+1 WHERE id=? AND owner=? AND started IS NULL',
+        )
+        .bind(now, untimed || !minutes ? null : now + minutes * 60000, paperId, user.id),
+      studyUpdate(ctx, 'start_paper', 'dashboard'),
+    ])
     row = await load()
   }
   if (action === 'draft' || action === 'submit') {
@@ -371,13 +376,16 @@ export async function papersRoute(request: Request, ctx: Context): Promise<Respo
         400,
         'Check the answer list.',
       )
-      const result = await db
+      const write = db
         .prepare(
           `UPDATE papers SET draft=?, sealed=?, version=version+1
         WHERE id=? AND owner=? AND version=? AND sealed IS NULL AND (deadline IS NULL OR deadline>?)`,
         )
         .bind(JSON.stringify(draft), action === 'submit' ? now : null, paperId, user.id, version, now)
-        .run()
+      const result =
+        action === 'submit'
+          ? (await db.batch([write, studyUpdate(ctx, 'submit_paper', 'dashboard')]))[0]
+          : await write.run()
       row = await load()
       ensure(
         result.meta.changes === 1 || row.sealed !== null,

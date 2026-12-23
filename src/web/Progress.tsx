@@ -25,8 +25,9 @@ import { save, useStudy } from './study'
 export function Progress({ subjectId }: { subjectId?: string }) {
   const { data, open, choose } = useStudy()
   const prefs = data.profile.preferences
-  const [budget, set] = useState(prefs.minutes)
-  const options = [...new Set([5, 10, 15, 25, 45, 60, prefs.minutes])].sort((a, b) => a - b)
+  const [override, set] = useState<number>()
+  const budget = override ?? prefs.minutes
+  const options = [...new Set([5, 10, 15, 25, 45, 60, prefs.minutes, budget])].sort((a, b) => a - b)
   const selected = useMemo(() => plan({ ...data, subjectId, minutes: budget }), [data, subjectId, budget])
   const courses = data.subjects.filter((s) => !s.archived)
   const today = dayOf(data.now, data.profile.timezone)
@@ -245,8 +246,9 @@ export function Tutorial() {
         <div>
           <h3>3. Pick up the same question</h3>
           <p>
-            Ask the tutor to save where you stopped. On another device or in a different connected assistant,
-            ask to continue. Without a connection, save a summary under History.
+            Ask the tutor to save where you stopped. Check the cloud icon for the last study update. In
+            another connected chat, ask to check Grademy and continue. Without a connection, save a recap in
+            History.
           </p>
         </div>
         <div className="row">

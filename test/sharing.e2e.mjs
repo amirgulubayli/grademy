@@ -20,18 +20,54 @@ test('Role-specific tabs, private invitations, a class, feedback and withdrawal'
     const choice = sender.page.locator('fieldset').locator('select').nth(1)
     await expect(choice.locator('option').nth(1)).toBeAttached()
     await choice.selectOption({ index: 1 })
+    if (scope === 'family') {
+      const weekly = sender.page.getByLabel('Include weekly activity and upcoming task counts')
+      await expect(weekly).not.toBeChecked()
+      await weekly.check()
+    }
     await sender.button('Preview as recipient').click()
+    if (scope === 'family') {
+      await expect(sender.page.locator('.sh-week')).toContainText('1 task due')
+      await fits(sender.page, 'weekly preview')
+    }
     await sender.button('Create one-use link').click()
     const url = await sender.page.locator('input[readonly]').inputValue()
     assert.ok(url.includes('#invite='))
+    assert.equal(new URL(url).search, '')
+    if (scope === 'family') await nav(sender, 'Overview')
     await recipient.page.goto(url)
+    if (scope === 'family') {
+      await recipient.page.getByRole('heading', { name: 'Family invitation' }).waitFor()
+      await recipient.button('New account').click()
+      await expect(recipient.page.getByLabel('How will you use grademy?')).toHaveValue('parent')
+      assert.equal(await recipient.page.getByText(/Physics|perpendicular/).count(), 0)
+      await recipient.page.locator('[name=name]').fill('Alex Sample')
+      await recipient.page.locator('[name=adult]').check()
+      await recipient.button('Create free account').click()
+      await recipient.button('I’ve saved my key').click()
+    }
     await recipient.button('Request access as Alex Sample').click()
     await recipient.button('Withdraw request').waitFor()
-    await sender.button('Refresh').click()
+    await expect(recipient.page).toHaveURL(/#sharing$/)
+    await expect(recipient.page.locator('.sh-week')).toHaveCount(0)
+    await expect(recipient.page.getByText(/Physics|perpendicular/)).toHaveCount(0)
+    const reference = await recipient.page.locator('.sh-reference').textContent()
+    assert.match(reference, /^[A-F0-9]{4} [A-F0-9]{4}$/)
+    await fits(recipient.page, 'request pending')
+    if (scope === 'family') {
+      await expect(sender.page.locator('.request-count')).toHaveText('1', { timeout: 30000 })
+      await nav(sender, 'Sharing')
+    } else await sender.button('Refresh').click()
+    await expect(sender.page.locator('.sh-reference')).toHaveText(reference)
+    await fits(sender.page, 'approve request')
+    if (scope === 'family' && process.env.GRADEMY_CAPTURE === '1') {
+      await sender.page.screenshot({ path: 'test-results/approve-family.png', animations: 'disabled' })
+    }
     await sender.button('Approve Alex Sample').click()
     await sender.button('Stop sharing').first().waitFor()
-    await recipient.button('Refresh').click()
-    await recipient.button('Leave').first().waitFor()
+    if (scope !== 'family') await recipient.button('Refresh').click()
+    await recipient.button('Leave').first().waitFor({ timeout: 18000 })
+    await expect(recipient.page.locator('.sh-reference')).toHaveCount(0)
   }
   try {
     const learner = await join('student')
@@ -57,18 +93,53 @@ test('Role-specific tabs, private invitations, a class, feedback and withdrawal'
       answer: '4',
       help: 'independent',
     })
+    await learner.api('/api/study/save_commitment', {
+      operationId: crypto.randomUUID(),
+      subjectId,
+      title: 'Private assignment',
+      date: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+      minutes: 25,
+    })
     await learner.page.reload()
-    const parent = await join('parent')
-    await parent.page.getByRole('heading', { name: 'Family', exact: true }).waitFor()
+    const parent = await visit(browser, 360, 800)
+    seats.push(parent)
     await invite(learner, parent, 'family')
+    await nav(parent, 'Family')
+    await expect(parent.page.locator('.sh-subject')).toContainText('Physics')
+    await fits(parent.page, 'Family')
     await nav(parent, 'Updates')
     await parent.page.getByText(/1 completed checks?/).waitFor()
     assert.equal(await parent.page.getByText(/perpendicular/).count(), 0)
+    await expect(parent.page.locator('.sh-week')).toContainText('1 task due')
+    await expect(parent.page.getByText(/Private assignment/)).toHaveCount(0)
+    await learner.api('/api/study/record_study', {
+      operationId: crypto.randomUUID(),
+      subjectId,
+      mode: 'visual',
+      title: 'Private title',
+      topic: 'Moments',
+      kind: 'lesson',
+      prompt: 'Private lesson',
+      minutes: 16,
+      timeKind: 'reported',
+    })
+    await parent.page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(parent.page.locator('.sh-week')).toContainText('16m')
+    await expect(parent.page.getByText('Private lesson')).toHaveCount(0)
     await fits(parent.page, 'Updates')
+    if (process.env.GRADEMY_CAPTURE === '1')
+      await parent.page.screenshot({ path: 'test-results/family-week.png', animations: 'disabled' })
     await learner.button('Stop sharing').click()
     await expect(learner.button('Stop sharing')).toHaveCount(0)
-    await parent.button('Refresh').click()
-    await parent.page.getByText('Waiting for a family invitation').waitFor()
+    await parent.page.getByText('Waiting for a family invitation').waitFor({ timeout: 30000 })
+    await expect(parent.page.locator('.sh-week')).toHaveCount(0)
+    await invite(learner, parent, 'friend')
+    await expect(parent.page.locator('.sh-week')).toHaveCount(0)
+    await expect(parent.page.getByText(/1 completed checks?/)).toBeVisible()
+    await parent.button('Leave').click()
+    await expect(parent.button('Leave')).toHaveCount(0)
+    await learner.button('Refresh').click()
+    await expect(learner.button('Stop sharing')).toHaveCount(0)
     const tutor = await join('tutor')
     await tutor.page.getByRole('heading', { name: 'Learners', exact: true }).waitFor()
     await tutor.button('Account and settings').click()
@@ -118,13 +189,15 @@ test('Role-specific tabs, private invitations, a class, feedback and withdrawal'
     await teacher.button('Publish to Physics seminar').click()
     await teacher.page.getByText('How could you double the moment?').waitFor()
     await learner.button('Refresh').click()
-    assert.equal((await learner.api('/api/workspace')).commitments.length, 0)
+    assert.equal((await learner.api('/api/workspace')).commitments.length, 1)
     await learner.page.getByText('Add to my plan', { exact: true }).click()
     await learner.page.getByLabel('My subject').selectOption(subjectId)
     await learner.page.getByLabel('Minutes remaining').fill('12')
     await learner.button('Add deadline to my plan').click()
     await learner.page.getByText('Assignment added to your private plan.').waitFor()
-    const tasks = (await learner.api('/api/workspace')).commitments
+    const tasks = (await learner.api('/api/workspace')).commitments.filter(
+      (c) => c.title !== 'Private assignment',
+    )
     assert.equal(tasks.length, 1)
     assert.deepEqual(
       [tasks[0].subjectId, tasks[0].title, tasks[0].minutes],

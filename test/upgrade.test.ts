@@ -25,6 +25,12 @@ test('upgrading a populated 0.1.3 schema keeps work intact and assigns no retroa
     db.exec('BEGIN IMMEDIATE')
     db.exec(read('0006_learning_evidence.sql'))
     db.exec(read('0007_teaching_feedback.sql'))
+    db.exec(
+      "INSERT INTO shares(id,owner,scope,claim_until,expires,subject,snapshot) VALUES('f','a','family',10,20,'s','old')",
+    )
+    db.exec(read('0008_study_sync.sql'))
+    assert.equal(db.prepare("SELECT weekly FROM shares WHERE id='f'").get()?.weekly, 0)
+    db.exec("INSERT INTO study_updates VALUES('a',1,100,'assistant','save_course')")
     db.exec('COMMIT')
     const after = db.prepare("SELECT * FROM work WHERE id='w'").get()!
     for (const [key, value] of Object.entries(before)) assert.equal(after[key], value)
@@ -46,7 +52,15 @@ test('upgrading a populated 0.1.3 schema keeps work intact and assigns no retroa
     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0)
     assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok')
     db.exec("DELETE FROM users WHERE id='a'")
-    for (const table of ['connection_status', 'work', 'papers', 'commitments', 'subjects'])
+    for (const table of [
+      'study_updates',
+      'shares',
+      'connection_status',
+      'work',
+      'papers',
+      'commitments',
+      'subjects',
+    ])
       assert.equal(db.prepare('SELECT COUNT(*) AS total FROM ' + table).get()?.total, 0)
   } finally {
     db.close()

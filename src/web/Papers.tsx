@@ -51,7 +51,9 @@ function Library({ workspace, refresh, paperId }: Props) {
     return () => {
       live = false
     }
-  }, [selected, adding, revision])
+    // Update the list when an assistant prepares a paper elsewhere. Never
+    // replace a learner's open draft while they are typing.
+  }, [selected, adding, revision, selected ? null : workspace.sync?.paperRevision])
   function back() {
     select(undefined)
     add(false)

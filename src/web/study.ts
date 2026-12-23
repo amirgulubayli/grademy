@@ -6,6 +6,7 @@ export type Panel =
   | {
       kind:
         | 'account'
+        | 'sync'
         | 'connections'
         | 'preferences'
         | 'setup'

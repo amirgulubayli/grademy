@@ -1,3 +1,4 @@
+import { inviteFromHash } from './Invitation'
 import { Recap } from './Sessions'
 import { StudyPass } from './StudyPass'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -11,15 +12,15 @@ import {
   ArrowRight,
   Plus,
 } from 'lucide-react'
-import type { Profile, Recommendation, Workspace, Work } from '../domain/types'
-import { api, RequestError } from './api'
+import type { Profile, Recommendation, Work } from '../domain/types'
+import { useWorkspace, SyncButton, SyncPanel } from './Sync'
 import { Account, Connections, Preferences, PersonalData, Security, SetupModal, Delete } from './Account'
 import { Subjects, EditSubject, EditCommitment } from './Subjects'
 import { Overview } from './Overview'
 import { Progress, Practice, Tutorial } from './Progress'
 import { History, WorkDialog, AddWork } from './History'
 import { Sharing } from './Sharing'
-import { Brand, ErrorLine, errorText, Modal, Prompt, count } from './ui'
+import { Brand, ErrorLine, Modal, Prompt, count } from './ui'
 import { StudyContext, useStudy, type Panel } from './study'
 import './dashboard.css'
 
@@ -46,10 +47,6 @@ const workspaces = {
   ],
   tutor: teachingTabs,
   teacher: teachingTabs,
-}
-const inviteFromHash = () => {
-  const token = new URLSearchParams(location.hash.slice(1)).get('invite')
-  return token && /^[\w-]{20,144}$/.test(token) ? token : undefined
 }
 
 function Panels({ panel }: { panel: Panel }) {
@@ -115,9 +112,9 @@ function Panels({ panel }: { panel: Panel }) {
 }
 
 export default function Dashboard({ profile, fresh }: { profile: Profile; fresh: boolean }) {
-  const [data, setData] = useState<Workspace>()
-  const [invite, setInvite] = useState(inviteFromHash)
+  const { data, status, error, refresh } = useWorkspace(profile.id)
   const [hash, setHash] = useState(location.hash)
+  const invite = inviteFromHash(hash)
   const [panel, open] = useState<Panel | null>(
     fresh && !invite && profile.role === 'student' ? { kind: 'intro' } : null,
   )
@@ -127,46 +124,8 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
     (next: Panel | null) => open((current) => (current === panel ? next : current)),
     [panel],
   )
-  const [error, say] = useState('')
   const [range, setRange] = useState(14)
   const main = useRef<HTMLElement>(null)
-  const sequence = useRef(0)
-  const refresh = useCallback(async () => {
-    const number = ++sequence.current
-    try {
-      const result = await api<Workspace>('/api/workspace')
-      if (number !== sequence.current) return
-      if (result.profile.id !== profile.id) {
-        location.reload()
-        return
-      }
-      setData(result)
-      say('')
-    } catch (e) {
-      if (e instanceof RequestError && (e.status === 401 || e.status === 409)) {
-        location.reload()
-        return
-      }
-      if (number === sequence.current) say('Showing the last saved view. ' + errorText(e))
-      throw e
-    }
-  }, [profile.id])
-  useEffect(() => {
-    const sync = () => {
-      if (document.visibilityState === 'visible') void refresh().catch(() => {})
-    }
-    sync()
-    const timer = setInterval(sync, 45000)
-    document.addEventListener('visibilitychange', sync)
-    window.addEventListener('focus', sync)
-    window.addEventListener('online', sync)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('focus', sync)
-      window.removeEventListener('online', sync)
-      document.removeEventListener('visibilitychange', sync)
-    }
-  }, [refresh])
   useEffect(() => {
     if (fresh) count(profile, 'setup')
     else count(profile, 'return')
@@ -177,8 +136,7 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
         history.replaceState(null, '', '/app#progress')
       }
       setHash(location.hash)
-      const token = inviteFromHash()
-      if (token) setInvite(token)
+      if (location.hash.startsWith('#invite=')) open(null)
       main.current?.scrollTo(0, 0)
     }
     if (location.search) history.replaceState(null, '', '/app' + location.hash)
@@ -226,16 +184,26 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
     <div className="shell">
       <header className="mast apart">
         <Brand />
-        <button
-          className="profile"
-          aria-label="Account and settings"
-          aria-haspopup="dialog"
-          onClick={() => open({ kind: 'account' })}
-        >
-          <span className="initials">{initials}</span>
-          <span className="person">{person}</span>
-          <ChevronDown size={15} />
-        </button>
+        <div className="row mast-actions">
+          {status && (
+            <SyncButton
+              timezone={data?.profile.timezone || profile.timezone}
+              status={status}
+              error={error}
+              show={() => open({ kind: 'sync' })}
+            />
+          )}
+          <button
+            className="profile"
+            aria-label="Account and settings"
+            aria-haspopup="dialog"
+            onClick={() => open({ kind: 'account' })}
+          >
+            <span className="initials">{initials}</span>
+            <span className="person">{person}</span>
+            <ChevronDown size={15} />
+          </button>
+        </div>
       </header>
       <main ref={main} id="study" tabIndex={-1}>
         {error && (
@@ -269,14 +237,20 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
             )}
             {!tabs.slice(0, 4).some((t) => t.id === page) && (
               <Sharing
-                key={page}
+                key={page + (id || '')}
+                subjectId={page === 'sharing' ? id : undefined}
+                pendingCount={status?.awaitingApproval}
                 workspace={data}
                 refresh={refresh}
                 view={page}
-                invite={raw.startsWith('invite=') ? invite : undefined}
+                invite={raw.startsWith('invite=') ? invite || '' : undefined}
               />
             )}
-            {panel && <Panels key={panel.kind} panel={panel} />}
+            {panel?.kind === 'sync' && status ? (
+              <SyncPanel status={status} error={error} />
+            ) : (
+              panel && <Panels key={panel.kind} panel={panel} />
+            )}
           </StudyContext.Provider>
         ) : (
           !error && (
@@ -292,11 +266,23 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
             key={id}
             href={'#' + id}
             aria-current={page === id ? 'page' : undefined}
+            aria-description={
+              id === 'sharing' && status?.awaitingApproval
+                ? status.awaitingApproval + ' awaiting approval'
+                : undefined
+            }
             onClick={() => {
               main.current?.scrollTo(0, 0)
             }}
           >
-            <Icon size={19} />
+            <span className="dock-icon">
+              <Icon size={19} />
+              {id === 'sharing' && !!status?.awaitingApproval && (
+                <span className="request-count" aria-hidden="true">
+                  {status.awaitingApproval}
+                </span>
+              )}
+            </span>
             {name}
           </a>
         ))}

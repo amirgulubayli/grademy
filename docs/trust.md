@@ -4,6 +4,14 @@
 
 The [current beta](guide.md#share-with-another-adult) is limited to adults. The family and school scenarios below describe design goals for future releases. They do not confer access to minors’ records.
 
+## Current sharing and sync
+
+The hosted service supports adult-to-adult [invitations](guide.md#share-with-another-adult). A passive same-origin POST can inspect the grant type, inclusion of weekly totals and expiry using a link token. It returns no names or study records. Claiming consumes the token and binds a fresh request ID to the authenticated recipient. Both sides can compare its short suffix. The owner must approve the full matching request on the original account. Only the server decides whether a read is allowed.
+
+The optional weekly projection uses seven UTC dates including today, counts time only from completed lessons and answered checks, and counts unfinished tasks due today through six days ahead. All values are recomputed for one subject. A changed preview must be reviewed again. The existing counts-only grants stay unchanged. The recipient never receives private tasks, teaching feedback, answers or raw history from this grant.
+
+The dashboard checks for changes every 15 seconds while visible and on return. `/api/sync` requires the signed-in account and returns revisions, a count of requests awaiting approval, a check time and the last study action, time and source category. A single row per learner is replaced on each recorded study change and removed on account deletion. A same-browser notification contains only a refresh signal. Short checks never carry study text. Recent study habits are recomputed from saved work and task dates. Usage counters are independent.
+
 ## One account, separate relationships
 
 Someone can be a student, a parent of two children and a tutor at the same time. The workspace switcher changes context. The server checks the actual grant on every request. Signing up as a teacher never unlocks another person's data.

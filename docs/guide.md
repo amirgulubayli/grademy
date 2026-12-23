@@ -51,7 +51,9 @@ If your assistant is already connected to both services, **Copy transfer prompt*
 
 **Account → AI connections** shows the permissions you granted. Refresh after a context check to see **Connected** and its time. **Can save** describes permission. **Saved** appears with a time only after a successful save. Older connections may show only their permissions.
 
-The dashboard refreshes when you return to it and periodically while visible. Assistants see new work when they call grademy again. It does not watch other applications or silently copy entire conversations.
+Open the **cloud icon → Sync status**. **Last checked** tells you when the page last reached the server. **Last study update** shows the latest recorded study action, its time and whether it came from grademy or an assistant. Earlier work stays in History. The page checks for changes every 15 seconds while visible and when you return. Use **Check now** for an immediate refresh. If the check fails, treat the displayed record as an older copy. Keep unsaved work until you have a receipt.
+
+At the end of a lesson, choose **Copy end-of-session prompt**. Paste it into your connected chat, review the proposed changes and approve what to keep. In another connected chat, say “Check my grademy record and continue where I stopped.” Both connections must use the same account on the same instance. A copied prompt on its own, a read-only connection or a paused assistant cannot save a lesson. Save a recap yourself under **History → Sessions** when needed. Chats see updates on their next read. grademy cannot monitor an open conversation.
 
 ## Tell your tutor what you need
 
@@ -75,6 +77,8 @@ For an assignment, open **Subjects → a subject → Add deadline**. Choose a to
 
 Select a metric in Overview to change the chart. The dashed line shows the preceding period. Open **How these figures work** for daily figures and the split between timed, reported and estimated minutes. An open chat never counts as study by itself.
 
+**Study habits** compares active days across the selected period and the preceding period for active subjects. Saves for the same subject on one local day with gaps of up to 30 minutes form a session. The typical length is the median of at least three sessions where every item has a positive reported time. Paper timers and estimated minutes stay separate. **Coming up** counts open tasks due today through the following six days. Overdue work is listed separately. These figures come from saved work and may cover only recent records on a large account.
+
 Accuracy includes unaided answers checked against a built-in key. Assistant-supplied keys, learner-supplied keys and earlier keys with unknown origin are unverified. Hinted, self-marked, provisional or unknown-help responses are tracked separately. A key can be wrong. A high figure from a single question tells you little about a whole subject.
 
 Progress lets you choose a time budget and see up to four alternatives. Open a topic under **Subjects** for a suggestion specific to it. The outline distinguishes a starting point, a need for explanation, practice, unaided success, later recall and application in a new setting. These labels describe saved evidence for one topic. It uses deadlines, unfinished work, missed questions and gaps since recall. A successful spaced check can lengthen the next review interval. A missed check can bring it forward. Comparisons of teaching formats require repeated independent checks on later days. Turn them off or specify a preferred method in Teaching preferences.
@@ -87,9 +91,15 @@ Preview the topics before starting. The timed clock keeps running when you leave
 
 ## Share with another adult
 
-In Sharing, choose a recipient type, item and duration. Preview the disclosure and create a one-use invitation. Send it through the device share menu or copy the link. The recipient requests access, then the sender checks the account ID and approves it. Invitations have a 24-hour claim window. Access can be revoked earlier.
+1. Open **Subjects → a subject → Share progress** or **Sharing**. Choose one item and access for 1, 7 or 30 days from today. For Family, the weekly option starts off.
+2. Choose **Preview as recipient**, then **Create one-use link**. Send it privately through the device share menu or copy the link. If you lose it, cancel that invitation and make another.
+3. The recipient opens the link and signs in or creates a free account. Check the name before choosing **Request access**. A new account gets a suggested role that can be changed. The recipient needs no AI connection.
+4. Compare the short reference with the person directly. The sender sees a count on **Sharing** and approves or declines that specific request. Both steps must happen within 24 hours. The reference cannot sign anyone in. Never send a sign-in key.
+5. Use **Stop sharing**, **Leave** or **Withdraw request** at any time. Revocation stops new reads immediately. A visible page checks again within its refresh cycle. Recipients may retain earlier copies.
 
-Friends see a frozen check count. Family members see live counts for the chosen subject. Choose **Teacher or tutor** for one teaching workspace. In **Learners**, review an individually shared answer and suggest a next step. In **Classes** and **Assignments**, invite learners, set work and respond to submissions. An invitation for an individual answer does not enrol anyone in a class. Leaving a class removes its associated submissions and feedback. A role label gives no automatic access.
+Friends see a frozen check count. Family members see live check counts for the chosen subject. The optional weekly view shows active days, completed checks, reported and estimated minutes from completed lessons and checks over seven UTC days, and the number of tasks due over the next seven days including today. Names of tasks, answers, private feedback, papers and other subjects stay out. Existing links keep their original access. To change the scope, stop sharing and send a new invitation. A parent can use **Family** to see subjects grouped by learner and **Updates** for the detail.
+
+Choose **Teacher or tutor** for one teaching workspace. In **Learners**, review an individually shared answer and suggest a next step. In **Classes** and **Assignments**, invite learners, set work and respond to submissions. An invitation for an individual answer does not enrol anyone in a class. Leaving a class removes its associated submissions and feedback. A role label gives no automatic access.
 
 ## Moving your record
 

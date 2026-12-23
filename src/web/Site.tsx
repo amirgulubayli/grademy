@@ -500,6 +500,12 @@ export function Policy({ path }: { path: string }) {
           comparisons of later results in Teaching preferences. Your feedback stays out of study passes,
           sharing summaries and usage counts.
         </p>
+        <p>
+          Your saved tasks, dates, study times and attempts let grademy work out recent habits and plan
+          reviews. Connected assistants can read this summary. The cloud icon shows the latest study action,
+          when it was saved and whether it came from an assistant or the dashboard. This status stays on your
+          account until the next study update or account deletion.
+        </p>
         <h2>Your choices</h2>
         <p>
           Connected assistants can read your saved study record and, when authorised, write study work. They
@@ -510,8 +516,11 @@ export function Policy({ path }: { path: string }) {
           during routine cleanup.
         </p>
         <p>
-          Sharing starts off. You can inspect access, revoke it or leave a class. A recipient can keep a copy
-          of material you previously shared. We don’t use your study record for model training.
+          Sharing starts off. An invitation reveals its type and expiry to the link holder. The sender sees
+          the requester’s name and a reference to compare. Access needs separate approval. Family links show
+          check counts for one subject. You can add weekly activity, minutes and the number of tasks due. Task
+          names, answers and notes stay out of family views. You can revoke access or leave a class. A
+          recipient can keep copies. We don’t use your study record for model training.
         </p>
         <p>
           A one-time study pass lets anyone with the copied prompt read one reviewed subject summary for up to

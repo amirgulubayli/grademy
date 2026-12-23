@@ -1,3 +1,4 @@
+import { syncStatus } from './sync'
 import { z } from 'zod'
 import { authRoute } from './auth'
 import { change } from './actions'
@@ -8,7 +9,7 @@ import { mcp, connections, resource } from './connections'
 import type { OAuth } from './oauth'
 import { ApiError, ensure, json } from './http'
 import { papersRoute } from './papers'
-import { sharingRoute } from './sharing'
+import { sharingRoute, inspectInvitation } from './sharing'
 import { portabilityRoute } from './portability'
 import { claimPass } from './study-pass'
 
@@ -71,13 +72,14 @@ async function route(req: Request, env: Runtime) {
     const ok = await db
       .prepare(
         `SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table'
-           AND name IN ('users','work','subjects','papers','shares','connection_status')) +
+           AND name IN ('users','work','subjects','papers','shares','connection_status','study_updates')) +
+           (SELECT COUNT(*) FROM pragma_table_info('shares') WHERE name IN ('weekly','request_id')) +
            (SELECT COUNT(*) FROM pragma_table_info('work') WHERE name IN ('reflection','teaching_method')) AS n`,
       )
       .first<number>('n')
     return json(
-      { service: 'grademy', version: '0.3.0', ready: ok === 8, oauth: !!oauth },
-      ok === 8 ? 200 : 503,
+      { service: 'grademy', version: '0.4.0', ready: ok === 11, oauth: !!oauth },
+      ok === 11 ? 200 : 503,
     )
   }
   if (isPost)
@@ -124,6 +126,10 @@ async function route(req: Request, env: Runtime) {
     )
     if (Math.random() < 0.04) env.background?.(clearExpired(db, now))
   }
+  if (path === '/api/invitation' && isPost) {
+    await throttle(db, 'invite-check:' + ip, now, 60, 60)
+    return inspectInvitation(db, await req.json(), now)
+  }
   const session = await getSession(db, req, now, origin)
   // A sign-in in another tab can replace the session cookie even on the account screen.
   if (session && req.headers.has('X-Grademy-Account'))
@@ -142,7 +148,13 @@ async function route(req: Request, env: Runtime) {
   if (path === '/api/papers' || path.startsWith('/api/papers/')) return papersRoute(req, ctx)
   if (path === '/api/sharing' || path.startsWith('/api/sharing/')) return sharingRoute(req, ctx)
   if (!isPost) {
-    if (path === '/api/workspace') return json(await workspace(ctx))
+    if (path === '/api/sync') return json(await syncStatus(ctx))
+    if (path === '/api/workspace') {
+      // Read the cursor first. A concurrent save may cause an extra refresh,
+      // but we must never mark an older workspace as already up to date.
+      const sync = await syncStatus(ctx)
+      return json({ ...(await workspace(ctx)), sync })
+    }
 
     if (path === '/api/work')
       return json(await getWork(ctx, workRef.parse({ id: url.searchParams.get('id') }).id))

@@ -65,6 +65,10 @@ test('account, role and origin boundaries, client handover, revocation and delet
   })
   await c.request('/api/auth/key', { key })
   const w = await a.study()
+  assert.equal(w.sync?.revision, 0)
+  assert.equal(w.sync?.lastStudySave, null)
+  await a.request('/api/sync', undefined, 409, { 'X-Grademy-Account': (await b.study()).profile.id })
+  await browser().request('/api/sync', undefined, 401)
   assert.equal(w.profile.id, (await c.study()).profile.id)
   assert.equal(w.subjects.length, 0)
   await a.request('/api/profile', w.profile, 403, { origin: 'https://unrelated.test' })
@@ -137,10 +141,17 @@ test('account, role and origin boundaries, client handover, revocation and delet
     source: 'Example booklet page 9',
   }
   await call(viewer, 'save_course', course, true)
+  assert.equal((await c.request('/api/sync')).revision, 0)
   const saved = await call(x, 'save_course', course)
   assert.deepEqual(await call(x, 'save_course', course), saved)
   await call(x, 'save_course', { ...course, name: 'English' }, true)
   assert.equal((await statusOf('Chat one')).savedAt, saved.savedAt)
+  const receipt = await c.request('/api/sync')
+  assert.equal(receipt.revision, 1)
+  assert.deepEqual(receipt.lastStudySave, { source: 'assistant', action: 'save_course', at: saved.savedAt })
+  assert.equal((await b.request('/api/sync')).revision, 0)
+  assert.doesNotMatch(JSON.stringify(receipt), /Maths|Integration|Differentiation|Sample|booklet/)
+  assert.equal((await c.study()).sync?.revision, receipt.revision)
   const subjectId = saved.id as string
   const focus = await call(x, 'get_study_context', { subjectId, minutes: 15 })
   assert.equal((focus.next as { subjectId: string }).subjectId, subjectId)
@@ -232,7 +243,19 @@ test('account, role and origin boundaries, client handover, revocation and delet
   await setPause(false)
   const feedback = await call(x, 'reflect_on_work', reflect)
   assert.deepEqual(await call(x, 'reflect_on_work', reflect), feedback)
+  const changed = await c.study()
+  assert.equal(changed.sync!.revision, devices.sync!.revision + 1)
+  assert.equal(changed.sync!.lastStudySave!.action, 'reflect_on_work')
+  assert.equal(changed.work[0].updatedAt, devices.work[0].updatedAt)
   const newChat = await call(y, 'get_study_context', { subjectId, topic: activity.topic })
+  assert.deepEqual((newChat.studySummary as { checks: unknown }).checks, {
+    total: 1,
+    assisted: 1,
+    independent: 0,
+    independentCorrect: 0,
+    unverified: 0,
+  })
+  assert.doesNotMatch(JSON.stringify(newChat.studySummary), /private|Differentiation|Maths|Chat one/)
   assert.equal((newChat.next as Recommendation).teaching?.method, 'contrast')
   assert.equal((newChat.previousAttempt as Work).reflection?.via, 'assistant')
   assert.equal((newChat.previousAttempt as Work).version, feedback.version)
@@ -290,12 +313,15 @@ test('account, role and origin boundaries, client handover, revocation and delet
   assert.equal((during.activeTimer as { open: string }).open, base + '/app#papers/' + summaryId)
   assert.doesNotMatch(JSON.stringify(during), /five rows|3 tiles|Area/)
   assert.equal(during.next, null)
+  assert.equal(during.studySummary, undefined)
+  assert.equal((await c.study()).sync?.lastStudySave?.action, 'start_paper')
   assert.deepEqual(
     (await call(y, 'get_next_action', { subjectId, topic: 'Differentiation' })).suggestions,
     [],
   )
   assert.deepEqual((await call(y, 'find_work', { query: 'tiles' })).items, [])
   await a.request(path + '/submit', { version: active.version, current: 0, flags: [false], answers: ['8'] })
+  assert.equal((await c.study()).sync?.lastStudySave?.action, 'submit_paper')
   await b.request('/api/work?id=' + item, undefined, 404)
   const released = (await call(y, 'get_work', { id: item })).activity as Work
   assert.match(released.feedback, /five rows/)
@@ -330,6 +356,23 @@ test('account, role and origin boundaries, client handover, revocation and delet
     [updated.name, updated.topics, updated.source],
     [course.name, course.topics, course.source],
   )
+  const task = await c.request('/api/study/save_commitment', {
+    operationId: op(),
+    subjectId,
+    topic: 'Integration',
+    title: 'Hand in problem set',
+    date: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    minutes: 30,
+  })
+  const currentTask = await call(viewer, 'get_study_context', { subjectId, topic: 'Integration' })
+  assert.equal(currentTask.canSave, false)
+  assert.deepEqual((currentTask.studySummary as { tasks: unknown }).tasks, {
+    open: 1,
+    overdue: 0,
+    dueInNextSevenDays: 1,
+    plannedMinutesDue: 30,
+  })
+  assert.equal((currentTask.commitments as { id: string }[])[0].id, task.id)
   const connections = await a.request('/api/connections')
   assert.ok(!(await statusOf('Reader')).savedAt)
   assert.equal((await statusOf('Chat two')).savedAt, retry.createdAt)

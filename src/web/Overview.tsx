@@ -1,3 +1,4 @@
+import { studySummary } from '../domain/routine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { report } from '../domain/stats'
@@ -221,6 +222,8 @@ type Props = {
 export function Overview({ data, openSubject, add, choose, range, setRange }: Props) {
   const [index, select] = useState(0)
   const stats = useMemo(() => report(data.work, data.now, range, data.profile.timezone), [data, range])
+  const habits = useMemo(() => studySummary(data, range), [data, range])
+  const { tasks } = habits
   const row = stats.current,
     difference = row.time - stats.past.time
   const rest = range - row.active,
@@ -288,6 +291,38 @@ export function Overview({ data, openSubject, add, choose, range, setRange }: Pr
         ))}
       </div>
       <Chart current={row} past={stats.past} index={index} key={range} />
+      {active.length > 0 && (
+        <section className="routine">
+          <div>
+            <h2>Study habits</h2>
+            <p>
+              {habits.activeDays} active {habits.activeDays === 1 ? 'day' : 'days'} in the last {range},
+              compared with {habits.previousActiveDays} in the previous {range}.
+              {habits.medianReportedMinutes !== null && (
+                <> Your typical session lasted {minutes(habits.medianReportedMinutes)}.</>
+              )}
+            </p>
+            <small>
+              Active subjects only
+              {habits.medianReportedMinutes !== null
+                ? ' · Median of ' + habits.reportedSessions + ' sessions with reported time'
+                : ''}
+              {habits.limitedHistory ? ' · Recent records only' : ''}
+            </small>
+          </div>
+          <div>
+            <h2>Coming up</h2>
+            <p>
+              {tasks.dueInNextSevenDays} {tasks.dueInNextSevenDays === 1 ? 'task' : 'tasks'} due in the next 7
+              days{tasks.plannedMinutesDue > 0 && <> · {minutes(tasks.plannedMinutesDue)} planned</>}
+              {tasks.overdue > 0 && <> · {tasks.overdue} overdue</>}
+            </p>
+            <a className="textlink" href="#subjects">
+              {tasks.open ? 'View tasks' : 'Plan your deadlines'} <ArrowRight size={14} />
+            </a>
+          </div>
+        </section>
+      )}
       <section className="activity">
         <div className="apart">
           <h2>Subjects</h2>

@@ -1,3 +1,5 @@
+import { invitationRole } from '../domain/sharing'
+import { inviteFromHash, invitationTitle, useInvitation } from './Invitation'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowRight, Fingerprint, KeyRound, ShieldCheck } from 'lucide-react'
 import {
@@ -83,7 +85,10 @@ function AccessPage({ children }: { children: ReactNode }) {
 export function SignIn({ onUser }: { onUser: (user: Profile, isNew: boolean) => void }) {
   const params = new URLSearchParams(location.search)
   const [create, setCreate] = useState(params.get('intent') === 'create')
-  const [role, setRole] = useState<Role>('student')
+  const token = inviteFromHash()
+  const { invitation, problem, retry } = useInvitation(token)
+  const [selection, setRole] = useState<Role>()
+  const role = selection ?? (invitation ? invitationRole[invitation.scope] : 'student')
   const [issued, set] = useState<{ profile: Profile; key: string }>()
   const { run, busy, error, say } = useTask()
   function done(p: Profile, isNew = false) {
@@ -113,7 +118,9 @@ export function SignIn({ onUser }: { onUser: (user: Profile, isNew: boolean) => 
             </button>
           ))}
         </div>
-        <h1>{create ? 'Keep your place.' : 'Welcome back.'}</h1>
+        <h1>
+          {invitation ? invitationTitle[invitation.scope] : create ? 'Keep your place.' : 'Welcome back.'}
+        </h1>
         {location.pathname === '/authorize' && (
           <p className="callout">
             An assistant wants to connect. Sign in to review the request before sharing anything.
@@ -121,7 +128,20 @@ export function SignIn({ onUser }: { onUser: (user: Profile, isNew: boolean) => 
         )}
         {location.hash.startsWith('#invite=') && (
           <p className="callout">
-            Sign in to review an invitation. The sender will need to confirm your account.
+            {!token ? (
+              'This invitation link is incomplete. Ask for a new one.'
+            ) : problem ? (
+              <>
+                {problem} <button onClick={retry}>Check again</button>
+              </>
+            ) : invitation ? (
+              <>
+                {create ? 'Create a free account' : 'Sign in or choose New account'} to request access. The
+                sender must approve you before you can see anything.
+              </>
+            ) : (
+              'Checking this invitation…'
+            )}
           </p>
         )}
         {create ? (
@@ -155,7 +175,9 @@ export function SignIn({ onUser }: { onUser: (user: Profile, isNew: boolean) => 
             }}
           >
             <p className="dim">
-              Keep one private record across your AI tools. No email address or subscription required.
+              {invitation
+                ? 'We’ve suggested a role for this invitation. You can change it here. No email or AI subscription required.'
+                : 'Keep one private record across your AI tools. No email address or subscription required.'}
             </p>
             <label>
               First name or nickname
