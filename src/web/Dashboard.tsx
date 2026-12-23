@@ -121,6 +121,12 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
   const [panel, open] = useState<Panel | null>(
     fresh && !invite && profile.role === 'student' ? { kind: 'intro' } : null,
   )
+  // A save can outlive the dialog that started it. Refresh the record, but
+  // never reopen a dismissed question or replace the learner's newer dialog.
+  const changePanel = useCallback(
+    (next: Panel | null) => open((current) => (current === panel ? next : current)),
+    [panel],
+  )
   const [error, say] = useState('')
   const [range, setRange] = useState(14)
   const main = useRef<HTMLElement>(null)
@@ -239,7 +245,7 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
           </div>
         )}
         {data ? (
-          <StudyContext.Provider value={{ data, open, refresh, view, choose }}>
+          <StudyContext.Provider value={{ data, open: changePanel, refresh, view, choose }}>
             {page === 'overview' && (
               <Overview
                 data={data}

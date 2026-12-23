@@ -1,18 +1,45 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Script } from 'node:vm'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = (path) => readFileSync(resolve(root, path), 'utf8')
-const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], {
-  cwd: root,
-  encoding: 'utf8',
-})
-  .split('\0')
-  .filter(Boolean)
+// GitHub's source ZIP has no repository metadata. Limit the fallback to
+// shipped source directories, skipping dependencies, local data and symlinks.
+function archiveFiles(prefix = '') {
+  const paths = []
+  for (const entry of readdirSync(resolve(root, prefix), { withFileTypes: true })) {
+    const name = prefix + entry.name
+    if (entry.isFile()) paths.push(name)
+    else if (entry.isDirectory() && (prefix || sourceDirs.has(entry.name)) && entry.name !== 'node_modules')
+      paths.push(...archiveFiles(name + '/'))
+  }
+  return paths
+}
+const sourceDirs = new Set([
+  '.github',
+  'assets',
+  'docs',
+  'evals',
+  'examples',
+  'migrations',
+  'public',
+  'scripts',
+  'skills',
+  'src',
+  'test',
+])
+const files = existsSync(resolve(root, '.git'))
+  ? execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+      .split('\0')
+      .filter(Boolean)
+  : archiveFiles()
 
 let links = 0
 for (const file of files.filter((path) => path.endsWith('.md'))) {

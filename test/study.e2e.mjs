@@ -397,7 +397,31 @@ test('Progress follows an overdue assignment, a linked topic and a confirmed cou
     await expect(button('Reschedule or finish')).toHaveCount(0)
     await first.getByRole('button', { name: 'Start' }).click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/6 min on "Respiration".*Sheet 7/)
-    await button('Try a quick question here').click()
+    // Deliberately delay the save until after Close. The saved question should
+    // appear in Progress without reopening over a newer screen.
+    const gate = Promise.withResolvers()
+    await page.route(
+      '**/api/study/start_practice',
+      async (route) => {
+        await gate.promise
+        await route.continue()
+      },
+      { times: 1 },
+    )
+    try {
+      await Promise.all([
+        page.waitForRequest('**/api/study/start_practice'),
+        button('Try a quick question here').click(),
+      ])
+      await button('Close').click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    } finally {
+      gate.resolve()
+    }
+    await expect(button('Continue')).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await button('Continue').click()
+    await expect(button('Submit answer')).toBeVisible()
     await expect(page.getByRole('dialog')).toContainText('Respiration')
     await fits(page, 'linked homework')
     await button('Close').click()
