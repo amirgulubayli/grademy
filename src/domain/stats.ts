@@ -1,8 +1,7 @@
 import type { Work } from './types'
 
-export function eligible(w: Work) {
-  return w.status === 'completed' && w.help === 'independent' && w.marker === 'key' && w.correct !== null
-}
+import { eligible } from './evidence'
+export { eligible }
 export function aggregate(rows: Work[]) {
   let time = 0,
     timed = 0,

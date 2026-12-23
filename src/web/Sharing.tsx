@@ -3,6 +3,8 @@ import { Copy, RefreshCw, Share2 } from 'lucide-react'
 import type { Workspace } from '../domain/types'
 import { descriptions, type Scope, type SharingData } from '../domain/sharing'
 import { api } from './api'
+import { save } from './study'
+import { topicKey } from '../domain/evidence'
 import './sharing.css'
 
 type Props = { workspace: Workspace; refresh: () => Promise<void>; invite?: string; view: string }
@@ -14,7 +16,7 @@ export function Sharing(props: Props) {
   return <SharingPanel key={props.workspace.profile.id} {...props} />
 }
 
-function SharingPanel({ workspace, invite, view }: Props) {
+function SharingPanel({ workspace, invite, view, refresh }: Props) {
   const role = workspace.profile.role
   const teaching = role === 'teacher' || role === 'tutor'
   const sharing = view === 'sharing'
@@ -125,6 +127,60 @@ function SharingPanel({ workspace, invite, view }: Props) {
             {t.topic} · due {t.due}
           </h4>
           <p className="sh-text">{t.question}</p>
+          {membership && workspace.subjects.some((s) => !s.archived) && (
+            <details>
+              <summary>Add to my plan</summary>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  const f = new FormData(e.currentTarget)
+                  const subject = workspace.subjects.find((s) => s.id === f.get('course'))
+                  if (!subject || busy) return
+                  setBusy(true)
+                  try {
+                    await save(
+                      'save_commitment',
+                      {
+                        subjectId: subject.id,
+                        title: t.topic.slice(0, 140),
+                        date: t.due,
+                        minutes: Number(f.get('duration')),
+                        topic: subject.topics.find((topic) => topicKey(topic) === topicKey(t.topic)),
+                      },
+                      'class.' + t.id,
+                    )
+                    await refresh()
+                    setNotice('Assignment added to your private plan.')
+                  } catch (e) {
+                    setNotice(message(e))
+                  } finally {
+                    setBusy(false)
+                  }
+                }}
+              >
+                <small>
+                  Only the topic and due date go into your study record. Your teacher cannot see your plan.
+                </small>
+                <label>
+                  My subject
+                  <select name="course" required>
+                    {workspace.subjects
+                      .filter((s) => !s.archived)
+                      .map((s) => (
+                        <option value={s.id} key={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label>
+                  Minutes remaining
+                  <input name="duration" required type="number" min={1} max={720} defaultValue={30} />
+                </label>
+                <button disabled={busy}>Add deadline to my plan</button>
+              </form>
+            </details>
+          )}
           {!membership && (
             <p>
               {waiting} awaiting review ·{' '}

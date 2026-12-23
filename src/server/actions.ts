@@ -1,6 +1,8 @@
 import { ensure, id, ApiError, type Context } from './http'
 import { digest } from './identity'
-import { getSubject } from './records'
+import { getSubject, getWork } from './records'
+import { matchesKey, normalise } from './marking'
+import { topicKey, itemKey, familyKey } from '../domain/evidence'
 import { studySchemas, type StudyAction } from './contracts'
 import { makePractice } from './practice'
 import type { Work } from '../domain/types'
@@ -14,18 +16,14 @@ type Receipt = {
   feedback?: string
   hint?: string
   status?: string
+  keyOrigin?: Work['keyOrigin']
+  verified?: boolean
+  keyMatch?: boolean
 }
 type Change = { statement: D1PreparedStatement; receipt: Receipt }
 type Agent = { host: string; client: 'web' | 'mcp' }
 const conflict =
   'This record changed on another device. Refresh to see the saved version before trying again.'
-const normalise = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en')
-function matchesKey(answer: string, key: string) {
-  const numeric = /^[+-]?(?:\d+\.?\d*|\.\d+)$/
-  if (numeric.test(key) && numeric.test(answer))
-    return Number.isFinite(Number(key)) && Number(key) === Number(answer)
-  return normalise(answer) === normalise(key)
-}
 export async function change(
   ctx: Context,
   action: StudyAction,
@@ -37,7 +35,7 @@ export async function change(
   const body = studySchemas[action].parse(input)
   const op = body.operationId
   const fingerprint = await digest(JSON.stringify([action, body, actor.client]))
-  async function prior() {
+  async function prior(): Promise<Receipt | null> {
     const row = await db
       .prepare('SELECT fingerprint,result FROM receipts WHERE owner=? AND operation_id=?')
       .bind(user.id, op)
@@ -48,7 +46,11 @@ export async function change(
       409,
       'This request identifier has already been used for a different change.',
     )
-    return JSON.parse(row.result) as Receipt
+    const result = JSON.parse(row.result) as Receipt
+    // Older receipts have no evidence of how the key was produced.
+    if (action === 'submit_attempt' && typeof result.correct === 'boolean' && result.verified === undefined)
+      return { ...result, correct: null, keyMatch: result.correct, keyOrigin: 'legacy', verified: false }
+    return result
   }
   const cached = await prior()
   if (cached) return cached
@@ -107,12 +109,12 @@ async function prepareChange(
             'UPDATE subjects SET name=?,goal=?,source=?,topics=?,colour=?,deadline=?,archived=?,updated_at=?,version=version+1 WHERE owner=? AND id=? AND version=?',
           )
           .bind(
-            p.name,
-            p.goal,
-            p.source,
-            JSON.stringify(p.topics),
+            p.name ?? current.name,
+            p.goal ?? current.goal,
+            p.source ?? current.source,
+            JSON.stringify(p.topics ?? current.topics),
             p.colour ?? current.colour,
-            p.deadline,
+            p.deadline ?? current.deadline,
             Number(p.archived ?? current.archived),
             now,
             owner,
@@ -123,6 +125,7 @@ async function prepareChange(
         p.version! + 1,
       )
     }
+    ensure(p.name, 400, 'Include a name for the new subject.')
     const count = Number(
       await db.prepare('SELECT COUNT(*) FROM subjects WHERE owner=?').bind(owner).first<number>('COUNT(*)'),
     )
@@ -137,11 +140,11 @@ async function prepareChange(
           key,
           owner,
           p.name,
-          p.goal,
-          p.source,
-          JSON.stringify(p.topics),
+          p.goal ?? '',
+          p.source ?? '',
+          JSON.stringify(p.topics ?? []),
           p.colour ?? count % 7,
-          p.deadline,
+          p.deadline ?? '',
           now,
           now,
         ),
@@ -152,24 +155,47 @@ async function prepareChange(
   if (action === 'save_commitment') {
     const p = studySchemas.save_commitment.parse(body)
     ensure(Boolean(p.id) === Boolean(p.version), 400, 'To edit a deadline, include its current version.')
-    ensure(!(await getSubject(ctx, p.subjectId)).archived, 409, 'Restore this subject first.')
+    const subject = await getSubject(ctx, p.subjectId)
+    ensure(!subject.archived, 409, 'Restore this subject first.')
+    const topic = p.topic ? subject.topics.find((t) => topicKey(t) === topicKey(p.topic!)) : p.topic
+    ensure(!p.topic || topic, 400, 'Choose an existing topic for this assignment.')
     if (p.id)
       return build(
         db
           .prepare(
-            'UPDATE commitments SET title=?,date=?,minutes=?,done=?,version=version+1 WHERE owner=? AND subject_id=? AND id=? AND version=?',
+            'UPDATE commitments SET title=COALESCE(?,title),date=COALESCE(?,date),minutes=COALESCE(?,minutes),done=COALESCE(?,done),topic=COALESCE(?,topic),version=version+1 WHERE owner=? AND subject_id=? AND id=? AND version=?',
           )
-          .bind(p.title, p.date, p.minutes, Number(p.done), owner, p.subjectId, p.id, p.version!),
+          .bind(
+            p.title ?? null,
+            p.date ?? null,
+            p.minutes ?? null,
+            p.done === undefined ? null : Number(p.done),
+            topic ?? null,
+            owner,
+            p.subjectId,
+            p.id,
+            p.version!,
+          ),
         p.id,
         p.version! + 1,
       )
+    ensure(p.title && p.date, 400, 'Include a task and date for the new deadline.')
     const key = id()
     return build(
       db
         .prepare(
-          'INSERT INTO commitments (id,owner,subject_id,title,date,minutes,done) VALUES(?,?,?,?,?,?,?)',
+          'INSERT INTO commitments (id,owner,subject_id,title,date,minutes,done,topic) VALUES(?,?,?,?,?,?,?,?)',
         )
-        .bind(key, owner, p.subjectId, p.title, p.date, p.minutes, Number(p.done)),
+        .bind(
+          key,
+          owner,
+          p.subjectId,
+          p.title,
+          p.date,
+          p.minutes ?? 30,
+          Number(p.done ?? false),
+          topic ?? '',
+        ),
       key,
       1,
     )
@@ -181,8 +207,8 @@ async function prepareChange(
         .prepare(
           `INSERT INTO work
       (id,owner,subject_id,topic,title,kind,mode,host,created_at,updated_at,source,minutes,time_kind,help,status,
-       correct,marker,prompt,answer,feedback,choices,visual,next,answer_key,explanation,hint)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       correct,marker,prompt,answer,feedback,choices,visual,next,answer_key,explanation,hint,key_origin,purpose,related_id)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         )
         .bind(
           detail.id,
@@ -211,20 +237,28 @@ async function prepareChange(
           detail.solution || null,
           detail.explanation || '',
           detail.hint || '',
+          detail.keyOrigin ?? 'none',
+          detail.purpose ?? 'practice',
+          detail.relatedId ?? null,
         ),
       detail.id,
       1,
-      { status: detail.status },
+      { status: detail.status, keyOrigin: detail.keyOrigin },
     )
   }
   const { id: key, version } = body as { id: string; version: number }
   const old = await db
     .prepare(
-      'SELECT status,version,answer_key,explanation,hint,help,answer,choices,next,visual,marker FROM work WHERE id=? AND owner=?',
+      'SELECT status,version,answer_key,explanation,hint,help,answer,choices,next,visual,marker,kind,key_origin,first_answer,first_help,first_at FROM work WHERE id=? AND owner=?',
     )
     .bind(key, owner)
     .first<{
       status: string
+      kind: Work['kind']
+      key_origin: NonNullable<Work['keyOrigin']>
+      first_answer: string
+      first_help: Work['help']
+      first_at: number | null
       version: number
       answer_key: string | null
       explanation: string
@@ -239,9 +273,28 @@ async function prepareChange(
   ensure(old, 404, 'Activity not found.')
   ensure(old.version === version, 409, conflict)
   const where = ' WHERE owner=? AND id=? AND version=?'
+  if (action === 'correct_result') {
+    ensure(actor.client === 'web', 403, 'Make corrections in History.')
+    ensure(
+      old.status === 'completed' && (old.kind === 'check' || old.kind === 'graph') && !!old.answer,
+      409,
+      'Choose a submitted check.',
+    )
+    const p = studySchemas.correct_result.parse(body)
+    // Keep the original feedback and study time. A personal correction can withdraw
+    // credit but can never certify the learner's answer or turn it into a new session.
+    return build(
+      db
+        .prepare("UPDATE work SET correction=?,marker='self',correct=?,version=version+1" + where)
+        .bind(p.reason, p.correct === null ? null : Number(p.correct), owner, key, version),
+      key,
+      version + 1,
+      { status: 'completed', correct: p.correct, feedback: p.reason, verified: false },
+    )
+  }
   if (action === 'propose_assessment') {
     ensure(
-      old.status === 'review' && !old.answer_key && old.marker === 'pending',
+      old.status === 'review' && old.marker === 'pending',
       409,
       'Only unmarked written attempts can receive a review.',
     )
@@ -268,6 +321,14 @@ async function prepareChange(
     )
   }
   ensure(old.status === 'open', 409, 'This answer was already submitted.')
+  // Preserve one deliberate first effort, not a log of every keystroke.
+  // The version guard keeps the snapshot, hint and final answer in the same write.
+  const snapshot = (draft: string, help: string) => {
+    if (old.first_answer) return [old.first_answer, old.first_help, old.first_at] as const
+    if (old.answer.trim()) return [old.answer, old.help, now] as const
+    return draft.trim() ? ([draft, help, now] as const) : (['', 'unknown', null] as const)
+  }
+  const firstFields = 'first_answer=?,first_help=?,first_at=?,'
   if (action === 'save_checkpoint') {
     const p = studySchemas.save_checkpoint.parse(body)
     if (p.visual) {
@@ -283,8 +344,14 @@ async function prepareChange(
     }
     return build(
       db
-        .prepare('UPDATE work SET answer=?,help=?,next=?,visual=?,version=version+1,updated_at=?' + where)
+        .prepare(
+          'UPDATE work SET ' +
+            firstFields +
+            'answer=?,help=?,next=?,visual=?,version=version+1,updated_at=?' +
+            where,
+        )
         .bind(
+          ...snapshot(p.draft ?? '', p.assisted ? 'assisted' : old.help),
           p.draft ?? old.answer,
           p.assisted ? 'assisted' : old.help,
           p.next ?? old.next,
@@ -300,13 +367,28 @@ async function prepareChange(
     )
   }
   if (action === 'request_hint') {
+    const input = studySchemas.request_hint.parse(body)
+    const draft = input.draft ?? old.answer
     const hint =
       old.hint ||
       'Identify the quantity or claim being asked for. Which one principle connects it to what you already know?'
     return build(
       db
-        .prepare("UPDATE work SET help='assisted',hint_shown=1,version=version+1,updated_at=?" + where)
-        .bind(now, owner, key, version),
+        .prepare(
+          'UPDATE work SET ' +
+            firstFields +
+            "answer=?,help='assisted',hint_shown=1,hint=?,version=version+1,updated_at=?" +
+            where,
+        )
+        .bind(
+          ...snapshot(draft, input.assisted ? 'assisted' : old.help),
+          draft,
+          hint,
+          now,
+          owner,
+          key,
+          version,
+        ),
       key,
       version + 1,
       { hint, status: 'open' },
@@ -320,13 +402,17 @@ async function prepareChange(
       400,
       'Choose one of the supplied options.',
     )
-  const correct = old.answer_key ? matchesKey(p.answer, old.answer_key) : null
+  const correct = old.answer_key ? matchesKey(p.answer, old.answer_key, !!old.choices) : null
   const help = old.help === 'assisted' ? 'assisted' : p.help
   const status = correct === null ? 'review' : 'completed'
+  const verified = correct !== null && old.key_origin === 'built-in'
   const feedback =
     correct === null
-      ? 'Waiting for feedback.'
+      ? old.answer_key
+        ? 'Please check the method and units. This answer needs a review.'
+        : 'Waiting for feedback.'
       : [
+          verified ? '' : 'Provisional comparison. Confirm the key and reasoning before using this result.',
           correct ? 'Matches the stored key.' : 'The stored answer is ' + old.answer_key + '.',
           old.explanation,
         ]
@@ -335,10 +421,13 @@ async function prepareChange(
   return build(
     db
       .prepare(
-        'UPDATE work SET answer=?,help=?,minutes=?,time_kind=?,status=?,marker=?,feedback=?,correct=?,version=version+1,updated_at=?' +
+        'UPDATE work SET ' +
+          firstFields +
+          'answer=?,help=?,minutes=?,time_kind=?,status=?,marker=?,feedback=?,correct=?,version=version+1,updated_at=?' +
           where,
       )
       .bind(
+        ...snapshot(p.answer, help),
         p.answer,
         help,
         p.minutes,
@@ -354,7 +443,14 @@ async function prepareChange(
       ),
     key,
     version + 1,
-    { correct, feedback, status },
+    {
+      correct: verified ? correct : null,
+      keyMatch: correct ?? undefined,
+      feedback,
+      status,
+      keyOrigin: old.key_origin,
+      verified,
+    },
   )
 }
 
@@ -368,8 +464,24 @@ async function newWork(
 ): Promise<NewWork> {
   const subject = await getSubject(ctx, (body as { subjectId: string }).subjectId)
   ensure(!subject.archived, 409, 'Restore this subject before adding more work.')
+  const link = body as { relatedId?: string; purpose?: Work['purpose']; topic?: string }
+  const previous = link.relatedId ? await getWork(ctx, link.relatedId) : undefined
+  if (previous) {
+    ensure(
+      previous.subjectId === subject.id && previous.status !== 'open',
+      409,
+      'Choose a completed item from this subject.',
+    )
+    ensure(
+      !link.topic || topicKey(previous.topic) === topicKey(link.topic),
+      409,
+      'Continue on the same topic or start a separate activity.',
+    )
+  }
   const base = {
     id: id(),
+    relatedId: previous?.id,
+    purpose: link.purpose ?? ('practice' as const),
     subjectId: subject.id,
     host: actor.host,
     createdAt: ctx.now,
@@ -403,11 +515,33 @@ async function newWork(
   let p: Activity
   if (action === 'start_practice') {
     const request = studySchemas.start_practice.parse(body)
-    const generated = makePractice(subject, request.topic, crypto.getRandomValues(new Uint16Array(1))[0])
+    const topic = request.topic || previous?.topic || ''
+    const seed = crypto.getRandomValues(new Uint16Array(1))[0]
+    const recent = (
+      await ctx.db
+        .prepare(
+          "SELECT topic,prompt FROM work WHERE owner=? AND subject_id=? AND kind IN ('check','graph') ORDER BY updated_at DESC LIMIT 120",
+        )
+        .bind(ctx.user.id, subject.id)
+        .all<{ topic: string; prompt: string }>()
+    ).results
+    const seen = new Set(recent.map(itemKey))
+    if (previous) seen.add(itemKey(previous))
+    const transfer = request.purpose === 'transfer'
+    let generated: ReturnType<typeof makePractice> = null
+    for (let i = 0; i < 24; i++) {
+      const candidate = makePractice(subject, topic, seed + i, transfer)
+      if (!candidate) break
+      if (previous && topicKey(candidate.topic) !== topicKey(previous.topic)) continue
+      if (seen.has(itemKey(candidate))) continue
+      if (transfer && previous && familyKey(previous) === familyKey(candidate)) continue
+      generated = candidate
+      break
+    }
     ensure(
       generated,
       422,
-      'No built-in check matches that topic. Use the suggested prompt in your AI for a tailored question.',
+      'No fresh built-in check fits this topic. Copy the prompt for a new question in your AI.',
     )
     p = studySchemas.issue_activity.parse({
       ...generated,
@@ -442,6 +576,13 @@ async function newWork(
     feedback: '',
     choices: p.choices,
     visual: p.visual,
+    keyOrigin: !p.solution
+      ? 'none'
+      : action === 'start_practice'
+        ? 'built-in'
+        : actor.client === 'web'
+          ? 'learner'
+          : 'assistant',
     solution: p.solution,
     hint: p.hint,
     explanation: p.explanation,

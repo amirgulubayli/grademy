@@ -19,12 +19,12 @@
 
 grademy is a free, open-source tutoring system that works inside the AI chat you already use. Your tutor maps out your syllabus with you. It notices which steps you can do alone, adapts the explanation when you get stuck and checks what you remember later. Its [MCP server](docs/mcp.md) keeps the work you approve available across connected assistants and devices.
 
-[![A physics question answered with a hint, followed by a recommendation to try another independently](docs/images/lesson.png)](https://grademy.io/#try)
+[![A percentages question answered with a hint and a suggested diagram to try next](docs/images/lesson.png)](https://grademy.io/#try)
 
 ## Start in your usual chat
 
-1. [Choose your assistant](https://grademy.io/setup) and select **Copy the prompt**. You can inspect it under **View prompt**.
-2. Paste it into a new chat. To keep progress, sign in to grademy and approve the connection when prompted. You can also start with just the prompt.
+1. [Choose your assistant](https://grademy.io/setup). **Start in my AI** gives you a lesson without signing in. Select **Copy the prompt** and paste it in your chat.
+2. To keep progress, choose [Save my place](https://grademy.io/setup?connect=1). Paste the connection prompt, sign in on grademy and approve access. Check the first read and save under **Account → AI connections**.
 3. Say **“Let’s get started.”** Your tutor can pick up an unfinished question or choose the next one from your course. Find saved work under **History → Sessions**.
 
 <details>
@@ -50,7 +50,9 @@ Choose **Streamable HTTP** with OAuth and dynamic client registration. Ask the a
 
 ## How the next question is chosen
 
-[The planner](src/domain/planner.ts) looks at unfinished work, time available, deadlines, mistakes and delayed recall. It keeps supported answers separate from independent ones. Its recommendations are estimates, and you can always choose another topic.
+[The planner](src/domain/planner.ts) looks at unfinished work, time available, deadlines, mistakes and delayed recall. For a worksheet due tomorrow, it can suggest a short check on the step that needed a hint. Select a topic in Subjects to change direction.
+
+The [built-in question bank](src/server/practice.ts) covers 32 topics in 11 subjects. After an unaided answer, a fresh check on a later day tests recall. A different setting then checks whether the learner can apply the idea. Your AI can create other questions and full practice papers. Its marking stays provisional. [Run the teaching checks](evals/README.md).
 
 ![Progress showing suggested practice, time available and reasons for each suggestion](docs/images/progress.png)
 
@@ -59,7 +61,7 @@ Choose **Streamable HTTP** with OAuth and dynamic client registration. Ask the a
 
 ![A fictional learner’s recent sessions grouped by subject](docs/images/sessions.png)
 
-Open the previous question, save a recap, or copy a session summary for your next chat. **History → Papers** holds timed practice, answers and reviews.
+Open the previous question, save a recap, or copy a session summary for your next chat. **History → Papers** holds timed practice, answers and reviews. Open a submitted mistake to try a new question linked to it.
 
 </details>
 

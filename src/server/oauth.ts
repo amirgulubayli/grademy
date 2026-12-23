@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { ensure, ApiError, json } from './http'
 
 const scopes = ['study:read', 'study:write', 'offline_access']
-type OAuthProps = { host: string }
+type OAuthProps = { host: string; statusId?: string }
 type Storage = { OAUTH_KV: KVNamespace }
 
 /** Use the same primary as study records so a revoked grant disappears immediately.
@@ -116,7 +116,12 @@ export function oauth(origin: string, db: D1Database, execution: ExecutionContex
     async validate(token: string) {
       const access = await auth.validateToken<OAuthProps>(resource, token, env).catch(() => null)
       if (!access || !access.scope.includes('study:read')) return null
-      return { owner: access.userId, host: access.props.host, canWrite: access.scope.includes('study:write') }
+      return {
+        owner: access.userId,
+        host: access.props.host,
+        canWrite: access.scope.includes('study:write'),
+        connection: access.props.statusId ? 'oauth:' + access.props.statusId : undefined,
+      }
     },
     async offer(input: unknown) {
       const { search } = z.object({ search: z.string().startsWith('?').max(8192) }).parse(input)
@@ -156,12 +161,14 @@ export function oauth(origin: string, db: D1Database, execution: ExecutionContex
         const decision = await api.approveConsent(req, handle)
         const request = decision.request
         const host = providerName(request.redirectUri)
+        // Independent grants to one client must never share an activity indicator.
+        const statusId = crypto.randomUUID()
         const result = await api.completeAuthorization({
           request,
           userId: owner,
           scope: request.scope,
-          metadata: { host, domain: new URL(request.redirectUri).hostname },
-          props: { host },
+          metadata: { host, domain: new URL(request.redirectUri).hostname, statusId },
+          props: { host, statusId },
           revokeExistingGrants: false,
         })
         return withCookies({ redirect: result.redirectTo }, decision.headers)
@@ -175,6 +182,7 @@ export function oauth(origin: string, db: D1Database, execution: ExecutionContex
         id: g.id,
         scope: g.scope,
         host: g.metadata?.host || 'Connected assistant',
+        statusId: g.metadata?.statusId as string | undefined,
         domain: g.metadata?.domain,
         createdAt: g.createdAt,
       }))

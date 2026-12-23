@@ -8,6 +8,8 @@ import { briefFor, createPass } from './study-pass'
 export async function connections(req: Request, ctx: Context, session: Session, auth?: OAuth) {
   const { db, user, now } = ctx
   const path = new URL(req.url).pathname
+  const clearStatus = (connection: string) =>
+    db.prepare('DELETE FROM connection_status WHERE owner=? AND connection=?').bind(user.id, connection).run()
   const currentPass = () =>
     db
       .prepare(
@@ -21,7 +23,7 @@ export async function connections(req: Request, ctx: Context, session: Session, 
     return json({ subjectId, markdown: await briefFor(ctx, subjectId) })
   }
   if (req.method === 'GET' && path === '/api/connections') {
-    const [keys, passkeys, providers, pass] = await Promise.all([
+    const [keys, passkeys, providers, pass, status] = await Promise.all([
       db
         .prepare(
           'SELECT id,label,can_write AS canWrite,created_at AS createdAt,expires_at AS expiresAt,last_used AS lastUsed FROM access_keys WHERE owner=? AND expires_at>? ORDER BY created_at DESC',
@@ -36,8 +38,30 @@ export async function connections(req: Request, ctx: Context, session: Session, 
         .all(),
       auth?.list(user.id) || [],
       currentPass(),
+      db
+        .prepare(
+          'SELECT connection,read_at AS readAt,saved_at AS savedAt FROM connection_status WHERE owner=?',
+        )
+        .bind(user.id)
+        .all<{ connection: string; readAt: number; savedAt: number }>(),
     ])
-    return json({ keys: keys.results, passkeys: passkeys.results, providers, pass, oauth: !!auth })
+    const times = new Map(
+      status.results.map(({ connection, readAt, savedAt }) => [
+        connection,
+        { readAt: readAt || null, savedAt: savedAt || null },
+      ]),
+    )
+    return json({
+      keys: keys.results.map((k) => ({ ...k, ...times.get('key:' + k.id) })),
+      passkeys: passkeys.results,
+      providers: providers.map(({ statusId, ...g }) => ({
+        ...g,
+        hasStatus: !!statusId,
+        ...(statusId ? times.get('oauth:' + statusId) : {}),
+      })),
+      pass,
+      oauth: !!auth,
+    })
   }
   ensure(req.method === 'POST', 405, 'Use POST to change connections.')
   const body = await req.json()
@@ -53,6 +77,7 @@ export async function connections(req: Request, ctx: Context, session: Session, 
       .bind(id(), await digest('access:' + key), now, now + 30 * 86400000, target.id, user.id, now)
       .run()
     ensure(result.meta.changes, 409, 'That key is no longer active. Refresh connections.')
+    await clearStatus('key:' + target.id)
     return json({ key })
   }
   if (path === '/api/connections/key') {
@@ -88,9 +113,13 @@ export async function connections(req: Request, ctx: Context, session: Session, 
     }
     if (target.type === 'oauth') {
       ensure(auth, 400, 'OAuth is unavailable here.')
-      return auth.revoke(user.id, target.id)
+      const grant = (await auth.list(user.id)).find((g) => g.id === target.id)
+      const result = await auth.revoke(user.id, target.id)
+      if (grant?.statusId) await clearStatus('oauth:' + grant.statusId)
+      return result
     }
     await db.prepare('DELETE FROM access_keys WHERE owner=? AND id=?').bind(user.id, target.id).run()
+    await clearStatus('key:' + target.id)
     return json({ ok: true })
   }
   ensure(auth, 400, 'This local instance uses a personal connection key.')
@@ -111,7 +140,7 @@ export function resource(origin: string) {
 }
 export async function mcp(req: Request, db: D1Database, origin: string, now: number, auth?: OAuth) {
   const key = /^Bearer ([^\s]{1,4096})$/i.exec(req.headers.get('Authorization') || '')?.[1]
-  let account: { owner: string; host: string; canWrite: boolean } | null = null
+  let account: { owner: string; host: string; canWrite: boolean; connection?: string } | null = null
   if (key?.startsWith('gmy_')) {
     const row = await db
       .prepare(
@@ -120,7 +149,7 @@ export async function mcp(req: Request, db: D1Database, origin: string, now: num
       .bind(await digest('access:' + key), now)
       .first<{ owner: string; label: string; can_write: number; last_used: number | null; id: string }>()
     if (row) {
-      account = { owner: row.owner, host: row.label, canWrite: !!row.can_write }
+      account = { owner: row.owner, host: row.label, canWrite: !!row.can_write, connection: 'key:' + row.id }
       if (!row.last_used || now - row.last_used > 300000)
         await db
           .prepare('UPDATE access_keys SET last_used=? WHERE id=? AND owner=?')
@@ -150,5 +179,5 @@ export async function mcp(req: Request, db: D1Database, origin: string, now: num
     return res
   }
   if (req.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } })
-  return serveMcp(req, { db, user, now, origin }, account.host, account.canWrite)
+  return serveMcp(req, { db, user, now, origin }, account.host, account.canWrite, account.connection)
 }

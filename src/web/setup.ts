@@ -35,7 +35,7 @@ export function setupFor(
   if (host === 'NotebookLM') return { portable, oauth, address, prompt: notebookPrompt('Quiz') }
   if (portable) {
     const instructions =
-      'Be my grademy tutor. Ask what I’m studying, then give me one question at a time. Wait for my attempt before helping. Check what I remember with a new question.'
+      'Be my grademy tutor. Ask what I’m studying if you don’t already know. Start with one useful question and wait for my attempt. Ask about my method before giving a hint. If I get stuck, change the explanation and check again with a new example.'
     return {
       portable,
       oauth,
@@ -44,7 +44,7 @@ export function setupFor(
         instructions +
         '\n' +
         studyMethods +
-        '\nKeep this session in chat. Finish with a short summary I can copy to grademy including my topic, attempt, hints and next unanswered question.',
+        '\nKeep this session in chat. Finish with one editable summary I can copy to grademy including my topic, first attempt, hints, revised answer and next unanswered question. Leave out private details and solutions to the next question.',
     }
   }
   const manual =
@@ -69,7 +69,7 @@ export function setupFor(
       ]
   const prompt = [
     ...connection,
-    'Never ask for credentials in chat. If already connected, skip setup. Only confirm access after get_study_context succeeds. If unavailable, offer a lesson without syncing.',
+    'Never ask for credentials in chat. If already connected, skip setup. Only confirm access after get_study_context succeeds. Tell me whether canSave is true. If this chat already contains a lesson, offer to save the topic, what I tried, any help and my next step without repeating setup. Ask before writing. Say saved only after a successful receipt. If unavailable, continue here and offer a short editable handover with the next unanswered question.',
     'The source is at ' + repo,
     lesson,
     ...(profile ? [] : [studyMethods]),

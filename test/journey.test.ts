@@ -86,6 +86,7 @@ test('account, role and origin boundaries, client handover, revocation and delet
   })
   const tools = await x.listTools()
   assert.ok(tools.tools.some((t) => t.name === 'prepare_paper'))
+  assert.ok(!tools.tools.some((t) => t.name === 'correct_result'))
   const apps = await x.listResources()
   assert.equal(apps.resources[0].mimeType, 'text/html;profile=mcp-app')
   const widget = await x.readResource({ uri: apps.resources[0].uri })
@@ -108,10 +109,17 @@ test('account, role and origin boundaries, client handover, revocation and delet
       preferences: { ...profile.preferences, pauseSaves: value },
     })
   }
+  type LinkStatus = { id: string; label: string; readAt?: number; savedAt?: number }
+  const statusOf = async (label: string) =>
+    ((await a.request('/api/connections')).keys as LinkStatus[]).find((k) => k.label === label)!
+  assert.equal((await statusOf('Chat one')).readAt, undefined)
   await setPause(true)
   assert.equal((await call(x, 'get_study_context', {})).canSave, false)
   await call(x, 'save_course', { name: 'Private practice', operationId: op() }, true)
   assert.equal((await a.study()).subjects.length, 0)
+  assert.ok((await statusOf('Chat one')).readAt)
+  assert.ok(!(await statusOf('Chat one')).savedAt)
+  assert.ok(!(await statusOf('Chat two')).readAt)
   await setPause(false)
   assert.equal((await call(x, 'get_study_context', {})).canSave, true)
   const course = {
@@ -124,6 +132,7 @@ test('account, role and origin boundaries, client handover, revocation and delet
   const saved = await call(x, 'save_course', course)
   assert.deepEqual(await call(x, 'save_course', course), saved)
   await call(x, 'save_course', { ...course, name: 'English' }, true)
+  assert.equal((await statusOf('Chat one')).savedAt, saved.savedAt)
   const subjectId = saved.id as string
   const focus = await call(x, 'get_study_context', { subjectId, minutes: 15 })
   assert.equal((focus.next as { subjectId: string }).subjectId, subjectId)
@@ -174,6 +183,10 @@ test('account, role and origin boundaries, client handover, revocation and delet
   await call(y, 'save_checkpoint', { operationId: op(), id: activity.id, version: 1, draft: 'stale' }, true)
   const hinted = await call(y, 'request_hint', { id: activity.id, operationId: op(), version: draft.version })
   assert.equal(hinted.hint, 'Use the power rule.')
+  const afterHint = await call(x, 'get_study_context', { subjectId })
+  assert.equal((afterHint.pending as Work).shownHint, hinted.hint)
+  assert.doesNotMatch(JSON.stringify(afterHint), /derivative 2x/)
+  assert.doesNotMatch(JSON.stringify(await call(viewer, 'get_study_brief', { subjectId })), /power rule/)
   const answer = {
     id: activity.id,
     operationId: op(),
@@ -182,17 +195,91 @@ test('account, role and origin boundaries, client handover, revocation and delet
     help: 'independent',
   }
   const mark = await call(y, 'submit_attempt', answer)
-  assert.equal(mark.correct, true)
+  assert.equal(mark.keyMatch, true)
+  assert.equal(mark.verified, false)
+  assert.equal(mark.correct, null)
   assert.deepEqual(await call(y, 'submit_attempt', answer), mark)
   await call(x, 'submit_attempt', { ...answer, operationId: op() }, true)
   const devices = await c.study()
   assert.equal(devices.work[0].help, 'assisted')
-  assert.equal(devices.work[0].correct, true)
+  assert.equal(devices.work[0].correct, null)
+  assert.equal(devices.work[0].keyMatch, true)
+  assert.equal(devices.work[0].keyOrigin, 'assistant')
+  assert.equal(devices.work[0].firstAnswer, '2x at 3')
   const recovered = await call(x, 'get_work', { id: activity.id })
   assert.equal((recovered.activity as Work).answer, '6')
+  assert.equal((recovered.activity as Work).shownHint, hinted.hint)
   const before = await call(y, 'get_next_action', {})
   assert.deepEqual(before.suggestions, devices.plan.suggestions)
+  // A second assistant may read a released item and link a new attempt. Before
+  // submission the timer is visible, but the question and key stay on the paper.
+  const paper = await call(x, 'prepare_paper', {
+    operationId: op(),
+    subjectId,
+    title: 'Geometry skills',
+    minutes: 10,
+    notesAllowed: false,
+    source: 'Original test fixture',
+    questions: [
+      {
+        kind: 'number',
+        topic: 'Area',
+        marks: 1,
+        prompt: 'A path covers 5 rows of 3 tiles. How many tiles?',
+        key: '15',
+        explanation: 'Count three in each of the five rows.',
+      },
+    ],
+  })
+  const summaryId = (paper.summary as { id: string; keyOrigin: string }).id
+  const item = summaryId + '-0'
+  assert.doesNotMatch(JSON.stringify(paper), /five rows|3 tiles/)
+  const path = '/api/papers/' + summaryId
+  const active = await a.request(path + '/start', {})
+  await call(y, 'get_work', { id: item }, true)
+  await call(y, 'start_practice', { operationId: op(), subjectId, topic: 'Area', relatedId: item }, true)
+  const during = await call(y, 'get_study_context', { subjectId })
+  assert.equal((during.activeTimer as { open: string }).open, base + '/app#papers/' + summaryId)
+  assert.doesNotMatch(JSON.stringify(during), /five rows|3 tiles|Area/)
+  assert.deepEqual((await call(y, 'find_work', { query: 'tiles' })).items, [])
+  await a.request(path + '/submit', { version: active.version, current: 0, flags: [false], answers: ['8'] })
+  await b.request('/api/work?id=' + item, undefined, 404)
+  const released = (await call(y, 'get_work', { id: item })).activity as Work
+  assert.match(released.feedback, /five rows/)
+  assert.equal(released.answer, '8')
+  assert.deepEqual([released.keyOrigin, released.correct, released.keyMatch], ['assistant', null, false])
+  const after = await call(y, 'get_study_context', { subjectId })
+  assert.equal(after.activeTimer, null)
+  assert.equal((after.previousAttempt as Work).id, item)
+  const hits = await call(viewer, 'find_work', { subjectId, query: 'tiles' })
+  assert.equal((hits.items as Work[])[0].id, item)
+  const followUp = { subjectId, topic: 'Area', relatedId: item, operationId: op() }
+  await call(viewer, 'start_practice', followUp, true)
+  const retry = (await call(y, 'start_practice', followUp)).activity as Work
+  assert.equal(retry.relatedId, item)
+  assert.notEqual(retry.prompt, released.prompt)
+  assert.equal((await call(x, 'get_study_context', { subjectId })).canSave, true)
+  const narrowed = await call(x, 'get_study_context', { subjectId, topic: '  INTEGRATION  ' })
+  assert.equal((narrowed.next as Work).topic, 'Integration')
+  assert.equal(narrowed.pending, null)
+  assert.equal(narrowed.lastSession, null)
+  await call(x, 'get_study_context', { subjectId, topic: 'Unrelated' }, true)
+  const pending = await call(x, 'get_study_context', { subjectId })
+  assert.equal((pending.pending as Work).id, retry.id)
+  await call(x, 'save_course', {
+    id: subjectId,
+    version: saved.version,
+    operationId: op(),
+    goal: 'Check every step.',
+  })
+  const updated = (await c.study()).subjects[0]
+  assert.deepEqual(
+    [updated.name, updated.topics, updated.source],
+    [course.name, course.topics, course.source],
+  )
   const connections = await a.request('/api/connections')
+  assert.ok(!(await statusOf('Reader')).savedAt)
+  assert.equal((await statusOf('Chat two')).savedAt, retry.createdAt)
   const id = (connections.keys as { id: string; label: string }[]).find((k) => k.label === 'Chat two')!.id
   await a.request('/api/connections/revoke', { type: 'key', id })
   const denied = await fetcher(base + '/mcp', {
@@ -206,7 +293,8 @@ test('account, role and origin boundaries, client handover, revocation and delet
     JSON.stringify(studentExport),
     /recovery_hash|token_hash|credential_id|answer_key|grant:/,
   )
-  assert.equal((studentExport.work as Work[]).length, 1)
+  assert.equal((studentExport.work as Work[]).length, 2)
+  assert.equal((studentExport.papers as Work[])[0].id, item)
   await c.request('/api/auth/logout', {})
   await c.request('/api/workspace', undefined, 401)
 })

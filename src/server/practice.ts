@@ -1,44 +1,26 @@
-import type { Mode, Subject, Visual } from '../domain/types'
+import type { Subject } from '../domain/types'
+import { type Item, type Practice, calculation, choice } from './questions'
+import { applications } from './applications'
+import { extraChecks } from './variations'
 
-export type Practice = {
-  title: string
-  topic: string
-  prompt: string
-  choices?: string[]
-  solution: string
-  explanation: string
-  hint: string
-  visual?: Visual
-  mode: Mode
-}
-
-type Item = Omit<Practice, 'mode' | 'topic'>
+export type { Practice } from './questions'
 type Activity = [topics: string, build: (seed: number) => Item]
 type Course = [names: string, activities: Activity[]]
 
-function calculation(
-  title: string,
-  prompt: string,
-  value: number,
-  hint: string,
-  explanation: string,
-  visual?: Visual,
-): Item {
-  return { title, prompt, solution: String(value), hint, explanation, ...(visual && { visual }) }
-}
-
-function choice(
-  title: string,
-  prompt: string,
-  solution: string,
-  wrong: string[],
-  hint: string,
-  explanation: string,
-): Item {
-  return { title, prompt, solution, choices: [solution, ...wrong], hint, explanation }
-}
-
 const maths: Activity[] = [
+  [
+    'Area|area of a square|area of rectangles|area and perimeter|square area',
+    (n) => {
+      const side = 5 + (n % 15)
+      return calculation(
+        'Count the squares',
+        `A square has sides of ${side} cm. What is its area in square centimetres?`,
+        side * side,
+        'Count how many unit squares fit along a row, then count the rows.',
+        `There are ${side} rows of ${side} squares. ${side} × ${side} = ${side * side} cm². Adding four sides measures the perimeter.`,
+      )
+    },
+  ],
   [
     'Differentiation|derivatives|calculus|power rule|gradient at a point|gradient of a curve|tangents|differentiating quadratics',
     (n) => {
@@ -182,6 +164,44 @@ const physics: Activity[] = [
 ]
 
 const biology: Activity[] = [
+  [
+    'Respiration|aerobic respiration|cellular respiration',
+    (n) =>
+      [
+        choice(
+          'A leaf in daylight',
+          'A leaf releases oxygen overall in bright light. Does it still use oxygen for aerobic respiration?',
+          'Yes, both processes occur',
+          ['No, respiration stops in light', 'Only in the root'],
+          'Separate what the leaf produces from what it uses.',
+          'Respiration releases energy in living cells day and night. Photosynthesis can produce more oxygen than those cells use.',
+        ),
+        choice(
+          'In the dark',
+          'A plant stays in darkness overnight. Which process continues to release energy in living cells?',
+          'Respiration',
+          ['Photosynthesis', 'Transpiration'],
+          'Which process can use glucose without light?',
+          'Cellular respiration releases energy from glucose. Photosynthesis requires light.',
+        ),
+        choice(
+          'Where energy is released',
+          'Which cell structure carries out most of the stages of aerobic respiration?',
+          'Mitochondrion',
+          ['Chloroplast', 'Cell wall'],
+          'Consider a structure shared by animal and plant cells.',
+          'Most stages of aerobic respiration take place in mitochondria. Glycolysis occurs in the cytoplasm.',
+        ),
+        choice(
+          'Tracking carbon',
+          'In aerobic respiration, which gas contains the carbon originally in glucose?',
+          'Carbon dioxide',
+          ['Oxygen', 'Nitrogen'],
+          'Track the carbon atoms in the word equation.',
+          'Glucose and oxygen yield carbon dioxide and water. The carbon moves into carbon dioxide.',
+        ),
+      ][n % 4],
+  ],
   [
     'Osmosis|cell transport|transport in cells',
     (n) =>
@@ -458,16 +478,58 @@ const courses: Course[] = [
     'History',
     [
       [
-        'Sources|source analysis|evidence|historical sources',
-        () =>
-          choice(
-            'Check a source',
-            'A factory owner wrote “everyone welcomed the new hours” in a public notice. Which source best tests that claim independently?',
-            'Workers’ private diaries from that week',
-            ['A reprint of the notice', 'The owner’s draft of the notice'],
-            'Whose views does the claim describe?',
-            'The diaries give direct accounts from workers. Even one contrary account challenges “everyone”. A reprint or draft repeats the owner’s perspective.',
-          ),
+        'Sources|source analysis|evidence|historical sources|corroboration',
+        (n) =>
+          [
+            choice(
+              'Check a source',
+              'A factory owner wrote “everyone welcomed the new hours” in a public notice. Which source best tests that claim independently?',
+              'Workers’ private diaries from that week',
+              ['A reprint of the notice', 'The owner’s draft of the notice'],
+              'Whose views does the claim describe?',
+              'The diaries give direct accounts from workers. Even one contrary account challenges “everyone”. A reprint or draft repeats the owner’s perspective.',
+            ),
+            choice(
+              'Check attendance',
+              'A newspaper claims 800 people entered a ticketed meeting. Which source best checks the number independently?',
+              'The hall’s entry register',
+              ['A translation of the article', 'A photograph of the outside of the hall'],
+              'Look for a count made at the door.',
+              'An entry register records admissions and was made for a different purpose. A single photo outside cannot show total attendance.',
+            ),
+            choice(
+              'Trace a quotation',
+              'Three reports quote the same eyewitness verbatim. How many independent eyewitness accounts do the quotations establish?',
+              'One',
+              ['Two', 'Three'],
+              'Trace the quotation back to its origin.',
+              'Each quotation depends on the same witness. Having three copies does not create new witnesses.',
+            ),
+            choice(
+              'Check a promise',
+              'A campaign leaflet promises a library by June. What is it strongest evidence for?',
+              'What the campaign publicly promised',
+              ['That the library opened on time', 'That everyone supported the plan'],
+              'Think about when and why the leaflet was written.',
+              'A promise is evidence of the campaign message. Opening records would help check delivery.',
+            ),
+            choice(
+              'Check a wage claim',
+              'A speech says every apprentice earned more after a reform. Which source best checks the claim?',
+              'Pay records for each apprentice before and after the reform',
+              ['A second edition of the speech', 'A portrait of the speaker'],
+              'Look for evidence on both sides of the change.',
+              'Individual records let us check exceptions as well as the average.',
+            ),
+            choice(
+              'Date a recollection',
+              'Which source was recorded closest to a march on 4 May?',
+              'A participant’s diary entry dated 4 May that year',
+              ['An interview ten years later', 'A memoir published the next year'],
+              'Compare when the accounts were written.',
+              'The diary was written that day. Timing is useful, but it does not guarantee accuracy.',
+            ),
+          ][n % 6],
       ],
     ],
   ],
@@ -537,7 +599,17 @@ function aliases(names: string) {
   return names.split('|').map(normal)
 }
 
-export function makePractice(subject: Subject, topic: string, seed: number): Practice | null {
+// The catalogue is also used to exercise every supported topic in the release checks.
+export const practiceTopics = courses.flatMap(([course, activities]) =>
+  activities.map(([topic]) => [course.split('|')[0], topic.split('|')[0]] as const),
+)
+
+export function makePractice(
+  subject: Subject,
+  topic: string,
+  seed: number,
+  transfer = false,
+): Practice | null {
   const name = normal(subject.name)
   const courseName = name.replace(/^(?:(?:aqa|ocr|edexcel|igcse|gcse|a level|as level|ib|ap) )+/, '')
   const course = courses.find(([names]) => aliases(names).includes(courseName))
@@ -563,7 +635,11 @@ export function makePractice(subject: Subject, topic: string, seed: number): Pra
     : activities.find(([names]) => aliases(names).includes(query))
   if (!activity) return null
   const [names, build] = activity
-  const item = build(generic ? Math.floor(n / activities.length) : n)
+  const canonical = names.split('|')[0]
+  const create = transfer ? applications[canonical] : build
+  if (!create) return null
+  const index = generic ? Math.floor(n / activities.length) : n
+  const item = (!transfer && extraChecks[canonical]?.[index % 3]?.()) || create(index)
   if (item.choices) {
     const offset = (n + Math.floor(n / 3)) % item.choices.length
     item.choices.push(...item.choices.splice(0, offset))

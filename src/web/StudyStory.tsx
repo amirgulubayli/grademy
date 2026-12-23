@@ -24,8 +24,8 @@ export function StudyStory() {
             <div>
               <h3>Simple setup</h3>
               <p>
-                Paste the setup prompt into the AI you already pay for. Tell it your subject and follow the
-                steps to save your work.
+                Paste a prompt into the AI you already pay for. Tell it what you’re studying and try one
+                question. Choose Save my place when you want to pick up in another chat.
               </p>
             </div>
           </article>
@@ -77,8 +77,8 @@ export function StudyStory() {
             explain a step in your own words.
           </p>
           <p>
-            Later, it checks what you remember without hints. That helps it decide which approach to try
-            again.
+            A connected tutor can look back at your first attempt, see where you needed a hint and check the
+            same idea in a new setting a day later.
           </p>
           <a className="textlink" href="#try">
             Explore lesson modes <ArrowRight size={15} />

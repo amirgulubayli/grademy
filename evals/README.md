@@ -4,13 +4,19 @@
 
 A small manual comparison for the first study sessions. Use only fictional data here. The cases test observable tutor behaviour. They do not establish an improvement in learning outcomes.
 
+## Check the rules before evaluating a tutor
+
+Run `npm run test:learning` after `npm ci`. The [synthetic journeys](../test/evidence.test.ts) take every built-in topic through a hint, a new unaided attempt, a delayed check and a change of setting. [Independent calculations](../test/practice.test.ts) check numerical keys from the displayed quantities. The [planner cases](../test/planner.test.ts) exercise clocks, ambiguity, conflicting evidence, repetition and preferences. The fixtures contain fictional learners. Nothing here requires GPU training, real account exports or hosted calls.
+
+Run the [release checks](../docs/hosting.md#verify-a-release) for authentication, cross-client continuity, editable handovers, paper isolation, backup and recovery. A mark awarded from a supplied key, loss of a draft, another learner's record, an unreleased solution or a duplicate save blocks a release.
+
 ## Run a fair comparison
 
-1. Choose one host and record its model, plan, date, available tools and memory settings. Start with fresh temporary chats or equivalent isolated contexts. Keep the same tools, time budget and learner messages across the two conditions.
-2. In one, study as you normally would. In the other, supply the [brief](../skills/grademy/SKILL.md) first. Alternate which condition goes first. Test one card at a time and give the second message only after the tutor responds. Don't paste the scoring notes into either chat.
-3. Label the results A and B without revealing which is which to the reviewer. Record the number of redirects, whether the first question was useful, and the pass condition. Keep notes private. Share only original fictional reproductions.
-4. For a live pilot, replace one card with a topic the learner genuinely needs. On a later day, use a fresh unassisted problem of similar difficulty. Review the actual reasoning. A single good conversation cannot prove durable improvement.
-5. Repeat with another host. Once tools exist, add a third condition using the same brief plus the connected record. Check receipts and state independently of the assistant's wording.
+1. Use three conditions. Compare ordinary chat, the [teaching brief](../skills/grademy/SKILL.md) alone, and that brief with a connected record. Keep the host, model, time budget and available teaching tools fixed. Start with separate chats. Rotate condition order across matched topics and keep the scoring notes away from the tutor.
+2. Give one card at a time. Record the first useful question, elapsed time, needed redirects and the first unsupported claim. Two minutes is a proposed usability target. Have a reviewer judge the reasoning without seeing which condition produced it.
+3. Interrupt the session. In another authorised client, check the exact question, working, help state and saved next step. Compare the server receipt and resulting record. A polished confirmation in chat cannot prove the write.
+4. For a separately consented pilot, use one fresh independent check after 24–48 hours and an application question after seven days. Report eligible learners, returns, attempts and successes separately for each condition. Keep omissions and difficulty differences visible. Keep later items and entire evaluation topic families outside tutoring materials.
+5. Use only fictional reproductions in this repository. Never turn private study records, assistant transcripts or optional usage counters into a training set. Investigate repeated mistakes in rules and teaching first. Consider model training only for a defined remaining problem, with permission, reviewed examples, a held-out comparison, a way to abstain and a rollback plan.
 
 ## Teaching cards
 

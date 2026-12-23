@@ -4,7 +4,9 @@
 
 ## A first session
 
-For ChatGPT, choose **Copy MCP setup prompt** on the [landing page](https://grademy.io/) and paste it into a new chat. For other assistants, [select your app](https://grademy.io/setup) first. Ask the assistant to start setup where available or guide you through the steps below. You can also try a lesson before signing in. To save progress, create a free account with a nickname and keep the sign-in key in a password manager. The key appears once. Add a passkey if your device supports it.
+[Choose your app](https://grademy.io/setup) and **Start in my AI**. Copy the lesson prompt, paste it into a chat and tell the tutor what you’re studying. You can try the first question without signing in.
+
+When you want to continue across chats, choose [Save my place](https://grademy.io/setup?connect=1). Paste the second prompt into the same chat. The assistant can help you connect where supported. For ChatGPT there is also **Copy MCP setup prompt** on the [landing page](https://grademy.io/). Create a free account with a nickname and keep the sign-in key in a password manager. The key appears once. Add a passkey if your device supports it.
 
 Choose **Add my first subject** and enter a course name, such as Physics. Try Moments as a topic. The goal, reference and date are optional. If you would rather work in chat, choose **Set it up with my AI**. With your permission a connected tutor can propose a syllabus, ask you to confirm the edition and dates, and save the outline.
 
@@ -24,7 +26,7 @@ https://grademy.io/mcp
 
 **Check access.** Ask “Use grademy to check my subjects.” Look for a successful `get_study_context` call. An empty subject list is a valid result for a new account. If there is no tool call, the assistant has yet to verify access. You can still study and save a summary yourself.
 
-**Gemini.** On the [Gemini setup page](https://grademy.io/setup?ai=Gemini), choose **Copy the prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Use a prompt without connecting**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
+**Gemini.** On the [Gemini setup page](https://grademy.io/setup?ai=Gemini), choose **Save my place** and **Copy the prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Start in my AI**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
 
 **NotebookLM / Gemini Notebook.** Start in ChatGPT or Claude, or use Gemini. Choose a format on the [NotebookLM setup page](https://grademy.io/setup?ai=NotebookLM). Copy the prompt into your usual tutor chat and provide materials for one course. With your approval a connected tutor can use the course outline and recent work. For a plain chat, include only what you choose from **Subjects → a subject → Study summary**.
 
@@ -47,11 +49,17 @@ If your assistant is already connected to both services, **Copy transfer prompt*
 3. In a fresh connected chat, say “Go, let’s get started. Continue my unfinished question.” Confirm the prompt, draft and help state before submitting.
 4. If saving fails, ask for a short written handover. If you only want to practise, tell the assistant to leave the work in the conversation. **Teaching preferences → Pause saves** enforces this for new AI writes across connections. **AI connections → Revoke** ends read access too.
 
+**Account → AI connections** shows the permissions you granted. Refresh after a context check to see **Connected** and its time. **Can save** describes permission. **Saved** appears with a time only after a successful save. Older connections may show only their permissions.
+
 The dashboard refreshes when you return to it and periodically while visible. Assistants see new work when they call grademy again. It does not watch other applications or silently copy entire conversations.
 
 ## Sessions and deadlines
 
 The Sessions filter groups recent saves for one subject on the same local day when successive saves are at most 30 minutes apart. Time shown is the sum of the recorded minutes. Opening a chat never starts a timer. Practice papers have their own history.
+
+Saving a draft, asking for a hint with a draft or submitting keeps your first non-blank working alongside the latest answer. Once you ask for a hint, you can see it again in History or resume the question in a connected chat. A hint you haven’t requested stays hidden. If you disagree with a completed check, open **History → the question → Correct this result**. A correction keeps the original feedback and removes that result from verified accuracy. To switch chats without connecting, open **Continue in a different AI**, edit the handover and choose whether to include the earlier working.
+
+For an assignment, open **Subjects → a subject → Add deadline**. Choose a topic or let the tutor check the title. Ambiguous tasks stay general. Enter the minutes left, then update them in Progress. Overdue tasks stay visible until you finish or reschedule. You can copy a class assignment’s topic and date into a private plan using **Add to my plan**. The teacher cannot read that plan.
 
 **Subjects → a subject → Export to calendar** appears after you add a target date or an open deadline. Download the all-day events as an iCalendar file and [import them once](https://support.google.com/calendar/answer/37118?hl=en). Reimporting may create duplicates. You can also choose **Copy for Gemini** if [Google Calendar is connected to Gemini](https://support.google.com/gemini/answer/15305236?hl=en). Neither route keeps an ongoing calendar connection in grademy.
 
@@ -59,15 +67,15 @@ The Sessions filter groups recent saves for one subject on the same local day wh
 
 Select a metric in Overview to change the chart. The dashed line shows the preceding period. Open **How these figures work** for daily figures and the split between timed, reported and estimated minutes. An open chat never counts as study by itself.
 
-Accuracy includes answers checked against an answer key with independent work recorded. Hinted, self-marked, provisional or unknown-help responses are tracked separately. A key can be wrong. A high figure from a single question tells you little about a whole subject.
+Accuracy includes unaided answers checked against a built-in key. Assistant-supplied keys, learner-supplied keys and earlier keys with unknown origin are unverified. Hinted, self-marked, provisional or unknown-help responses are tracked separately. A key can be wrong. A high figure from a single question tells you little about a whole subject.
 
-Progress lets you choose a time budget and see up to four alternatives. It uses deadlines, unfinished work, missed questions and gaps since recall. A successful spaced check can lengthen the next review interval. A missed check can bring it forward. Comparisons of teaching formats require repeated independent checks on later days. Turn them off or specify a preferred method in Teaching preferences.
+Progress lets you choose a time budget and see up to four alternatives. Open a topic under **Subjects** for a suggestion specific to it. The outline distinguishes a starting point, a need for explanation, practice, unaided success, later recall and application in a new setting. These labels describe saved evidence for one topic. It uses deadlines, unfinished work, missed questions and gaps since recall. A successful spaced check can lengthen the next review interval. A missed check can bring it forward. Comparisons of teaching formats require repeated independent checks on later days. Turn them off or specify a preferred method in Teaching preferences.
 
 ## Take a paper
 
 Choose **History → Papers → New paper**, then a subject, duration and permitted resources. Start with an original set or import a paper created by your assistant using the supplied JSON prompt. A connected assistant can also prepare one and send you a link.
 
-Preview the topics before starting. The timed clock keeps running when you leave. Wait for **Saved** before switching tabs. The link reopens the current attempt. Only saved answers count at expiry. Objective items use the supplied keys. Written work remains available for review. Exam-style questions are original practice material. No official exam papers are bundled.
+Preview the topics before starting. The timed clock keeps running when you leave. Wait for **Saved** before switching tabs. The link reopens the current attempt. Only saved answers count at expiry. Objective items use the supplied keys. Written work and ambiguous numeric responses remain available for review. After submission, choose **Practise this mistake** to link another question to that item. An authorised chat can also read the released item and offer a new one. Exam-style questions are original practice material. No official exam papers are bundled.
 
 ## Share with another adult
 
@@ -77,7 +85,7 @@ Friends see a frozen check count. Family members see live counts for the chosen 
 
 ## Moving your record
 
-In **Account → Your data**, download a JSON backup. On the destination instance create an account, select that file, check the preview and confirm. The preview sends your selected file to the destination for validation. Repeated imports skip recognised records. Existing records are preserved. Imported attempts and submitted paper answers become unverified history notes. Active exam clocks, access grants, connections and passkeys do not move.
+In **Account → Your data**, download a JSON backup. On the destination instance create an account, select that file, check the preview and confirm. The preview sends your selected file to the destination for validation. Repeated imports skip recognised records. Existing records are preserved. Imported attempts and submitted paper answers become unverified history notes. The transfer preserves your first working, hints you opened and links to other transferred attempts on the same topic. Active exam clocks, access grants, connections and passkeys do not move.
 
 An import accepts up to 2.8 MB and 500 entries, with a maximum of 100 subjects on the destination. A larger export may need to be split. For a full laptop restore, stop the server and protect a copy of its entire data directory.
 

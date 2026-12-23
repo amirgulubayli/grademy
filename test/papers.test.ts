@@ -176,3 +176,37 @@ test('malformed routes and invalid answers cannot mutate a paper', async () => {
   await ctx.db.prepare('DELETE FROM users WHERE id=?').bind('a').run()
   assert.deepEqual(await route(''), [])
 })
+
+test('sealed numeric papers accept exact fractions and keep incompatible units and written work for review', async () => {
+  const { ctx, route } = await fixture()
+  const p = await preparePaper(ctx, {
+    ...spec,
+    questions: [
+      { ...q, prompt: 'Write one half as a number.', key: '0.5' },
+      { ...q, prompt: 'Give a number only.' },
+      { ...q, prompt: 'Leave blank.' },
+    ],
+  })
+  const path = '/' + p.id
+  const live = await route(path + '/start', {})
+  const saved = await route(path + '/submit', {
+    version: live.version,
+    answers: ['1/2', '16 kg', ''],
+    current: 0,
+    flags: [false, false, false],
+  })
+  assert.deepEqual(
+    saved.questions.map((x) => x.result?.correct),
+    [true, null, false],
+  )
+  const work = await paperEvidence(ctx)
+  assert.deepEqual(
+    work.map((x) => x.correct),
+    [null, null, null],
+  )
+  assert.deepEqual(
+    work.map((x) => x.keyMatch),
+    [true, undefined, false],
+  )
+  assert.equal(work[1].status, 'review')
+})

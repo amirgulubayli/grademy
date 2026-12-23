@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Flag, Plus } from 'lucide-react'
 import type { Workspace } from '../domain/types'
 import { paperSchema, starters, type Draft, type Paper, type Summary } from '../domain/papers'
+import { retryPrompt } from '../domain/prompts'
+import { useStudy } from './study'
 import { api, RequestError } from './api'
 import './papers.css'
 
@@ -462,7 +464,7 @@ function Runner({ initial, back, update }: { initial: Paper; back: () => void; u
           </div>
         ) : q.kind === 'number' ? (
           <label>
-            Number only
+            Number only (decimals or fractions)
             <input value={draft.answers[i]} maxLength={100} onChange={(e) => answer(e.target.value)} />
           </label>
         ) : (
@@ -508,6 +510,9 @@ function Runner({ initial, back, update }: { initial: Paper; back: () => void; u
 }
 
 function Review({ paper: p }: { paper: Paper }) {
+  const { data, open } = useStudy()
+  const subject = data.subjects.find((s) => s.id === p.subjectId && !s.archived)
+  const trusted = p.keyOrigin === 'built-in'
   const total = (filter: (v: boolean | null) => boolean) =>
     p.questions.reduce((n, q) => n + (filter(q.result!.correct) ? q.marks : 0), 0)
   const pending = total((v) => v === null)
@@ -519,6 +524,7 @@ function Review({ paper: p }: { paper: Paper }) {
       {pending < p.marks && (
         <p>
           {total((v) => v === true)} / {p.marks - pending} marks checked against the supplied key
+          {trusted ? ' · Built-in paper' : ' · Provisional. Confirm the key with your tutor.'}
         </p>
       )}
       {pending > 0 && (
@@ -533,14 +539,40 @@ function Review({ paper: p }: { paper: Paper }) {
           <article key={i}>
             <strong>
               {i + 1}. {q.topic} ·{' '}
-              {r.correct === null ? 'Awaiting review' : r.correct ? 'Correct' : 'Incorrect'} · {q.marks}{' '}
-              {q.marks === 1 ? 'mark' : 'marks'}
+              {r.correct === null
+                ? 'Awaiting review'
+                : trusted
+                  ? r.correct
+                    ? 'Correct'
+                    : 'Incorrect'
+                  : r.correct
+                    ? 'Matches supplied key'
+                    : 'Check this answer'}{' '}
+              · {q.marks} {q.marks === 1 ? 'mark' : 'marks'}
             </strong>
             <h3>{q.prompt}</h3>
             {q.choices && <p>{q.choices.join(' · ')}</p>}
             <p>Your answer · {p.answers[i].trim() ? p.answers[i] : 'Unanswered'}</p>
             <p>{r.solution ? 'Key · ' + r.solution : 'Review criteria'}</p>
             <p>{r.explanation}</p>
+            {subject && (
+              <button
+                type="button"
+                className="textlink"
+                onClick={() =>
+                  open({
+                    kind: 'suggestion',
+                    item: retryPrompt(
+                      subject,
+                      { id: p.id + '-' + i, topic: q.topic, paperId: p.id, correct: r.correct },
+                      data.profile.preferences.minutes,
+                    ),
+                  })
+                }
+              >
+                {r.correct === false ? 'Practise this mistake' : 'Practise this topic'}
+              </button>
+            )}
           </article>
         )
       })}

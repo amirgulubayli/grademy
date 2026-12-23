@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Plus } from 'lucide-react'
+import { topicKey, objectiveId } from '../domain/evidence'
+import { stageLabel } from '../domain/learning'
+import { plan } from '../domain/planner'
 import { subjectPrompt } from '../domain/prompts'
 import { CalendarExport, Summary } from './Sessions'
 import type { Commitment, Subject } from '../domain/types'
@@ -16,6 +19,14 @@ export function EditSubject({ subject }: { subject?: Subject }) {
   const [name, setName] = useState(subject?.name || '')
   const [topics, setTopics] = useState(subject?.topics.join('\n') || '')
   const [operation] = useState(() => crypto.randomUUID())
+  const [deadline, changeDate] = useState(subject?.deadline || '')
+  const outline = topics
+    .split(/[,\n]/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+  const removed =
+    subject?.topics.filter((topic) => !outline.some((t) => topicKey(t) === topicKey(topic))) || []
+  const clearingDate = !!subject?.deadline && !deadline
   return (
     <Modal title={subject ? 'Edit subject' : 'Add a subject'} close={() => open(null)}>
       <form
@@ -29,10 +40,7 @@ export function EditSubject({ subject }: { subject?: Subject }) {
               {
                 ...(subject ? fields(subject) : {}),
                 name,
-                topics: topics
-                  .split(/[,\n]/)
-                  .map((t) => t.trim())
-                  .filter(Boolean),
+                topics: outline,
                 goal: f.get('goal'),
                 deadline: f.get('deadline'),
                 source: f.get('source'),
@@ -76,7 +84,7 @@ export function EditSubject({ subject }: { subject?: Subject }) {
         </label>
         <label>
           Exam or target date
-          <input name="deadline" type="date" defaultValue={subject?.deadline} />
+          <input name="deadline" type="date" value={deadline} onChange={(e) => changeDate(e.target.value)} />
         </label>
         <label>
           Topics
@@ -97,6 +105,15 @@ export function EditSubject({ subject }: { subject?: Subject }) {
             placeholder="Syllabus link, edition, page or section"
           />
         </label>
+        {(removed.length > 0 || clearingDate) && (
+          <label className="tick" key={JSON.stringify([removed, clearingDate])}>
+            <input required type="checkbox" />
+            <span>
+              {removed.length > 0 ? 'Remove from the outline · ' + removed.join(', ') + '. ' : ''}
+              {clearingDate ? 'Clear the target date. ' : ''}Saved work stays in History.
+            </span>
+          </label>
+        )}
         <ErrorLine message={error} />
         <button disabled={busy || !name.trim()} className="solid">
           {subject ? 'Save changes' : 'Add subject'}
@@ -107,8 +124,12 @@ export function EditSubject({ subject }: { subject?: Subject }) {
   )
 }
 export function EditCommitment({ subjectId, item }: { subjectId: string; item?: Commitment }) {
-  const { refresh, open } = useStudy()
+  const { data, refresh, open } = useStudy()
   const { busy, run, error } = useTask()
+  const topics = data.subjects.find((s) => s.id === subjectId)?.topics ?? []
+  const linked = topics.find((t) => topicKey(t) === topicKey(item?.topic ?? ''))
+  const removedTopic = item?.topic && !linked
+  const [done, markDone] = useState(item?.done ?? false)
   return (
     <Modal title={item ? 'Edit deadline' : 'Add a deadline'} close={() => open(null)}>
       <form
@@ -123,7 +144,8 @@ export function EditCommitment({ subjectId, item }: { subjectId: string; item?: 
               title: f.get('title'),
               date: f.get('date'),
               minutes: Number(f.get('minutes')),
-              done: f.has('done'),
+              done,
+              topic: f.get('topic') === '__preserve' ? undefined : f.get('topic') || '',
             })
             await refresh()
             open(null)
@@ -140,13 +162,27 @@ export function EditCommitment({ subjectId, item }: { subjectId: string; item?: 
             placeholder="e.g. Chapter 3 test"
           />
         </label>
+        {(topics.length > 0 || removedTopic) && (
+          <label>
+            Linked topic
+            <select name="topic" defaultValue={removedTopic ? '__preserve' : (linked ?? '')}>
+              {removedTopic && <option value="__preserve">{item?.topic} (outside current outline)</option>}
+              <option value="">Use the task title</option>
+              {topics.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="fields">
           <label>
             Due date
             <input type="date" name="date" required defaultValue={item?.date} />
           </label>
           <label>
-            Planned minutes
+            Minutes remaining
             <input
               type="number"
               name="minutes"
@@ -159,12 +195,13 @@ export function EditCommitment({ subjectId, item }: { subjectId: string; item?: 
         </div>
         {item && (
           <label className="tick">
-            <input type="checkbox" name="done" defaultChecked={item.done} /> Completed
+            <input type="checkbox" name="done" checked={done} onChange={(e) => markDone(e.target.checked)} />{' '}
+            Completed
           </label>
         )}
         <ErrorLine message={error} />
         <button disabled={busy} className="solid">
-          Save deadline
+          {item?.done && !done ? 'Reopen task' : 'Save deadline'}
         </button>
       </form>
     </Modal>
@@ -307,19 +344,17 @@ export function Subjects({ id }: { id?: string }) {
                 key={t}
                 title={t}
                 index={s.colour}
-                end={items.filter((w) => w.topic === t).length + ' saved'}
-                run={() =>
-                  open({
-                    kind: 'prompt',
-                    title: 'Study ' + t,
-                    value:
-                      'Use grademy to work on ' +
-                      t +
-                      ' in ' +
-                      s.name +
-                      '. Check the saved context first if connected. Start with one question, wait, and show a worked example if I need it. End with a fresh check. Confirm a save only after a receipt.',
-                  })
+                end={
+                  stageLabel[
+                    data.plan.objectives.find((o) => o.objectiveId === objectiveId(s.id, t))?.stage ??
+                      'diagnose'
+                  ]
                 }
+                run={() => {
+                  const item = plan({ ...data, subjectId: s.id, topic: t }).suggestions[0]
+                  if (item) open({ kind: 'suggestion', item })
+                  else open({ kind: 'prompt', title: 'Study ' + t, value: subjectPrompt(data.profile, s) })
+                }}
               />
             ))}
           </div>

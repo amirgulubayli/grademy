@@ -42,5 +42,5 @@ export type Receipt = {
   feedback?: string
   correct?: boolean | null
 }
-export const save = (action: string, input: object, operationId = crypto.randomUUID()) =>
+export const save = (action: string, input: object, operationId: string = crypto.randomUUID()) =>
   api<Receipt>('/api/study/' + action, { ...input, operationId })

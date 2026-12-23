@@ -1,4 +1,13 @@
 import { MODES } from './types'
+import {
+  eligible as marked,
+  isAssessment as assessment,
+  topicKey,
+  objectiveId,
+  verified,
+  needsRepair,
+} from './evidence'
+import { comparison, learningState, taskTopic } from './learning'
 import type { Mode, Plan, PlanInput, Recommendation, Work } from './types'
 import { practicePrompt } from './prompts'
 
@@ -14,45 +23,18 @@ function calendar(timeZone: string) {
   return (time: number) => Date.parse(format.format(time)) / dayMs
 }
 
-const marked = (w: Work) => w.help === 'independent' && w.marker === 'key' && w.correct !== null
-const assessment = (w: Work) => w.kind === 'check' || w.kind === 'paper' || w.kind === 'graph'
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+const validDate = (d: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && iso(Date.parse(d) / dayMs) === d
+const urgency = (days: number) => (days < 0 ? 74 : days <= 1 ? 85 : days <= 3 ? 44 : days <= 7 ? 18 : 0)
 
-// Attribute at most one later check to each teaching event, within the same topic.
-// An intervening attempt breaks the association, including supported practice.
-function comparison(history: Work[], day: (time: number) => number) {
-  const counts = new Map<Mode, { passed: number; total: number }>()
-  let lesson: Work | undefined
-  for (const w of history) {
-    if (w.kind === 'lesson') {
-      lesson = w
-      continue
-    }
-    if (!assessment(w)) continue
-    if (
-      lesson &&
-      marked(w) &&
-      day(w.createdAt) > day(lesson.updatedAt) &&
-      w.createdAt - lesson.updatedAt <= 14 * dayMs &&
-      w.createdAt - lesson.updatedAt >= dayMs
-    ) {
-      const count = counts.get(lesson.mode) ?? { passed: 0, total: 0 }
-      count.total++
-      if (w.correct) count.passed++
-      counts.set(lesson.mode, count)
-    }
-    lesson = undefined
-  }
-  const rows = [...counts]
-    .filter(([, n]) => n.total >= 3)
-    .sort(([, a], [, b]) => b.passed / b.total - a.passed / a.total)
-  if (rows.length < 2) return
-  const [[mode, a], [other, b]] = rows
-  if (a.passed / a.total - b.passed / b.total < 0.2) return
-  return {
-    mode,
-    detail: `Later independent checks after ${mode} were ${a.passed}/${a.total}, after ${other} ${b.passed}/${b.total}. Small samples and question difficulty may explain this. You can change formats.`,
-  }
+function deadlineLabel(date: string, today: number) {
+  const days = Date.parse(date) / dayMs - today
+  if (days === 0) return 'Due today'
+  if (days === 1) return 'Due tomorrow'
+  if (days === -1) return 'Due yesterday'
+  if (days < 0) return `${-days} days overdue`
+  return `Due in ${days} days`
 }
 
 export function plan(input: PlanInput): Plan {
@@ -61,7 +43,7 @@ export function plan(input: PlanInput): Plan {
   const budget = Math.floor(input.minutes ?? prefs.minutes)
   const day = calendar(profile.timezone)
   const today = day(now)
-  const result: Plan = { suggestions: [], insights: [], reviews: [] }
+  const result: Plan = { suggestions: [], objectives: [], insights: [], reviews: [] }
   const options: { score: number; age: number; item: Recommendation }[] = []
   const latest = new Map<string, Work>()
   for (const w of input.work) {
@@ -69,6 +51,7 @@ export function plan(input: PlanInput): Plan {
     if (!prior || prior.version < w.version || (prior.version === w.version && prior.updatedAt < w.updatedAt))
       latest.set(w.id, w)
   }
+  const focus = input.topic ? topicKey(input.topic) : undefined
   const work = [...latest.values()]
     .filter((w) => w.updatedAt <= now)
     .sort((a, b) => a.updatedAt - b.updatedAt || compare(a.id, b.id))
@@ -76,29 +59,30 @@ export function plan(input: PlanInput): Plan {
   for (const subject of input.subjects) {
     const subjectId = subject.id
     if (subject.archived) continue
+    if (input.subjectId && input.subjectId !== subjectId) continue
+    const labels = new Map(subject.topics.map((t) => [topicKey(t), t]))
     const records = work
       .filter((w) => w.subjectId === subjectId)
-      .map((w) => (w.topic.trim() ? w : { ...w, topic: subject.topics[0] || subject.name }))
-    const focused = !input.subjectId || input.subjectId === subjectId
-    const dates = [
-      subject.deadline,
-      ...input.commitments.filter((c) => c.subjectId === subjectId && !c.done).map((c) => c.date),
-    ]
-      .filter(
-        (d) =>
-          /^\d{4}-\d{2}-\d{2}$/.test(d) &&
-          Number.isFinite(Date.parse(d)) &&
-          iso(Date.parse(d) / dayMs) === d &&
-          d >= iso(today),
-      )
-      .sort()
-    const due = dates[0]
-    const days = due ? Date.parse(due) / dayMs - today : Infinity
-    const pressure = days <= 1 ? 85 : days <= 3 ? 44 : days <= 7 ? 18 : 0
-    const finished = records.filter((w) => w.status !== 'open' && (assessment(w) || w.kind === 'lesson'))
+      .map((w) => {
+        const name = w.topic.trim() || subject.name
+        const key = topicKey(name)
+        if (!labels.has(key)) labels.set(key, name)
+        return { ...w, topic: labels.get(key)! }
+      })
+    const tasks = input.commitments
+      .filter((c) => c.subjectId === subjectId && !c.done && validDate(c.date))
+      .sort((a, b) => compare(a.date, b.date) || compare(a.id, b.id))
+    const due = validDate(subject.deadline) && subject.deadline >= iso(today) ? subject.deadline : undefined
+    const pressure = due ? urgency(Date.parse(due) / dayMs - today) : 0
+    const finished = records.filter(
+      (w) =>
+        (!focus || topicKey(w.topic) === focus) &&
+        w.status !== 'open' &&
+        (assessment(w) || w.kind === 'lesson'),
+    )
     const last = finished.at(-1)
     const pastWeek = finished.filter((w) => assessment(w) && today - day(w.updatedAt) < 7)
-    if (focused && pastWeek.filter((w) => w.help === 'assisted').length >= 2) {
+    if (pastWeek.filter((w) => w.help === 'assisted').length >= 2) {
       result.insights.push({
         subjectId,
         title: `Try a first step in ${subject.name}`,
@@ -106,45 +90,54 @@ export function plan(input: PlanInput): Plan {
       })
     }
     const neglect = last ? Math.min(14, today - day(last.updatedAt)) : 14
-    const topics = new Set(
-      [
-        ...subject.topics,
-        ...records
-          .filter((w) => w.status === 'open' || assessment(w) || w.kind === 'lesson')
-          .map((w) => w.topic),
-      ].filter(Boolean),
-    )
+    const topics = new Set(subject.topics)
+    for (const w of records)
+      if (w.status === 'open' || assessment(w) || w.kind === 'lesson') topics.add(w.topic)
     if (!topics.size) topics.add(subject.name)
+    const topicsForTasks = [...topics]
+    const byTask = tasks.map((task) => ({ task, topic: taskTopic(task, subject.topics) }))
+    // Unmapped homework has its own route. Never invent a topic to fill a gap.
+    const general = byTask.filter((row) => !row.topic)
+    if (general.length) topics.add(subject.name)
     for (const topic of topics) {
+      if (focus && topicKey(topic) !== focus) continue
       const open = records.filter((w) => w.topic === topic && w.status === 'open').reverse()
-      const paper = open.find((w) => w.kind === 'paper')
-      if (!focused && !paper) continue
-      const pending = paper ?? open.find((w) => w.minutes <= budget)
+      const running = open.find((w) => w.kind === 'paper' && typeof w.paperDeadline === 'number')
+      const pending = running ?? open.find((w) => w.minutes <= budget)
+      const paper = pending?.kind === 'paper'
       const history = finished.filter((w) => w.topic === topic)
-      const attempts = history.filter(assessment)
-      const checks = attempts.filter(marked)
-      const key = checks.at(-1)
-      const recent = attempts.at(-1)
-      const trend = prefs.inferModes && focused ? comparison(history, day) : undefined
+      const {
+        checks,
+        key,
+        recent,
+        reviewDay,
+        reviewReadyAt,
+        stage,
+        reason: stageReason,
+        repeatedItem,
+      } = learningState(history, day)
+      const identity = objectiveId(subjectId, topic)
+      const syntheticTopic = topic === subject.name && !topicsForTasks.includes(topic)
+      const livePaperOnly =
+        open.length > 0 &&
+        open.every((w) => w.kind === 'paper') &&
+        !history.length &&
+        !subject.topics.includes(topic)
+      if (!syntheticTopic && !livePaperOnly)
+        result.objectives.push({
+          subjectId,
+          topic,
+          objectiveId: identity,
+          stage,
+          reason: stageReason,
+          evidenceId: (recent ?? history.at(-1))?.id,
+        })
+      const trend = prefs.inferModes ? comparison(history) : undefined
       if (trend && !prefs.preferredMode && !prefs.avoidModes.includes(trend.mode))
         result.insights.push({ subjectId, title: `Try ${trend.mode} for ${topic}`, detail: trend.detail })
-
-      // Only successful checks on spaced days lengthen the next interval.
-      let interval = 1
-      let previous = -Infinity
-      for (const w of checks) {
-        const date = day(w.updatedAt)
-        if (!w.correct) {
-          interval = 1
-          previous = -Infinity
-        } else if (date >= previous + interval) {
-          if (Number.isFinite(previous)) interval = Math.min(28, interval * 3)
-          previous = date
-        }
-      }
-      const reviewDay = key ? (key.correct ? previous + interval : day(key.updatedAt)) : Infinity
       const overdue = today - reviewDay
-      if (key && focused)
+      const waitingForRecall = overdue >= 0 && now < reviewReadyAt && stage === 'independent' && !pressure
+      if (key)
         result.reviews.push({
           subjectId,
           topic,
@@ -155,7 +148,7 @@ export function plan(input: PlanInput): Plan {
         key?.correct === false &&
         checks.at(-2)?.correct === false &&
         today - day(checks.at(-2)!.updatedAt) <= 14
-      if (repeated && focused)
+      if (repeated)
         result.insights.push({
           subjectId,
           title: `Break down ${topic}`,
@@ -169,6 +162,7 @@ export function plan(input: PlanInput): Plan {
         mode: Mode,
         priority: number,
         evidence?: Work,
+        assignment?: PlanInput['commitments'][number],
       ) {
         if (!(budget >= 1) || !Number.isFinite(budget)) return
         const format =
@@ -180,72 +174,142 @@ export function plan(input: PlanInput): Plan {
         if (!format) return
         const minutes = Math.min(
           budget,
-          kind === 'resume' && evidence?.minutes ? evidence.minutes : kind === 'new' ? 5 : 10,
+          assignment
+            ? assignment.minutes || 1
+            : kind === 'resume' && evidence?.minutes
+              ? evidence.minutes
+              : kind === 'new'
+                ? 5
+                : 10,
         )
-        const base = {
+        const days = assignment ? Date.parse(assignment.date) / dayMs - today : Infinity
+        const date = assignment?.date ?? due
+        const isLate = days < 0
+        const importance = assignment ? urgency(days) : pressure
+        const purpose =
+          stage === 'remembered' && (kind === 'practice' || kind === 'review')
+            ? 'transfer'
+            : kind === 'review'
+              ? 'recall'
+              : 'practice'
+        const base: Omit<Recommendation, 'prompt'> = {
           subjectId,
+          objectiveId: identity,
+          stage,
+          purpose,
           topic,
           title,
           kind,
           minutes,
           mode: format,
-          reason: pressure ? `${reason} Due ${due}.` : reason,
+          reason: assignment
+            ? `${deadlineLabel(assignment.date, today)}. ${reason}`
+            : pressure && due
+              ? `${reason} ${deadlineLabel(due, today)}.`
+              : reason,
+          ...(assignment && {
+            commitmentId: assignment.id,
+            taskTitle: assignment.title,
+            remainingMinutes: assignment.minutes,
+            overdue: isLate,
+            needsTaskTopic: !byTask.find((r) => r.task === assignment)?.topic,
+          }),
           ...(evidence && { workId: evidence.id }),
-          ...(due && { due }),
+          ...(date && { due: date }),
         }
         const item = { ...base, prompt: practicePrompt(subject, base, !!repeated, !!paper) }
-        options.push({ item, score: priority + pressure + neglect, age: overdue })
+        options.push({
+          item,
+          score: priority + importance + neglect,
+          age: assignment ? -days : Number.isFinite(overdue) ? overdue : -Infinity,
+        })
       }
 
+      for (const { task, topic: link } of byTask) {
+        if ((link ?? subject.name) !== topic) continue
+        const days = Date.parse(task.date) / dayMs - today
+        const step = !task.minutes
+          ? 'Check whether you’ve finished or update the time left.'
+          : !link
+            ? 'Choose which part to tackle first.'
+            : task.minutes > budget
+              ? `You have ${task.minutes} min of work left. Start with one part.`
+              : 'You have time to finish this in one session.'
+        const why =
+          days < 0
+            ? 'Finish it or choose another date.'
+            : link && recent?.help === 'assisted'
+              ? 'You had help last time. Try a new question on your own.'
+              : step
+        add(
+          'deadline',
+          task.title,
+          why,
+          link && recent?.help === 'assisted' ? 'recall' : 'practice',
+          days > 7 ? 6 : 28,
+          link ? (recent ?? history.at(-1)) : undefined,
+          task,
+        )
+      }
+      if (syntheticTopic) continue
       if (pending)
         add(
           'resume',
           paper ? 'Return to your paper' : `Continue ${topic}`,
-          paper ? 'Your paper is still open. Check its clock.' : 'You left this task unfinished.',
+          running
+            ? 'Your paper clock is running.'
+            : paper
+              ? 'Your untimed paper is still open.'
+              : 'You left this task unfinished.',
           pending.mode,
-          paper ? 500 : 72,
+          running ? 500 : 72,
           pending,
         )
-      if (!focused || paper) continue
+      if (pending) continue
       if (key?.correct === false) {
         add(
           'repair',
-          repeated ? `Check the basics of ${topic}` : `Fix one step in ${topic}`,
+          repeated ? `Check the basics of ${topic}` : `Revisit ${topic}`,
           repeated
-            ? 'Two recent independent checks missed this step.'
-            : 'Your last independently marked check missed this topic.',
+            ? 'Two recent attempts went wrong. Check the first step together.'
+            : 'You missed the last unaided question. Work through a new example.',
           'explain',
           repeated ? 68 : 58,
-          key,
+          recent ?? key,
         )
-      } else if (recent?.marker === 'key' && recent.correct === false && recent.help !== 'independent') {
+      } else if (recent && needsRepair(recent) && !marked(recent)) {
         add(
           'repair',
           `Retry ${topic} unaided`,
-          'A marked item was missed. Check it again without help.',
+          verified(recent)
+            ? 'A marked item was missed. Check it again without help.'
+            : 'The provisional mark suggests a gap. Check the reasoning before retrying.',
           'practice',
           52,
           recent,
         )
-      } else if (overdue >= 0) {
+      } else if (overdue >= 0 && now >= reviewReadyAt) {
         add(
           'review',
-          `Recall ${topic} without notes`,
-          overdue ? `Review was due ${iso(reviewDay)}.` : 'A spaced check is due today.',
+          stage === 'remembered' ? `Apply ${topic} without notes` : `Recall ${topic} without notes`,
+          overdue
+            ? 'It’s been a while. See what you can still do from memory.'
+            : 'Your next recall check is due today.',
           'recall',
           42 + Math.min(24, overdue),
           key,
         )
-      } else if (recent && !marked(recent)) {
+      } else if (recent && (!marked(recent) || repeatedItem)) {
+        add('practice', `Try ${topic} unaided`, stageReason, 'practice', 38, recent)
+      } else if (waitingForRecall) {
+        const wait = Math.max(1, Math.ceil((reviewReadyAt - now) / 3_600_000))
         add(
           'practice',
-          `Try ${topic} unaided`,
-          recent.help === 'assisted'
-            ? 'Your last attempt used help.'
-            : 'The last result still needs independent confirmation.',
-          'practice',
-          38,
-          recent,
+          `Explain how you solved ${topic}`,
+          `Leave about ${wait} more ${wait === 1 ? 'hour' : 'hours'} before a recall check. For now, explain your method or switch topics.`,
+          'teach-back',
+          0,
+          key,
         )
       } else if (pressure) {
         add('deadline', `Rehearse ${topic}`, 'Practise one likely assessment task.', 'exam', 18)
@@ -260,15 +324,21 @@ export function plan(input: PlanInput): Plan {
       } else {
         add(
           'practice',
-          `Apply ${topic} in a new setting`,
-          key ? 'Test transfer before the next review.' : 'Check what you can do after the lesson.',
-          'practice',
+          stage === 'applied'
+            ? `Explain how you used ${topic}`
+            : stage === 'remembered'
+              ? `Apply ${topic} in a new setting`
+              : `Practise ${topic}`,
+          key ? stageReason : 'Check what you can do after the lesson.',
+          stage === 'applied' ? 'teach-back' : 'practice',
           key ? 0 : 24,
           key ?? history.at(-1),
         )
       }
       if (
         topics.size === 1 &&
+        stage !== 'applied' &&
+        !waitingForRecall &&
         !pending &&
         budget >= 3 &&
         !prefs.avoidModes.includes('teach-back') &&

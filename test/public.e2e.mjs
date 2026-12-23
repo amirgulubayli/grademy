@@ -22,6 +22,9 @@ test('A first visit and setup still work when the optional session check fails',
     await button('Claude').click()
     await expect(button('Claude')).toHaveAttribute('aria-pressed', 'true')
     await button('View prompt').click()
+    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/one useful question/)
+    await button('Save my place').click()
+    await button('View prompt').click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/get_study_context/)
     assert.deepEqual(errors, [])
   } finally {

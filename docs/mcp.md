@@ -18,7 +18,7 @@ Choose Streamable HTTP with OAuth and dynamic client registration. The client di
 | `study:write` with `study:read` | Save selected work. Pausing AI saves in Teaching preferences still applies. |
 | `offline_access` | Request refresh access where supported. |
 
-**Check the connection.** Ask “Use grademy to check my subjects.” A successful `get_study_context` result with an empty subject list is normal on first use. Confirm the account and check `canSave` before relying on writes. To disconnect, use **Account → AI connections → Revoke**.
+**Check the connection.** Ask “Use grademy to check my subjects.” A successful `get_study_context` result with an empty subject list is normal on first use. Confirm the account and check `canSave` before relying on writes. Under **Account → AI connections**, refresh to distinguish an approved connection from a successful context read and the latest confirmed save. To disconnect, use **Account → AI connections → Revoke**.
 
 ## Without OAuth
 
@@ -41,7 +41,7 @@ One pass is active per learner for up to ten minutes. Redeeming it consumes it a
 
 | Request | Calls |
 | --- | --- |
-| Start or resume | `get_study_context` returns current subjects, deadlines, the most recent save, a recommendation and any pending step. Pass `subjectId` to narrow the scope. |
+| Start or resume | `get_study_context` returns current subjects, deadlines, the most recent save, a recommendation and any pending step. Pass `subjectId` to narrow the scope, and optionally `topic` and `minutes`. An active paper has a separate return link. |
 | Inspect a course or choose practice | `get_course`, `get_next_action` |
 | Find a question and retrieve the exact draft | `find_work`, `get_work` |
 | Prepare a notebook source | `get_study_brief` takes one `subjectId` and returns reviewable Markdown. It does not send anything to Google. |
@@ -52,6 +52,14 @@ One pass is active per learner for up to ten minutes. Redeeming it consumes it a
 | Prepare a timed or untimed paper | `prepare_paper` returns a link to History. The timer starts when the learner starts the paper. |
 
 Use one new `operationId` for each change and reuse it only when retrying the same change. Refresh an item before editing a stale version. The [connected tutor reference](../skills/grademy/references/connected.md) explains the handover and the [automated journey](../test/journey.test.ts) exercises different clients.
+
+## Handover and marking
+
+- On an edit, send only the changed fields, current version and IDs. An omitted field is preserved. Confirm a deliberate clear. A task’s `minutes` is the estimate remaining. Link it to one existing course topic if known.
+- Read `pending` for unfinished work and `previousAttempt` for the evidence behind a recommendation. Call `get_work` for exact text. A first non-blank saved draft, pre-hint effort or submission stays in `firstAnswer`. The latest answer and help state stay separate.
+- A checked submission has `verified`, `keyOrigin`, `keyMatch` and `correct`. The comparison with a supplied key is provisional. In this case `correct` is null even when `keyMatch` is true. AI feedback and self-assessments can guide a conversation but do not count towards independent accuracy. Correcting a disputed mark is a learner action in History.
+- Use `find_work` to find a released paper item. Pass its exact ID to `get_work` and then as `relatedId` on a new check for the same topic. Use the suggested `purpose`. Keys, prompts and draft answers for a live paper stay out of these tools. For an active timer use `activeTimer.open`.
+- Copying a prompt gives no access. When a client has read permission only or saves are paused, give the learner an editable handover with one unanswered next question.
 
 ## Notebook and calendar
 

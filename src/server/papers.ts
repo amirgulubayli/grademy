@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { matchesKey } from './marking'
 import {
   paperSchema,
   starters,
@@ -95,6 +96,7 @@ const sets: Record<keyof typeof starters, Question[]> = {
 type Row = {
   id: string
   blueprint: string
+  key_origin: 'built-in' | 'assistant' | 'learner' | 'legacy'
   created: number
   started: number | null
   deadline: number | null
@@ -108,6 +110,7 @@ function summary(row: Row): Summary {
   const { subjectId, title, source, minutes, notesAllowed, questions } = read(row)
   return {
     id,
+    keyOrigin: row.key_origin,
     created,
     started,
     deadline,
@@ -124,17 +127,10 @@ function summary(row: Row): Summary {
   }
 }
 
-// Compare exact decimal strings without rounding distinct answers to one float.
-function decimal(value: string) {
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return null
-  const [whole, fraction = ''] = value.replace(/^[+-]/, '').split('.')
-  const digits = (whole.replace(/^0+/, '') || '0') + '.' + fraction.replace(/0+$/, '')
-  return (value.startsWith('-') && digits !== '0.' ? '-' : '') + digits
-}
 function mark(q: Question, answer: string) {
   if (q.kind === 'written') return { correct: null, explanation: q.explanation }
   return {
-    correct: q.kind === 'number' ? decimal(answer.trim()) === decimal(q.key) : answer === q.key,
+    correct: answer.trim() ? matchesKey(answer, q.key, q.kind === 'choice') : false,
     solution: q.key,
     explanation: q.explanation,
   }
@@ -158,7 +154,11 @@ function view(row: Row, now: number): Paper {
           })),
   }
 }
-export async function preparePaper(ctx: Context, input: unknown): Promise<Summary> {
+export async function preparePaper(
+  ctx: Context,
+  input: unknown,
+  origin: Row['key_origin'] = 'learner',
+): Promise<Summary> {
   const spec = paperSchema.parse(input)
   const { db, user, now } = ctx
   const blueprint = JSON.stringify(spec)
@@ -169,11 +169,11 @@ export async function preparePaper(ctx: Context, input: unknown): Promise<Summar
   })
   await db
     .prepare(
-      `INSERT INTO papers(id,owner,subject_id,operation_id,blueprint,created,draft)
-    SELECT ?,owner,id,?,?,?,? FROM subjects WHERE owner=? AND id=? AND archived=0
+      `INSERT INTO papers(id,owner,subject_id,operation_id,blueprint,created,draft,key_origin)
+    SELECT ?,owner,id,?,?,?,?,? FROM subjects WHERE owner=? AND id=? AND archived=0
     ON CONFLICT(owner,operation_id) DO NOTHING`,
     )
-    .bind(id(), spec.operationId, blueprint, now, draft, user.id, spec.subjectId)
+    .bind(id(), spec.operationId, blueprint, now, draft, origin, user.id, spec.subjectId)
     .run()
   const row = await db
     .prepare('SELECT * FROM papers WHERE owner=? AND operation_id=?')
@@ -212,8 +212,9 @@ export async function paperEvidence(ctx: Context): Promise<Work[]> {
         {
           id: p.id,
           paperId: p.id,
+          paperDeadline: p.deadline,
           subjectId: p.subjectId,
-          topic: p.questions[p.current].topic,
+          topic: 'Paper in progress',
           title: p.title,
           createdAt: p.started!,
           updatedAt: p.started!,
@@ -237,39 +238,63 @@ export async function paperEvidence(ctx: Context): Promise<Work[]> {
     const minutes =
       p.deadline === null ? 0 : Math.max(0, Math.floor((end - Math.max(through, p.started!)) / 60000))
     if (p.deadline !== null) through = Math.max(through, end)
-    return p.questions.map((q, i): Work => {
-      const correct = q.result!.correct
-      return {
-        id: p.id + '-' + i,
-        paperId: p.id,
-        subjectId: p.subjectId,
-        topic: q.topic,
-        title: p.title + ' · Q' + (i + 1),
-        createdAt: end,
-        updatedAt: end,
-        version: p.version,
-        source: p.source,
-        kind: 'paper',
-        mode: 'exam',
-        host: 'grademy',
-        timeKind: 'timed',
-        minutes: i === 0 ? minutes : 0,
-        help: 'unknown',
-        status: correct === null ? 'review' : 'completed',
-        correct,
-        marker: correct === null ? 'pending' : 'key',
-        prompt: q.prompt,
-        choices: q.choices,
-        answer: p.answers[i],
-        feedback:
-          correct === null
-            ? 'Awaiting review'
-            : correct
-              ? 'Matches the paper key'
-              : 'Does not match the paper key',
-      }
-    })
+    return released(p, minutes)
   })
+}
+
+function released(p: Paper, minutes: number) {
+  const end = p.sealed!
+  return p.questions.map((q, i): Work => {
+    const correct = q.result!.correct
+    return {
+      id: p.id + '-' + i,
+      keyOrigin: q.kind === 'written' ? 'none' : p.keyOrigin,
+      paperId: p.id,
+      subjectId: p.subjectId,
+      topic: q.topic,
+      title: p.title + ' · Q' + (i + 1),
+      createdAt: end,
+      updatedAt: end,
+      version: p.version,
+      source: p.source,
+      kind: 'paper',
+      mode: 'exam',
+      host: 'grademy',
+      timeKind: 'timed',
+      minutes: i === 0 ? minutes : 0,
+      help: 'unknown',
+      status: correct === null ? 'review' : 'completed',
+      correct: p.keyOrigin === 'built-in' ? correct : null,
+      keyMatch: correct ?? undefined,
+      marker: correct === null ? 'pending' : 'key',
+      prompt: q.prompt,
+      choices: q.choices,
+      answer: p.answers[i],
+      feedback:
+        correct === null
+          ? 'Awaiting review'
+          : correct
+            ? 'Matches the paper key'
+            : 'Does not match the paper key',
+    }
+  })
+}
+
+// Read exactly one owned, sealed question. Never serve a live prompt, answer or
+// worked solution through MCP, even if a caller knows the paper ID and index.
+export async function releasedQuestion(ctx: Context, id: string): Promise<Work> {
+  const paperId = id.slice(0, 36)
+  const index = Number(id.slice(37))
+  await expire(ctx)
+  const row = await ctx.db
+    .prepare('SELECT * FROM papers WHERE id=? AND owner=? AND sealed IS NOT NULL AND started IS NOT NULL')
+    .bind(paperId, ctx.user.id)
+    .first<Row>()
+  ensure(row, 404, 'Released question not found.')
+  const paper = view(row, ctx.now)
+  const question = released(paper, 0)[index]
+  ensure(question && question.id === id, 404, 'Released question not found.')
+  return { ...question, feedback: question.feedback + ' · ' + paper.questions[index].result!.explanation }
 }
 
 const starterSchema = paperSchema
@@ -291,12 +316,16 @@ export async function papersRoute(request: Request, ctx: Context): Promise<Respo
     if (input && typeof input === 'object' && 'starter' in input) {
       const { starter, ...options } = starterSchema.parse(input)
       return json(
-        await preparePaper(ctx, {
-          ...options,
-          title: starters[starter],
-          source: 'grademy original',
-          questions: sets[starter],
-        }),
+        await preparePaper(
+          ctx,
+          {
+            ...options,
+            title: starters[starter],
+            source: 'grademy original',
+            questions: sets[starter],
+          },
+          'built-in',
+        ),
       )
     }
     return json(await preparePaper(ctx, input))

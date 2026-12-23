@@ -9,11 +9,43 @@ import { SetupGuide } from './Site'
 import { Portability } from './Portability'
 import type { PassInfo } from './StudyPass'
 
+type ConnectionStatus = { readAt?: number | null; savedAt?: number | null; hasStatus?: boolean }
+function ConnectionProof({ status, write }: { status: ConnectionStatus; write: boolean }) {
+  const {
+    data: { profile },
+  } = useStudy()
+  const { readAt, savedAt } = status
+  const permission = !write ? 'Read only' : profile.preferences.pauseSaves ? 'AI saves paused' : 'Can save'
+  return (
+    <small>
+      {readAt || savedAt
+        ? 'Connected'
+        : status.hasStatus === false
+          ? 'Access approved'
+          : 'Waiting for first use'}{' '}
+      · {permission}
+      {readAt && <> · Checked {stamp(readAt, profile.timezone)}</>}
+      {savedAt && <> · Saved {stamp(savedAt, profile.timezone)}</>}
+    </small>
+  )
+}
 type ConnectionsData = {
   pass: PassInfo | null
   oauth: boolean
-  providers: { id: string; scope: string[]; host: string; domain?: string; createdAt: number }[]
-  keys: { id: string; label: string; canWrite: number; expiresAt: number; lastUsed?: number }[]
+  providers: (ConnectionStatus & {
+    id: string
+    scope: string[]
+    host: string
+    domain?: string
+    createdAt: number
+  })[]
+  keys: (ConnectionStatus & {
+    id: string
+    label: string
+    canWrite: number
+    expiresAt: number
+    lastUsed?: number
+  })[]
   passkeys: { credentialId: string; createdAt: number }[]
 }
 function useConnections() {
@@ -279,20 +311,27 @@ export function Connections() {
             <div className="apart">
               <p className="dim">
                 {links.providers.length + links.keys.length
-                  ? 'Manage access to this study record.'
+                  ? 'Recent activity on this study record.'
                   : 'No assistants connected yet.'}
               </p>
               <button className="icon" aria-label="Refresh connections" onClick={() => run(load)}>
                 <RefreshCw size={17} />
               </button>
             </div>
+            {[...links.providers, ...links.keys].some(
+              (g) => g.hasStatus !== false && !g.readAt && !g.savedAt,
+            ) && (
+              <small>
+                Ask your assistant to check your grademy subjects, then refresh here. A save time appears
+                after it saves work you approve.
+              </small>
+            )}
             {links.providers.map((g) => (
               <div className="apart divided" key={g.id}>
                 <div>
                   <b>{g.host}</b>
-                  <small>
-                    {g.domain} · {g.scope.includes('study:write') ? 'Read and save' : 'Read only'}
-                  </small>
+                  {g.domain && <small>{g.domain}</small>}
+                  <ConnectionProof status={g} write={g.scope.includes('study:write')} />
                 </div>
                 <button disabled={busy} className="textlink" onClick={() => revoke('oauth', g.id)}>
                   Revoke
@@ -303,10 +342,8 @@ export function Connections() {
               <div className="apart divided" key={g.id}>
                 <div>
                   <b>{g.label}</b>
-                  <small>
-                    {g.canWrite ? 'Read and save' : 'Read only'} · expires{' '}
-                    {stamp(g.expiresAt, data.profile.timezone)}
-                  </small>
+                  <ConnectionProof status={g} write={!!g.canWrite} />
+                  <small>Expires {stamp(g.expiresAt, data.profile.timezone)}</small>
                 </div>
                 {rotating === g.id ? (
                   <div>

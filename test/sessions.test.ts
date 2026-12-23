@@ -35,6 +35,7 @@ function record(minutes: number, part: Partial<Work> = {}): Work {
     status: 'completed',
     correct: true,
     marker: 'key',
+    keyOrigin: 'built-in',
     prompt: 'private prompt',
     answer: 'private answer',
     feedback: 'private feedback',
@@ -84,6 +85,15 @@ test('A notebook summary contains helpful progress without identifiers, credenti
   assert.match(text, /Check the force/)
   assert.doesNotMatch(text, /private|gmy_|GM-|https|secret|unrelated|Desktop/)
   const again = studyBrief(subject, [record(0, { status: 'open', correct: null })], 'UTC')
+  for (const keyOrigin of ['legacy', 'assistant', 'learner', undefined] as const) {
+    const provisional = studyBrief(
+      subject,
+      [record(2, { keyOrigin, firstAnswer: 'private reasoning' })],
+      'UTC',
+    )
+    assert.match(provisional, /unverified result/)
+    assert.doesNotMatch(provisional, /checked correct|private reasoning/)
+  }
   assert.match(again, /unfinished/)
   assert.match(again, /Resume Balance a beam/)
   assert.match(studyBrief(subject, [], 'UTC'), /No lesson saved/)

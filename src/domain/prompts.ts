@@ -1,4 +1,4 @@
-import type { Mode, Profile, Recommendation, Subject } from './types'
+import type { Mode, Profile, Recommendation, Subject, Work } from './types'
 
 export const studyMethods =
   'Choose a method from the learner’s working. Connect two concepts and ask for the missing link, sketch a diagram, work one example, invite a teach-back or ask them to spot an error. Switch approach after a miss. Turn weak spots into fresh recall questions without requiring a flashcard deck. For exam preparation, use permitted past questions to identify the skill and marks. Generate original exam-style questions or a full mock paper, never label these as official.'
@@ -95,7 +95,9 @@ export function practicePrompt(
       ? 'Test one prerequisite before retrying the difficult step.'
       : 'Diagnose the first uncertain step with a fresh example.',
     review: 'Check delayed recall in a different context.',
-    deadline: 'Prepare one likely skill for the upcoming task.',
+    deadline: item.taskTitle
+      ? `Work on the confirmed task ${label(item.taskTitle, 'listed in my plan')}, ${item.overdue ? 'overdue since' : 'due'} ${item.due}. ${item.overdue ? 'Offer to finish or reschedule it. ' : ''}Start one part that fits. Ask before changing its date or recording completion.`
+      : 'Prepare one likely skill for the upcoming task.',
     practice: 'Give me a fresh independent check in a different context.',
     new: 'Check my starting point with an accessible example.',
   }[item.kind]
@@ -104,14 +106,51 @@ export function practicePrompt(
   }
   return [
     `Go, let’s get started. Tutor me for ${item.minutes} min on ${label(item.topic, 'one core idea')} in ${label(subject.name, 'my course')}.`,
+    item.needsTaskTopic
+      ? 'Ask which part of the assignment to work on or request its instructions. Do not guess a course topic.'
+      : '',
     item.kind === 'practice' && item.mode === 'teach-back'
       ? 'Have me invent an example and check it.'
       : action,
-    formats[item.mode],
+    item.purpose === 'transfer'
+      ? 'Change the setting, not just the numbers. Ask me to choose and justify a method.'
+      : '',
+    item.workId && item.kind !== 'resume'
+      ? 'If connected, read the saved next step, first working and final answer. Ask how I reached the result if the method is unclear. Choose a new question that tests that step.'
+      : '',
+    item.needsTaskTopic ? '' : formats[item.mode],
     teaching,
     item.mode === 'research' ? research : '',
     continuity,
   ]
     .filter(Boolean)
     .join(' ')
+}
+
+export function retryPrompt(
+  subject: Subject,
+  w: Pick<Work, 'id' | 'topic' | 'paperId' | 'correct'>,
+  budget: number,
+): Recommendation {
+  const base: Omit<Recommendation, 'prompt'> = {
+    subjectId: subject.id,
+    workId: w.id,
+    topic: w.topic,
+    title: `Practise ${w.topic}`,
+    reason: w.paperId
+      ? 'Use the released paper question to identify the step to practise.'
+      : 'Check the method from your previous attempt on a different question.',
+    kind: w.correct === false ? 'repair' : 'practice',
+    purpose: 'practice',
+    minutes: Math.min(10, budget),
+    mode: 'practice',
+  }
+  return {
+    ...base,
+    prompt:
+      practicePrompt(subject, base, false, false) +
+      (w.paperId
+        ? ' Review the selected submitted paper item if available. Ask me for it if you cannot read it. Give a new question and wait.'
+        : ''),
+  }
 }

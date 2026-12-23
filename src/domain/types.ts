@@ -3,6 +3,9 @@ export const MODES = ['explain', 'visual', 'practice', 'recall', 'exam', 'teach-
 export type Mode = (typeof MODES)[number]
 export type Role = 'student' | 'parent' | 'tutor' | 'teacher'
 export type Help = 'independent' | 'assisted' | 'unknown'
+export type KeyOrigin = 'built-in' | 'assistant' | 'learner' | 'legacy' | 'imported' | 'none'
+export type Purpose = 'practice' | 'recall' | 'transfer'
+export type LearningStage = 'diagnose' | 'explain' | 'practise' | 'independent' | 'remembered' | 'applied'
 export type Profile = {
   id: string
   name: string
@@ -37,6 +40,7 @@ export type Commitment = {
   id: string
   subjectId: string
   title: string
+  topic?: string
   date: string
   minutes: number
   done: boolean
@@ -59,6 +63,18 @@ export type Work = {
   status: 'open' | 'completed' | 'review' | 'submitted'
   correct: boolean | null
   marker: 'key' | 'model' | 'self' | 'pending'
+  keyOrigin?: KeyOrigin
+  /** True when an answer matches a stored key, even if the key is unverified. */
+  keyMatch?: boolean
+  /** Only present after the learner has asked for the hint. */
+  shownHint?: string
+  firstAnswer?: string
+  firstHelp?: Help
+  firstAt?: number
+  purpose?: Purpose
+  relatedId?: string
+  correction?: string
+  paperDeadline?: number | null
   prompt: string
   answer: string
   feedback: string
@@ -79,6 +95,7 @@ export type PlanInput = {
   work: Work[]
   minutes?: number
   subjectId?: string
+  topic?: string
 }
 export type Recommendation = {
   subjectId: string
@@ -91,9 +108,25 @@ export type Recommendation = {
   kind: 'resume' | 'repair' | 'review' | 'deadline' | 'practice' | 'new'
   workId?: string
   due?: string
+  stage?: LearningStage
+  objectiveId?: string
+  purpose?: Purpose
+  commitmentId?: string
+  overdue?: boolean
+  taskTitle?: string
+  needsTaskTopic?: boolean
+  remainingMinutes?: number
 }
 export type Plan = {
   suggestions: Recommendation[]
+  objectives: {
+    subjectId: string
+    topic: string
+    objectiveId: string
+    stage: LearningStage
+    reason: string
+    evidenceId?: string
+  }[]
   insights: { title: string; detail: string; subjectId?: string }[]
   reviews: { subjectId: string; topic: string; date: string; reason: string }[]
 }

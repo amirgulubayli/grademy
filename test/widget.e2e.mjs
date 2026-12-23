@@ -83,6 +83,10 @@ test('An SDK host opens the served widget and records a draft, help and an answe
     assert.equal(work.status, 'completed')
     assert.equal(work.help, 'assisted')
     assert.equal(work.version, 4)
+    assert.equal(work.firstAnswer, '2x')
+    assert.equal(work.answer, '6')
+    assert.equal(work.keyOrigin, 'built-in')
+    assert.equal(work.keyMatch, work.correct)
     assert.deepEqual(errors, [])
   } catch (e) {
     if (errors.length) t.diagnostic(errors.join(', '))

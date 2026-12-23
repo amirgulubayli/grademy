@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { plan } from '../domain/planner'
+import { topicKey } from '../domain/evidence'
 import { course, commitment, record, activity, subjectId } from './contracts'
 import { version, string } from './identity'
 import { ensure, id, json, type Context } from './http'
@@ -8,9 +9,16 @@ import { paperEvidence } from './papers'
 
 const time = z.int().min(0).max(8640000000000000)
 const revision = { createdAt: time, updatedAt: time, version }
-const subject = course
-  .omit({ operationId: true })
-  .extend({ ...revision, id: subjectId, archived: z.boolean(), colour: course.shape.colour.unwrap() })
+const subject = course.omit({ operationId: true }).extend({
+  ...revision,
+  id: subjectId,
+  archived: z.boolean(),
+  colour: course.shape.colour.unwrap(),
+  goal: course.shape.goal.default(''),
+  topics: course.shape.topics.default([]),
+  source: course.shape.source.default(''),
+  deadline: course.shape.deadline.default(''),
+})
 const deadline = commitment.omit({ operationId: true }).extend({ id: subjectId, version })
 const item = record.omit({ operationId: true }).extend({
   ...revision,
@@ -20,6 +28,13 @@ const item = record.omit({ operationId: true }).extend({
       (s) => subjectId.safeParse(s.slice(0, 36)).success && /^(?:-[0-9]|-[12][0-9])?$/.test(s.slice(36)),
     ),
   answer: z.string().max(5000),
+  keyMatch: z.boolean().optional(),
+  keyOrigin: z.enum(['built-in', 'legacy', 'assistant', 'learner', 'imported', 'none']).optional(),
+  shownHint: z.string().max(600).optional(),
+  firstAnswer: z.string().max(5000).default(''),
+  firstHelp: z.enum(['assisted', 'independent', 'unknown']).optional(),
+  firstAt: time.optional(),
+  correction: z.string().max(1200).default(''),
   title: string(180),
   topic: string(160),
   host: z.string().max(512),
@@ -79,6 +94,7 @@ async function download(ctx: Context) {
     work: data.work.map((w) => ({
       ...w,
       id: work.get(w.id) ?? w.id,
+      relatedId: w.relatedId ? (work.get(w.relatedId) ?? w.relatedId) : undefined,
       subjectId: ref(w.subjectId),
       host: w.host === 'grademy' || w.host === 'Imported (unverified)' ? w.host : 'Assistant',
     })),
@@ -88,7 +104,7 @@ async function download(ctx: Context) {
     exportedAt: ctx.now,
     ...study,
     papers,
-    plan: plan({ ...study, work: study.work.concat(papers), now: ctx.now, profile: ctx.user }),
+    plan: plan({ ...study, work: [...study.work, ...papers], now: ctx.now, profile: ctx.user }),
   })
 }
 
@@ -114,13 +130,18 @@ async function known(ctx: Context, table: 'commitments' | 'work', ids: string[])
   const keys = JSON.stringify(ids)
   const rows = await ctx.db
     .prepare(
-      'SELECT id,import_origin AS origin FROM ' +
+      'SELECT id,import_origin AS origin,subject_id AS subjectId,topic FROM ' +
         table +
         ' WHERE owner=? AND (id IN (SELECT value FROM json_each(?)) OR import_origin IN (SELECT value FROM json_each(?)))',
     )
     .bind(ctx.user.id, keys, keys)
-    .all<Link>()
-  return new Set(rows.results.flatMap((r) => [r.id, r.origin]))
+    .all<Link & { subjectId: string; topic: string }>()
+  const found = new Map<string, { id: string; subjectId: string; topic: string }>()
+  for (const row of rows.results) {
+    found.set(row.id, row)
+    if (row.origin) found.set(row.origin, row)
+  }
+  return found
 }
 
 export async function portabilityRoute(req: Request, ctx: Context): Promise<Response> {
@@ -148,7 +169,7 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
   const data = backup.parse(input.backup)
   const items = [...data.work, ...data.papers]
   const owner = ctx.user.id
-  const [existing, dates, notes, sealed] = await Promise.all([
+  const [existing, existingDates, notes, sealed] = await Promise.all([
     ctx.db
       .prepare('SELECT id,import_origin AS origin,name,archived FROM subjects WHERE owner=?')
       .bind(owner)
@@ -161,7 +182,7 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
     known(
       ctx,
       'work',
-      items.map((w) => w.id),
+      items.flatMap((w) => (w.relatedId ? [w.id, w.relatedId] : [w.id])),
     ),
     ctx.db
       .prepare(
@@ -170,6 +191,7 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
       .bind(owner, JSON.stringify(items.filter((w) => w.id.length > 36).map((w) => w.id.slice(0, 36))))
       .all<{ id: string }>(),
   ])
+  const dates = new Set(existingDates.keys())
   const originalPapers = new Set(sealed.results.map((r) => r.id))
   const names = new Set(existing.results.filter((s) => !s.archived).map((s) => s.name.toLowerCase()))
   const refs = new Map<string, string>()
@@ -208,15 +230,39 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
     ensure(refs.has(c.subjectId), 400, 'Missing subject for a commitment.')
     if (dates.has(c.id)) continue
     dates.add(c.id)
-    commitments.push([id(), c.id, refs.get(c.subjectId), c.title, c.date, c.minutes, +c.done])
+    commitments.push([
+      id(),
+      c.id,
+      refs.get(c.subjectId),
+      c.title,
+      c.date,
+      c.minutes ?? 30,
+      Number(c.done ?? false),
+      c.topic ?? '',
+    ])
   }
-  for (const w of items) {
-    ensure(refs.has(w.subjectId), 400, 'Missing subject for a study item.')
-    if (notes.has(w.id) || (w.id.length > 36 && originalPapers.has(w.id.slice(0, 36)))) continue
-    notes.add(w.id)
+  // Allocate local IDs before resolving links. A later attempt may precede its
+  // parent in a download, or the parent may already be here from an earlier import.
+  const pending = items.filter((w) => {
+    const subjectId = refs.get(w.subjectId)
+    ensure(subjectId, 400, 'Missing subject for a study item.')
+    if (notes.has(w.id) || (w.id.length > 36 && originalPapers.has(w.id.slice(0, 36)))) return false
+    notes.set(w.id, { id: id(), subjectId, topic: w.topic })
+    return true
+  })
+  for (const w of pending) {
+    const current = notes.get(w.id)!
+    const prior = w.relatedId && notes.get(w.relatedId)
+    const related =
+      prior &&
+      prior.id !== current.id &&
+      prior.subjectId === current.subjectId &&
+      topicKey(prior.topic) === topicKey(w.topic)
+        ? prior.id
+        : null
     // Historical text only. Never mint attempts, trusted assessments or timers.
     work.push([
-      id(),
+      current.id,
       w.id,
       refs.get(w.subjectId),
       w.topic,
@@ -238,6 +284,15 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
       w.choices ? JSON.stringify(w.choices) : null,
       w.visual ? JSON.stringify(w.visual) : null,
       w.next,
+      'imported',
+      w.firstAnswer,
+      w.correction,
+      w.firstHelp ?? 'unknown',
+      w.firstAt === undefined ? null : Math.min(ctx.now, w.firstAt),
+      w.shownHint ?? '',
+      Number(!!w.shownHint),
+      w.purpose ?? 'practice',
+      related,
     ])
   }
   if (input.confirm) {
@@ -248,11 +303,16 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
         'id,import_origin,name,goal,source,topics,colour,deadline,archived,created_at,updated_at',
         subjects,
       ),
-      ...inserts(ctx, 'commitments', 'id,import_origin,subject_id,title,date,minutes,done', commitments),
+      ...inserts(
+        ctx,
+        'commitments',
+        'id,import_origin,subject_id,title,date,minutes,done,topic',
+        commitments,
+      ),
       ...inserts(
         ctx,
         'work',
-        'id,import_origin,subject_id,topic,title,kind,mode,host,created_at,updated_at,source,minutes,time_kind,help,status,marker,prompt,answer,feedback,choices,visual,next',
+        'id,import_origin,subject_id,topic,title,kind,mode,host,created_at,updated_at,source,minutes,time_kind,help,status,marker,prompt,answer,feedback,choices,visual,next,key_origin,first_answer,correction,first_help,first_at,hint,hint_shown,purpose,related_id',
         work,
       ),
     ]

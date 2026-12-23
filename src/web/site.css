@@ -234,6 +234,29 @@
   border-bottom-color: var(--coral);
   color: var(--ink);
 }
+.setup-path {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.setup-path button {
+  color: var(--dim);
+  font-size: 14px;
+  padding: 6px 0;
+}
+.setup-path button[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 710;
+  text-decoration: underline;
+  text-decoration-color: var(--coral);
+  text-underline-offset: 6px;
+  text-decoration-thickness: 2px;
+}
+.setup-note {
+  display: block;
+  margin-top: 10px;
+}
 .start-here {
   padding: 4px 0 0;
 }

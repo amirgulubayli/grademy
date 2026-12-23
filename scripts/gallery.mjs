@@ -23,20 +23,31 @@ const { profile: user } = await signUp.json()
 const save = (action, args, ago) =>
   change({ db, origin, user, now: now - day * ago }, action, { operationId: crypto.randomUUID(), ...args })
 const courses = [
-  ['Maths', 'Differentiation'],
-  ['Physics', 'Moments'],
-  ['Biology', 'Osmosis'],
-  ['Economics', 'Elasticity'],
+  ['Maths', 'Differentiation', 'Linear equations', 'Area'],
+  ['Physics', 'Moments', 'Forces', 'Waves'],
+  ['Biology', 'Respiration', 'Osmosis', 'Cells', 'Enzymes', 'Photosynthesis'],
+  ['Economics', 'Elasticity', 'Inflation', 'Demand and supply'],
 ]
 const ids = []
-for (const [name, topic] of courses) {
+for (const [name, ...topics] of courses) {
   const { id } = await save(
     'save_course',
-    { name, topics: [topic], deadline: name === 'Physics' ? '2026-06-07' : '' },
+    { name, topics, deadline: name === 'Physics' ? '2026-06-07' : '' },
     30,
   )
   ids.push(id)
 }
+await save(
+  'save_commitment',
+  {
+    subjectId: ids[2],
+    title: 'Respiration worksheet',
+    topic: 'Respiration',
+    minutes: 10,
+    date: '2026-06-06',
+  },
+  1,
+)
 const duration = [
   35, 28, 53, 39, 0, 22, 48, 27, 37, 21, 0, 51, 31, 15, 22, 42, 28, 51, 38, 0, 20, 34, 26, 42, 19, 27, 0, 33,
 ]
@@ -46,8 +57,48 @@ for (let i = 0; i < duration.length; i++) {
   for (let j = 0; j < 3; j++) {
     const n = (i + j + 1) % 4
     const subjectId = ids[n]
-    const topic = courses[n][1]
-    const q = await save('start_practice', { subjectId, topic }, i + j * 0.006)
+    const labels = courses[n].slice(1)
+    const topic = labels[i % labels.length]
+    const minutes = Math.floor(time / 3) + (j < time % 3 ? 1 : 0)
+    if (i > 0 && (j === 2 || i % 4 === 2)) {
+      await save(
+        'record_study',
+        {
+          subjectId,
+          topic,
+          title: topic + ' · Worked example',
+          kind: 'lesson',
+          mode: 'explain',
+          prompt: 'Compared two methods and explained the first step.',
+          next: 'Try a different example without notes.',
+          minutes,
+          timeKind: 'reported',
+        },
+        i + j * 0.006,
+      )
+      continue
+    }
+    let q
+    try {
+      q = await save('start_practice', { subjectId, topic }, i + j * 0.006)
+    } catch (e) {
+      if (e.status !== 422) throw e
+      await save(
+        'record_study',
+        {
+          subjectId,
+          topic,
+          title: topic + ' · Review',
+          kind: 'lesson',
+          mode: 'teach-back',
+          prompt: 'Explained the key steps in my own words.',
+          minutes,
+          timeKind: 'reported',
+        },
+        i + j * 0.006,
+      )
+      continue
+    }
     const { answer_key } = await db.prepare('SELECT answer_key FROM work WHERE id=?').bind(q.id).first()
     const wrong = !!((i === 0 && n === 1) || (i + 2 * j) % 8 === 4)
     const row = await db.prepare('SELECT choices FROM work WHERE id=?').bind(q.id).first()
@@ -62,9 +113,9 @@ for (let i = 0; i < duration.length; i++) {
         id: q.id,
         version: q.version,
         answer,
-        minutes: Math.floor(time / 3) + (j < time % 3 ? 1 : 0),
+        minutes,
         timeKind: 'reported',
-        help: i % 5 === 1 && j === 0 ? 'assisted' : 'independent',
+        help: (i === 0 && n === 2) || (i % 5 === 1 && j === 0) ? 'assisted' : 'independent',
       },
       i + j * 0.006,
     )
@@ -116,7 +167,8 @@ try {
   await page.screenshot({ path: 'docs/images/sessions.png', animations: 'disabled' })
   await page.goto(origin + '/#try')
   await page.getByRole('button', { name: 'Give me a hint' }).click()
-  await page.getByRole('button', { name: '8 N', exact: true }).click()
+  await page.getByRole('button', { name: '75%', exact: true }).click()
+  await page.getByText('Correct with a hint.', { exact: true }).waitFor()
   await page.evaluate(() => document.fonts.ready)
   const lesson = page.locator('#try')
   await lesson.evaluate((node) => node.scrollIntoView({ block: 'center' }))

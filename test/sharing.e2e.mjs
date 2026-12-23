@@ -118,6 +118,20 @@ test('Role-specific tabs, private invitations, a class, feedback and withdrawal'
     await teacher.button('Publish to Physics seminar').click()
     await teacher.page.getByText('How could you double the moment?').waitFor()
     await learner.button('Refresh').click()
+    assert.equal((await learner.api('/api/workspace')).commitments.length, 0)
+    await learner.page.getByText('Add to my plan', { exact: true }).click()
+    await learner.page.getByLabel('My subject').selectOption(subjectId)
+    await learner.page.getByLabel('Minutes remaining').fill('12')
+    await learner.button('Add deadline to my plan').click()
+    await learner.page.getByText('Assignment added to your private plan.').waitFor()
+    const tasks = (await learner.api('/api/workspace')).commitments
+    assert.equal(tasks.length, 1)
+    assert.deepEqual(
+      [tasks[0].subjectId, tasks[0].title, tasks[0].minutes],
+      [subjectId, 'Turning forces', 12],
+    )
+    assert.equal((await teacher.api('/api/workspace')).commitments.length, 0)
+    assert.doesNotMatch(JSON.stringify(await teacher.api('/api/sharing')), new RegExp(tasks[0].id))
     await learner.page.getByLabel(/Only this response/).fill('Double the force.')
     await learner.button('Submit answer').click()
     await learner.page.getByText('Awaiting review').waitFor()

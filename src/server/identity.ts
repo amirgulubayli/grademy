@@ -119,5 +119,6 @@ export async function clearExpired(db: D1Database, now: number) {
     ),
     ...['limits', 'oauth_store'].map((t) => db.prepare('DELETE FROM ' + t + ' WHERE expires<=?').bind(now)),
     db.prepare('DELETE FROM receipts WHERE created_at<?').bind(now - 90 * 86400000),
+    db.prepare('DELETE FROM connection_status WHERE max(read_at,saved_at)<?').bind(now - 90 * 86400000),
   ])
 }

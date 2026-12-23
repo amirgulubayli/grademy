@@ -91,6 +91,9 @@ test('A learner approves a registered client, resumes, refreshes and revokes it'
     assert.ok(initial.refresh_token && initial.access_token)
     const grants = await api('/api/connections')
     assert.equal(grants.providers.length, 1)
+    assert.ok(grants.providers[0].hasStatus)
+    assert.ok(!grants.providers[0].readAt && !grants.providers[0].savedAt)
+    assert.ok(!('statusId' in grants.providers[0]))
     const use = async (token) => {
       const c = new Client({ name: 'Handover test', version: '1.0.0' })
       await c.connect(
@@ -104,6 +107,8 @@ test('A learner approves a registered client, resumes, refreshes and revokes it'
     const first = await x.callTool({ name: 'get_study_context', arguments: {} })
     assert.ok(!first.isError)
     assert.deepEqual(first.structuredContent?.subjects, [])
+    const read = (await api('/api/connections')).providers[0]
+    assert.ok(read.readAt && !read.savedAt)
     const saved = await x.callTool({
       name: 'save_course',
       arguments: { operationId: crypto.randomUUID(), name: 'Calculus', topics: ['Differentiation'] },
@@ -133,6 +138,11 @@ test('A learner approves a registered client, resumes, refreshes and revokes it'
       arguments: { subjectId: saved.structuredContent.id },
     })
     assert.ok(!course.isError && JSON.stringify(course.structuredContent).includes('Calculus'))
+    const status = (await api('/api/connections')).providers[0]
+    assert.equal(status.savedAt, saved.structuredContent.savedAt)
+    assert.ok(status.readAt >= read.readAt)
+    await page.goto('/app#connections')
+    await page.getByText(/Connected · Can save · Checked .* · Saved /).waitFor()
     await y.close()
     await api('/api/connections/revoke', { type: 'oauth', id: grants.providers[0].id })
     assert.equal((await api('/api/connections')).providers.length, 0)

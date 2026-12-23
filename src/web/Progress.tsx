@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Clock3, Plus } from 'lucide-react'
+import { stageLabel } from '../domain/learning'
 import { plan } from '../domain/planner'
 import { NotebookSteps } from './NotebookGuide'
 import { setupFor } from './setup'
@@ -37,6 +38,7 @@ export function Progress({ subjectId }: { subjectId?: string }) {
       (!subjectId || c.subjectId === subjectId) &&
       courses.some((s) => s.id === c.subjectId),
   )
+  const activeTimer = data.work.find((w) => w.status === 'open' && w.paperId && w.paperDeadline)
   const total = commitments.reduce((sum, c) => sum + c.minutes, 0)
   const selectedSubject = courses.find((s) => s.id === subjectId)
   return (
@@ -70,6 +72,14 @@ export function Progress({ subjectId }: { subjectId?: string }) {
           </button>
         </p>
       )}
+      {activeTimer && activeTimer.id !== selected.suggestions[0]?.workId && (
+        <p className="callout">
+          A timed paper is running.{' '}
+          <a className="textlink" href={'#papers/' + activeTimer.paperId}>
+            Return to paper
+          </a>
+        </p>
+      )}
       <section>
         <div className="apart practice-head">
           <h2>Suggested practice</h2>
@@ -97,15 +107,31 @@ export function Progress({ subjectId }: { subjectId?: string }) {
           <div className="list">
             {selected.suggestions.map((p, i) => {
               const subject = data.subjects.find((s) => s.id === p.subjectId)!
+              const linked = data.commitments.find((c) => c.id === p.commitmentId)
               return (
-                <article className="suggestion" key={p.subjectId + p.title}>
+                <article
+                  className="suggestion"
+                  key={p.commitmentId ?? [p.subjectId, p.kind, p.topic, p.title].join('/')}
+                >
                   <div>
                     <small className="row">
                       <Square index={subject.colour} />
-                      {subject.name} · {formats[p.mode]} · {p.minutes} min
+                      {subject.name}
+                      {linked && !p.needsTaskTopic && p.topic !== p.title ? ' · ' + p.topic : ''} ·{' '}
+                      {formats[p.mode]} · {p.minutes} min
                     </small>
                     <h3>{p.title}</h3>
                     <p>{p.reason}</p>
+                    {linked && (
+                      <button
+                        className="textlink"
+                        onClick={() =>
+                          open({ kind: 'commitment', subjectId: linked.subjectId, item: linked })
+                        }
+                      >
+                        {p.overdue ? 'Reschedule or finish' : 'Update task'} <ArrowUpRight size={14} />
+                      </button>
+                    )}{' '}
                     <button className="textlink" onClick={() => open({ kind: 'suggestion', item: p })}>
                       View suggested prompt <ArrowUpRight size={14} />
                     </button>
@@ -244,6 +270,8 @@ export function Practice({ item: p }: { item: Recommendation }) {
   const [op] = useState(() => crypto.randomUUID())
   const subject = data.subjects.find((s) => s.id === p.subjectId)!
   const old = data.work.find((w) => w.id === p.workId)
+  const task = data.commitments.find((c) => c.id === p.commitmentId)
+  const objective = data.plan.objectives.find((o) => o.objectiveId === p.objectiveId)
   return (
     <Modal title={p.title} close={() => open(null)} wide>
       <div className="stack">
@@ -251,36 +279,65 @@ export function Practice({ item: p }: { item: Recommendation }) {
           {subject.name} · {formats[p.mode]} · {p.minutes} min
         </small>
         <p>{p.reason}</p>
+        {objective && objective.stage !== 'diagnose' && (
+          <small>
+            {stageLabel[objective.stage]}
+            {p.reason !== objective.reason ? ' · ' + objective.reason : ''}
+          </small>
+        )}
+        {task && (
+          <button
+            className="textlink start"
+            onClick={() => open({ kind: 'commitment', item: task, subjectId: task.subjectId })}
+          >
+            Update remaining time or finish
+          </button>
+        )}
+        {old?.next && (
+          <p>
+            <b>Saved next step</b>
+            <br />
+            {old.next}
+          </p>
+        )}
         <h3>Suggested prompt</h3>
         <Prompt value={p.prompt} profile={data.profile} />
-        <div className="row divided">
-          {p.kind === 'resume' && old ? (
-            <button className="outline" onClick={() => view(old)}>
-              Resume saved work <ArrowRight size={15} />
-            </button>
-          ) : (
-            <>
-              <button
-                className="outline"
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    const saved = await save('start_practice', { subjectId: subject.id, topic: p.topic }, op)
-                    await refresh()
-                    open({ kind: 'work', id: saved.id })
-                  })
-                }
-              >
-                <BookOpen size={16} /> Try a quick question here
+        {(!p.needsTaskTopic || old) && (
+          <div className="row divided">
+            {p.kind === 'resume' && old ? (
+              <button className="outline" onClick={() => view(old)}>
+                Resume saved work <ArrowRight size={15} />
               </button>
-              {old && (
-                <button className="textlink" onClick={() => view(old)}>
-                  Last attempt
-                </button>
-              )}
-            </>
-          )}
-        </div>
+            ) : (
+              <>
+                {!p.needsTaskTopic && (
+                  <button
+                    className="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        const saved = await save(
+                          'start_practice',
+                          { subjectId: subject.id, topic: p.topic, purpose: p.purpose, relatedId: p.workId },
+                          op,
+                        )
+                        await refresh()
+                        open({ kind: 'work', id: saved.id })
+                      })
+                    }
+                  >
+                    <BookOpen size={16} /> Try a quick question here
+                  </button>
+                )}
+                {old && (
+                  <button className="textlink" onClick={() => view(old)}>
+                    Last attempt
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
         <ErrorLine message={error} />
         {error && (
           <button

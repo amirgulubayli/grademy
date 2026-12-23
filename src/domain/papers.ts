@@ -46,6 +46,7 @@ export type Question = Blueprint['questions'][number]
 export type Draft = { answers: string[]; flags: boolean[]; current: number }
 export type Summary = Omit<Blueprint, 'operationId' | 'questions'> & {
   id: string
+  keyOrigin: 'built-in' | 'assistant' | 'learner' | 'legacy'
   created: number
   started: number | null
   deadline: number | null

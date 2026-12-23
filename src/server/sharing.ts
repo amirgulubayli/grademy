@@ -38,9 +38,9 @@ const digest = async (token: string) =>
 const day = 86400000
 const checks = "w.kind IN ('check','graph') AND w.status='completed' AND length(trim(w.answer))>0"
 const family = `(SELECT s.name || char(10) || count(*) || ' completed checks · ' ||
-  count(CASE WHEN w.help='independent' THEN 1 END) || ' independent · ' ||
+  count(CASE WHEN w.help='independent' AND w.marker='key' AND w.key_origin='built-in' AND w.correct IS NOT NULL AND w.correction='' THEN 1 END) || ' independent · ' ||
   count(CASE WHEN w.help='assisted' THEN 1 END) || ' assisted · ' ||
-  count(CASE WHEN w.marker='key' AND w.correct=1 THEN 1 END) || ' correct by answer key'
+  count(CASE WHEN w.marker='key' AND w.key_origin='built-in' AND w.correct=1 AND w.help='independent' AND w.correction='' THEN 1 END) || ' correct by answer key'
   FROM work w WHERE w.owner=s.owner AND w.subject_id=s.id AND ${checks})`
 
 // Use exactly the same projection for preview and insertion. A stale preview cannot be shared.
@@ -50,7 +50,7 @@ function projection(scope: Scope) {
   if (scope === 'tutor')
     return `SELECT s.name || char(10) || w.topic || char(10) || w.prompt ||
     char(10) || 'Answer · ' || w.answer || char(10) || w.help || ' · ' || w.marker || ' · ' ||
-    CASE w.correct WHEN 1 THEN 'correct' WHEN 0 THEN 'incorrect' ELSE 'ungraded' END detail,
+    CASE WHEN w.marker='key' AND w.key_origin='built-in' AND w.correction='' THEN CASE w.correct WHEN 1 THEN 'correct' WHEN 0 THEN 'incorrect' ELSE 'ungraded' END ELSE 'unverified' END detail,
     s.id subject,w.id attempt,NULL room FROM work w JOIN subjects s ON s.owner=w.owner AND s.id=w.subject_id
     WHERE w.owner=? AND w.id=? AND s.archived=0 AND ${checks}`
   const friend = `s.name || char(10) || (SELECT count(*) FROM work w WHERE w.owner=s.owner

@@ -82,7 +82,7 @@ function Panels({ panel }: { panel: Panel }) {
     case 'recap':
       return <Recap subjectId={panel.subjectId} />
     case 'suggestion':
-      return <Practice item={panel.item} />
+      return <Practice key={panel.item.workId ?? panel.item.topic} item={panel.item} />
     case 'prompt':
       return (
         <Modal title={panel.title} close={() => open(null)} wide>
@@ -90,7 +90,7 @@ function Panels({ panel }: { panel: Panel }) {
         </Modal>
       )
     case 'work':
-      return <WorkDialog id={panel.id} />
+      return <WorkDialog key={panel.id} id={panel.id} />
     case 'intro':
       return (
         <Modal title="Start with one subject" close={() => open(null)}>

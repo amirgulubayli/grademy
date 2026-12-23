@@ -115,6 +115,47 @@ test('private export, read-only preview, separate same-name subject and stable r
   assert.equal((await upload(a, await download(b), true)).skipped, 4)
 })
 
+test('restore linked attempts in either order, across repeat imports and only for the same objective', async () => {
+  const { a, b } = await fixture()
+  const data = await download(a)
+  const [parent, child] = data.work
+  const other = { ...data.subjects[0], id: crypto.randomUUID(), name: 'Second subject' }
+  data.subjects.push(other)
+  child.relatedId = parent.id
+  child.topic = 'AREA'
+  child.purpose = 'recall'
+  const copy = (title: string, extra: Partial<Work>) => ({
+    ...child,
+    id: crypto.randomUUID(),
+    title,
+    ...extra,
+  })
+  const self = copy('Self', {})
+  self.relatedId = self.id
+  data.work = [
+    child,
+    parent,
+    copy('Different subject', { subjectId: other.id }),
+    copy('Different topic', { topic: 'Perimeter' }),
+    self,
+  ]
+  await upload(b, data, true)
+  const saved = await listStudy(b)
+  const prior = saved.work.find((w) => w.title === parent.title)!
+  const later = saved.work.find((w) => w.title === child.title)!
+  assert.notEqual(prior.id, parent.id)
+  assert.equal(later.relatedId, prior.id)
+  assert.equal(later.purpose, 'recall')
+  assert.equal(later.keyOrigin, 'imported')
+  assert.equal(saved.work.filter((w) => w.relatedId).length, 1)
+  assert.equal((await download(b)).work.find((w) => w.id === child.id)?.relatedId, parent.id)
+  const retry = copy('Follow-up', { relatedId: child.id, purpose: 'transfer' })
+  const partial = { ...data, work: [retry] }
+  assert.equal((await upload(b, partial, true)).notes, 1)
+  assert.equal((await listStudy(b)).work.find((w) => w.title === 'Follow-up')?.relatedId, later.id)
+  assert.equal((await upload(b, partial, true)).notes, 0)
+})
+
 test('sealed answers only, never paper solutions or active drafts', async () => {
   const { a, b, subjectId } = await fixture()
   for (const seal of [true, false]) {

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { MODES } from '../domain/types'
+import { topicKey } from '../domain/evidence'
 import { string, version } from './identity'
 
 export const operationId = z
@@ -18,7 +19,7 @@ const text = (n: number) => z.string().trim().max(n)
 const topics = z
   .array(string(130))
   .max(80)
-  .refine((a) => new Set(a.map((s) => s.toLowerCase())).size === a.length, 'Use each topic once')
+  .refine((a) => new Set(a.map(topicKey)).size === a.length, 'Use each topic once')
 const help = z
   .enum(['independent', 'assisted', 'unknown'])
   .describe('Use independent only when explicitly established. Record any help already given.')
@@ -45,7 +46,13 @@ export const visual = z.discriminatedUnion('kind', [
     .strict(),
 ])
 export const focus = z
-  .object({ subjectId: subjectId.optional(), minutes: z.number().int().min(3).max(180).optional() })
+  .object({
+    subjectId: subjectId.optional(),
+    topic: string(160)
+      .optional()
+      .describe('Use a known topic with its subjectId to focus on just that objective.'),
+    minutes: z.number().int().min(3).max(180).optional(),
+  })
   .strict()
 export const course = z
   .object({
@@ -53,10 +60,10 @@ export const course = z
     id: subjectId.optional(),
     version: version.optional(),
     name: string(96),
-    goal: text(600).default(''),
-    topics: topics.default([]),
-    source: text(1200).default(''),
-    deadline: z.union([calendar, z.literal('')]).default(''),
+    goal: text(600).optional(),
+    topics: topics.optional(),
+    source: text(1200).optional(),
+    deadline: z.union([calendar, z.literal('')]).optional(),
     colour: z.number().int().min(0).max(6).optional(),
     archived: z.boolean().optional(),
   })
@@ -69,11 +76,27 @@ export const commitment = z
     subjectId,
     title: string(140),
     date: calendar,
-    minutes: minutes.default(30),
-    done: z.boolean().default(false),
+    minutes: minutes.optional(),
+    done: z.boolean().optional(),
+    topic: text(130)
+      .optional()
+      .describe('Confirmed course topic. Omit to preserve on edit, or send an empty string to unlink.'),
   })
   .strict()
+export const itemRef = z
+  .string()
+  .refine(
+    (s) => subjectId.safeParse(s.slice(0, 36)).success && /^(?:-[0-9]|-[12][0-9])?$/.test(s.slice(36)),
+    'Use a work ID or a submitted paper question ID.',
+  )
+const followup = {
+  relatedId: itemRef
+    .optional()
+    .describe('ID of the previous attempt, lesson or released paper question on this topic.'),
+  purpose: z.enum(['practice', 'recall', 'transfer']).optional(),
+}
 const base = {
+  ...followup,
   operationId,
   subjectId,
   topic: string(130),
@@ -137,16 +160,22 @@ export const filter = z
     limit: z.number().int().min(1).max(50).default(12),
   })
   .strict()
-export const workRef = z.object({ id: subjectId }).strict()
+export const workRef = z.object({ id: itemRef }).strict()
 export const studySchemas = {
-  save_course: course,
-  save_commitment: commitment,
+  save_course: course.partial({ name: true }),
+  save_commitment: commitment.partial({ title: true, date: true }),
   issue_activity: activity,
   save_checkpoint: checkpoint,
   submit_attempt: submission,
-  request_hint: revise.strict(),
+  request_hint: revise
+    .extend({
+      assisted: z.boolean().optional(),
+      draft: text(5000).optional().describe('Learner’s current working before this hint, if shared.'),
+    })
+    .strict(),
+  correct_result: revise.extend({ reason: string(1200), correct: z.boolean().nullable() }).strict(),
   propose_assessment: feedback,
   record_study: record,
-  start_practice: practice,
+  start_practice: practice.extend(followup),
 }
 export type StudyAction = keyof typeof studySchemas

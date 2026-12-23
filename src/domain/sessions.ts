@@ -1,3 +1,4 @@
+import { verified } from './evidence'
 import type { Commitment, Subject, Work } from './types'
 
 export type Session = {
@@ -42,13 +43,15 @@ export function describeWork(w: Work) {
   const outcome =
     w.status === 'open'
       ? 'unfinished'
-      : w.marker === 'key' && w.correct !== null
+      : verified(w)
         ? w.correct
           ? 'checked correct'
           : 'needs another try'
-        : w.status === 'review'
-          ? 'awaiting review'
-          : 'saved'
+        : w.marker === 'key' || w.marker === 'model' || w.marker === 'self'
+          ? 'unverified result'
+          : w.status === 'review'
+            ? 'awaiting review'
+            : 'saved'
   const help = w.help === 'assisted' ? 'with help' : w.help === 'independent' ? 'without help' : ''
   return [outcome, help].filter(Boolean).join(', ')
 }

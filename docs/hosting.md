@@ -70,8 +70,13 @@ npm run package:local
 npm run test:local
 npm run test:browser
 npm run worker:build
+npm run test:worker
 git diff --check
 ```
+
+The [learning evidence migration](../migrations/0006_learning_evidence.sql) adds columns and connection status timestamps. Existing keys default to `legacy`. Previous marks remain stored and lose independent credit where their origin cannot be established. Apply migrations before switching the Worker. [The upgrade test](../test/upgrade.test.ts) covers an existing record and a write using the older column set.
+
+`npm run test:worker` loads the prebuilt Worker into Miniflare on loopback with disposable D1 databases. It checks the MCP clients, OAuth and browser journeys. To run one suite, append `-- sdk`, `-- oauth` or `-- browser`. Tests that manipulate the SQLite fixture directly stay in `npm test`. No provider account is needed.
 
 The browser suite needs installed Chrome or `npx playwright install chromium`. By default it runs against an isolated, in-memory server. `npm run test:local` extracts the packaged app to a temporary directory, creates a fictional account, restarts it and checks persistence. The test cleans up its own temporary instance. `npx tsx scripts/gallery.mjs` regenerates the screenshots from fictional in-memory records.
 

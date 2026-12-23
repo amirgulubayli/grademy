@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { Work } from './domain/types'
 import { VisualLab } from './web/Visual'
 
-const app = new App({ name: 'grademy', version: '0.1.3' })
+const app = new App({ name: 'grademy', version: '0.2.0' })
 const root = createRoot(document.getElementById('root')!)
 const fallback = 'Continue in the chat. Ask your tutor to reopen the latest saved question before submitting.'
 function Activity({ item }: { item: Work }) {
@@ -15,7 +15,7 @@ function Activity({ item }: { item: Work }) {
   const [done, finish] = useState(item.status !== 'open')
   const [helped, help] = useState(item.help === 'assisted')
   const [operation] = useState(() => crypto.randomUUID())
-  const [hintShown, showHint] = useState(false)
+  const [shownHint, showHint] = useState(item.shownHint || '')
   async function send(action: 'request_hint' | 'save_checkpoint' | 'submit_attempt') {
     if (busy || done) return
     wait(true)
@@ -26,7 +26,7 @@ function Activity({ item }: { item: Work }) {
       const result = await app.callServerTool({
         name: action,
         arguments: hint
-          ? args
+          ? { ...args, draft: answer, assisted: helped }
           : draft
             ? { ...args, draft: answer, assisted: helped }
             : { ...args, answer, help: helped ? 'assisted' : 'independent' },
@@ -42,10 +42,10 @@ function Activity({ item }: { item: Work }) {
       revise(data.version)
       if (hint) {
         help(true)
-        showHint(true)
+        showHint(data.hint || 'Hint recorded.')
       } else if (!draft) finish(true)
       const message =
-        data.hint ||
+        (hint ? 'Help recorded.' : '') ||
         data.feedback ||
         (draft
           ? 'Draft saved. Pick it up in Progress or in another connected chat.'
@@ -100,13 +100,18 @@ function Activity({ item }: { item: Work }) {
           onChange={(e) => set(e.target.value)}
         />
       )}
+      {shownHint && (
+        <p>
+          <strong>Hint</strong> {shownHint}
+        </p>
+      )}
       {!done && (
         <>
           <label>
             <input
               type="checkbox"
               checked={helped}
-              disabled={busy || hintShown || item.help === 'assisted'}
+              disabled={busy || !!shownHint || item.help === 'assisted'}
               onChange={(e) => help(e.target.checked)}
             />{' '}
             I used help
@@ -118,7 +123,7 @@ function Activity({ item }: { item: Work }) {
             <button disabled={busy || !answer.trim()} onClick={() => send('save_checkpoint')}>
               Save draft
             </button>
-            {!hintShown && (
+            {!shownHint && (
               <button disabled={busy} onClick={() => send('request_hint')}>
                 Get a hint
               </button>
@@ -127,14 +132,17 @@ function Activity({ item }: { item: Work }) {
         </>
       )}
       <p aria-live="polite">
-        {notice || item.feedback || 'Submitting saves this answer to your grademy history.'}
+        {notice ||
+          item.feedback ||
+          'Saving, getting a hint or submitting keeps your first working and latest answer in History.'}
       </p>
     </article>
   )
 }
 app.ontoolresult = (result) => {
   const data = result.structuredContent as { activity?: Work } | undefined
-  if (data?.activity) root.render(<Activity key={data.activity.id} item={data.activity} />)
+  if (data?.activity)
+    root.render(<Activity key={data.activity.id + '/' + data.activity.version} item={data.activity} />)
   else root.render(<p>{fallback}</p>)
 }
 app.connect().catch(() => root.render(<p>{fallback}</p>))

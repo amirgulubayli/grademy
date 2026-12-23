@@ -43,6 +43,12 @@ Use consenting adults for the first live pilot. Prototype family and school flow
 
 For a UK launch, consult the ICO guidance on [children's privacy defaults](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/childrens-information/childrens-code-guidance-and-resources/age-appropriate-design-a-code-of-practice-for-online-services/7-default-settings/) and [impact assessments](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/childrens-information/childrens-code-guidance-and-resources/age-appropriate-design-a-code-of-practice-for-online-services/2-data-protection-impact-assessments/). Review [OpenAI's publication rules](https://developers.openai.com/plugins/plugin-guidelines) independently. Verify these design decisions before rollout. The project has no compliance certification.
 
+## What a connected learner can inspect
+
+The first deliberate saved working and the latest answer belong to the learner's private study record. A teacher receives only the explicitly shared answer or class submission. The first working, personal correction text and private timetable stay outside family summaries and tutor snapshots. The learner chooses whether to include the first working in an editable handover.
+
+The account's connection status keeps the most recent context read and successful write time per connection. This status contains no tool arguments or study text. Rotation or revocation clears that connection’s status. Routine expiry cleanup removes inactive status after 90 days. Account deletion cascades through it. Private connection status and optional aggregate product counters serve different purposes.
+
 ## Three data boundaries
 
 | Purpose | Proposed data and control | Exclusions |

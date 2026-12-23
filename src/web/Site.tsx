@@ -226,14 +226,17 @@ export function SetupGuide({
       (profile?.preferences.host && profile.preferences.host !== 'Other' && profile.preferences.host) ||
       selected(),
   )
-  const [promptOnly, choosePlain] = useState(false)
+  const [promptOnly, choosePlain] = useState(
+    () => !compact && !profile && new URLSearchParams(location.search).get('connect') !== '1',
+  )
+  const [copiedPrompt, copied] = useState(false)
   const { portable, oauth, address, prompt } = setupFor(host, { profile, subjects, promptOnly })
   const start = profile ? '/app#progress' : '/app?intent=create&ai=' + host
   const notebook = host === 'NotebookLM'
   const canToggle = !notebook && (oauth || host !== 'Gemini')
   function change(n: string) {
     set(n)
-    choosePlain(false)
+    copied(false)
     if (!compact && location.pathname === '/setup') {
       const url = new URL(location.href)
       url.searchParams.set('ai', n)
@@ -250,19 +253,52 @@ export function SetupGuide({
           </button>
         ))}
       </div>
+      {canToggle && (
+        <div className="setup-path" role="group" aria-label="Study options">
+          <button
+            aria-pressed={promptOnly}
+            onClick={() => {
+              choosePlain(true)
+              copied(false)
+            }}
+          >
+            Start in my AI
+          </button>
+          <button
+            aria-pressed={!promptOnly}
+            onClick={() => {
+              choosePlain(false)
+              copied(false)
+            }}
+          >
+            Save my place
+          </button>
+        </div>
+      )}
       {notebook ? (
         <NotebookSteps onCopied={() => count(profile, 'copy_prompt')} />
       ) : (
         <div className="start-here" key={'start-' + host + String(portable)}>
-          <p>Paste into a new {host} chat.</p>
-          <PromptControls value={prompt} onCopied={() => count(profile, 'copy_prompt')}>
+          <p>{portable ? 'Start a lesson in ' + host + '.' : 'Connect ' + host + ' to grademy.'}</p>
+          <PromptControls
+            value={prompt}
+            onCopied={() => {
+              copied(true)
+              count(profile, 'copy_prompt')
+            }}
+          >
             <a className="textlink" href={homes[host]} target="_blank" rel="noreferrer">
               Open {host} <ArrowUpRight size={15} />
             </a>
           </PromptControls>
-          {oauth && !portable && (
-            <small>When {host} opens grademy, sign in or create an account and approve access.</small>
-          )}
+          <small role="status" className="setup-note">
+            {copiedPrompt ? 'Prompt copied. Paste it in ' + host + '. ' : ''}
+            {portable
+              ? 'No account needed. Ask for a recap when you finish.'
+              : oauth
+                ? 'Approve access on grademy. Check the first save under Account → AI connections.'
+                : 'Use a desktop client on this laptop. Keep your connection key in its settings.'}
+          </small>
         </div>
       )}
       {host === 'Gemini' && oauth && !portable && (
@@ -373,15 +409,8 @@ export function SetupGuide({
             </div>
           </details>
         )}
-        {canToggle && (
-          <button
-            className="textlink"
-            onClick={() => {
-              choosePlain(!promptOnly)
-            }}
-          >
-            {promptOnly ? 'Switch to MCP setup' : 'Use a prompt without connecting'} <ArrowRight size={14} />
-          </button>
+        {portable && !notebook && !canToggle && (
+          <p>To keep a record, paste your recap into History → Sessions.</p>
         )}
       </div>
       {!compact && (
@@ -460,17 +489,19 @@ export function Policy({ path }: { path: string }) {
         </p>
         <h2>What we keep</h2>
         <p>
-          Your chosen name, time zone, settings, subjects, dates, selected material, attempts, answers,
-          feedback and saved diagrams support your lessons and progress. Use a nickname. We store public
-          passkey details and a one-way check for your sign-in key. We don’t need an email address or a
-          password for your AI account.
+          Your name, settings, subjects, dates, study materials, answers, feedback and diagrams support your
+          lessons. When you save a draft, ask for a hint with working or submit an answer, we keep the first
+          working alongside your latest answer. Use a nickname. We store public passkey details and a one-way
+          check for your sign-in key. We don’t need an email address or a password for your AI account.
         </p>
         <h2>Your choices</h2>
         <p>
           Connected assistants can read your saved study record and, when authorised, write study work. They
           cannot invite people or delete your account. Only share material you’re allowed to use. Your AI
           provider handles the chat under its own policies. grademy has no automatic access to your whole
-          conversation history.
+          conversation history. AI connections shows the most recent successful study context check and save
+          for each connection. These status times are cleared on revocation or after 90 days of inactivity
+          during routine cleanup.
         </p>
         <p>
           Sharing starts off. You can inspect access, revoke it or leave a class. A recipient can keep a copy

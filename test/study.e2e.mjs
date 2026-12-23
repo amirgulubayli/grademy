@@ -21,6 +21,14 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     else await expect(link('Paste in ChatGPT')).toHaveAttribute('href', 'https://chatgpt.com/')
     await fits(page, 'landing after copy')
     await link('Get Started').click()
+    await expect(button('Start in my AI')).toHaveAttribute('aria-pressed', 'true')
+    await button('Copy the prompt').click()
+    await page.getByText(/Prompt copied. Paste it in ChatGPT/).waitFor()
+    const plain = await page.evaluate(() => navigator.clipboard.readText())
+    assert.match(plain, /one useful question/)
+    assert.doesNotMatch(plain, /get_study_context|https:|OAuth|MCP|private-invite/)
+    await button('Save my place').click()
+    await expect(button('Save my place')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByLabel('Suggested prompt')).toHaveCount(0)
     await button('Copy the prompt').click()
     await button('Copied').waitFor()
@@ -60,7 +68,7 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     if (!local) {
       await button('View prompt').click()
       await expect(page.getByLabel('Suggested prompt')).toHaveValue(/Connected Apps → Custom apps/)
-      await button('Use a prompt without connecting').click()
+      await button('Start in my AI').click()
     }
     await button('View prompt').click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/summary I can copy/)
@@ -156,14 +164,45 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     await expect(page.getByLabel('Your answer')).toHaveValue('4')
     await button('Get a hint').click()
     await page.getByText('Hint recorded.').waitFor()
+    const revealed = (await api('/api/workspace')).work[0].shownHint
+    assert.ok(revealed)
+    await page.reload()
+    await button('Continue').first().click()
+    await expect(page.getByText(revealed)).toBeVisible()
+    await expect(button('Get a hint')).toHaveCount(0)
+    await expect(page.getByLabel('I used help')).toBeDisabled()
     await expect(page.getByLabel('I used help')).toBeChecked()
+    await page.getByLabel('Your answer').fill('7')
     await page.getByLabel('Time spent in minutes').fill('9')
     await button('Submit answer').click()
     await page.getByText('Saved in History.').waitFor()
+    await expect(page.getByText('First working', { exact: true })).toBeVisible()
+    await page.getByText('Correct this result', { exact: true }).click()
+    await page.getByLabel('Your judgement').selectOption('no')
+    await page.getByLabel('Reason for correction').fill('Count the coefficient carefully.')
+    await button('Save correction').click()
+    await expect(page.getByText('Correction · Needs work')).toBeVisible()
+    await expect(page.getByText('Original feedback', { exact: true })).toBeVisible()
+    await page.getByText('Continue in a different AI', { exact: true }).click()
+    await page.getByLabel('Edit what goes to the next chat').fill('Please check my method.')
+    await button('Copy handover').click()
+    await expect
+      .poll(async () => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe('Please check my method.')
+    await page.getByLabel('Include my first working').check()
+    await button('Copy handover').click()
+    await expect
+      .poll(async () => page.evaluate(() => navigator.clipboard.readText()))
+      .toContain('First working (quoted): "4"')
+    await fits(page, 'edited handover')
     await button('Close').click()
     const record = await api('/api/workspace')
     assert.equal(record.work[0].help, 'assisted')
     assert.equal(record.work[0].minutes, 9)
+    assert.deepEqual(
+      [record.work[0].firstAnswer, record.work[0].answer, record.work[0].marker],
+      ['4', '7', 'self'],
+    )
     await link('Overview').click()
     await page.getByRole('heading', { name: 'Overview' }).waitFor()
     await snap('overview-phone')
@@ -259,6 +298,15 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     await button('Submit paper').click()
     await page.getByText(/marks checked against/).waitFor()
     await snap('review-phone')
+    await button('Practise this mistake').first().click()
+    await expect(page.getByRole('dialog')).toContainText('released paper question')
+    await button('Try a quick question here').click()
+    await expect(button(/From .*Q1/)).toBeVisible()
+    const retry = (await api('/api/workspace')).work.find((w) => w.relatedId)
+    assert.equal(retry.topic, 'Unit rates')
+    assert.match(retry.relatedId, /-0$/)
+    assert.doesNotMatch(retry.prompt, /84 labels/)
+    await button('Close').click()
     await button('Account and settings').click()
     await button(/Your data/).click()
     const download = page.waitForEvent('download')
@@ -308,6 +356,80 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     throw e
   } finally {
     if (key && !(await api('/api/auth/session')).profile) await api('/api/auth/key', { key })
+    await cleanup()
+  }
+})
+
+test('Progress follows an overdue assignment, a linked topic and a confirmed course edit', async (t) => {
+  const browser = await openBrowser(t)
+  const { page, api, button, link, errors, cleanup } = await visit(browser, 360, 780)
+  try {
+    await api('/api/auth/create', { name: 'Alex Sample', timezone: 'Europe/London', adult: true })
+    const { id: subjectId } = await api('/api/study/save_course', {
+      name: 'Biology',
+      topics: ['Photosynthesis', 'Respiration'],
+      goal: 'Explain gas exchange',
+      deadline: '2031-05-20',
+      operationId: crypto.randomUUID(),
+    })
+    await api('/api/study/save_commitment', {
+      operationId: crypto.randomUUID(),
+      subjectId,
+      title: 'Sheet 7',
+      date: '2024-01-01',
+      minutes: 5,
+    })
+    await page.goto('/app#progress')
+    const first = page.locator('article.suggestion').first()
+    await expect(first).toContainText('Sheet 7')
+    await expect(first).toContainText('5 min')
+    await first.getByRole('button', { name: 'Start' }).click()
+    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/Ask which part/)
+    await expect(button('Try a quick question here')).toHaveCount(0)
+    await button('Close').click()
+    await button('Reschedule or finish').click()
+    await page.getByLabel('Linked topic').selectOption('Respiration')
+    await page.getByLabel('Minutes remaining').fill('6')
+    await page.getByLabel('Due date').fill(new Date(Date.now() + 86400000).toISOString().slice(0, 10))
+    await button('Save deadline').click()
+    await expect(first).toContainText('Respiration')
+    await expect(first).toContainText('6 min')
+    await expect(button('Reschedule or finish')).toHaveCount(0)
+    await first.getByRole('button', { name: 'Start' }).click()
+    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/6 min on "Respiration".*Sheet 7/)
+    await button('Try a quick question here').click()
+    await expect(page.getByRole('dialog')).toContainText('Respiration')
+    await fits(page, 'linked homework')
+    await button('Close').click()
+    await link('Subjects').click()
+    await button(/Biology/)
+      .first()
+      .click()
+    await button(/Photosynthesis/)
+      .first()
+      .click()
+    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/on "Photosynthesis"/)
+    await button('Close').click()
+    await button('Edit').click()
+    await page.getByLabel('Topics').fill('Photosynthesis')
+    await page.getByLabel('Exam or target date').fill('')
+    const confirmation = page.getByLabel(/Remove from the outline/)
+    await expect(confirmation).toBeVisible()
+    await button('Save changes').click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    assert.equal((await api('/api/workspace')).subjects[0].topics.length, 2)
+    await confirmation.check()
+    await button('Save changes').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const after = await api('/api/workspace')
+    assert.deepEqual(after.subjects[0].topics, ['Photosynthesis'])
+    assert.equal(after.subjects[0].deadline, '')
+    assert.equal(after.work[0].topic, 'Respiration')
+    assert.equal(after.commitments[0].minutes, 6)
+    assert.equal(after.plan.suggestions[0].needsTaskTopic, true)
+    await fits(page, 'course update')
+    assert.deepEqual(errors, [])
+  } finally {
     await cleanup()
   }
 })
