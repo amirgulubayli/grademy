@@ -78,6 +78,7 @@ export const connectedLesson =
   'Use issue_activity for an original task on any subject. Never probe the built-in catalogue to find out whether you can teach. Use get_lesson_plan for a task recipe if useful. Check numerical examples with check_worked_example when available. Use issue_calculation for a supported independent arithmetic check. With permission save the actual attempt, hints and chosen source. If you taught a lesson, record only the method actually tried. Check the saved receipt. A due review does not certify a mark.'
 
 export function chooseTask(next?: Recommendation | null): Task {
+  if (next?.assessmentId && next.mode === 'exam') return 'paper'
   if (next?.purpose === 'transfer') return 'transfer'
   if (next?.kind === 'repair') return 'repair'
   if (next?.kind === 'review') return 'recall'
@@ -110,7 +111,7 @@ export function opening(
       action: 'research',
       instruction: sourceRules + ' Begin on a safe provisional objective while the outline is unconfirmed.',
     }
-  if (start !== 'material' && pending)
+  if (start !== 'material' && pending && next?.kind === 'resume' && pending.id === next.workId)
     return {
       action: 'resume',
       id: pending.id,
@@ -119,9 +120,12 @@ export function opening(
   if (start === 'go')
     return {
       action: next ? 'begin' : 'check-in',
-      instruction: next
-        ? 'Ask one question on the recommended step and stop. Save the solution, hints and recap for later.'
-        : 'Ask what the learner wants to work on or what they covered today.',
+      instruction:
+        next?.assessmentId && next.teaching
+          ? next.teaching.first
+          : next
+            ? 'Ask one question on the recommended step and stop. Save the solution, hints and recap for later.'
+            : 'Ask what the learner wants to work on or what they covered today.',
     }
   if (start === 'material')
     return {
@@ -189,7 +193,7 @@ export const specialisation: Record<Task, string> = {
   transfer:
     'Use a different setting with the same underlying structure. Hide the familiar cue, ask why the method fits and link the new effort to the earlier one.',
   paper:
-    'Show the section totals and conditions for approval. Prepare up to 90 distinct questions in sections of at most 30. Keep keys private until submission. Link any retry to its released question.',
+    'Show totals and conditions for approval. Use get_paper_plan for a personalised sitting of up to 30 questions. A separate original paper can have up to 90 questions in sections of at most 30. Keep keys private until submission. Link any retry to its released question.',
 }
 
 export function recipe(task: Task, next?: Recommendation | null) {

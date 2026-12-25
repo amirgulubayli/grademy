@@ -3,6 +3,7 @@ import { studyBrief } from '../domain/sessions'
 import { ensure, json, type Context } from './http'
 import { digest, getProfile, random, throttle } from './identity'
 import { findWork, getSubject } from './records'
+import { runningPaper } from './papers'
 
 // The request carries BOTH a random 128-bit reference and six short words.
 // A phrase cannot log in, obtain a token or be exchanged for MCP permissions.
@@ -21,6 +22,7 @@ const subjectRef = z.string().uuid()
 const fingerprint = (id: string, phrase: string) => digest('study-pass:' + id + ':' + phrase)
 
 export async function briefFor(ctx: Context, subjectId: string) {
+  ensure(!(await runningPaper(ctx)), 409, 'Finish your timed paper before using a study summary.')
   const subject = await getSubject(ctx, subjectRef.parse(subjectId))
   ensure(!subject.archived, 404, 'Choose an active subject.')
   const work = await findWork(ctx, { subjectId, limit: 50 })

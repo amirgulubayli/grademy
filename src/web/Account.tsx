@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ReminderSettings } from './CheckIns'
 import { ArrowRight, Fingerprint, LogOut, Plus, RefreshCw } from 'lucide-react'
 import { MODES, type Profile } from '../domain/types'
 import { Copy, Entry, ErrorLine, Modal, assistants, formats, stamp, useTask } from './ui'
@@ -113,6 +114,7 @@ export function Account() {
             run={() => open({ kind: 'data' })}
           />
         </div>
+        <ReminderSettings />
         <div className="apart">
           <a href="/support" target="_blank" rel="noreferrer">
             Get help
@@ -534,7 +536,11 @@ export function PersonalData() {
   return (
     <Modal title="Your data" close={() => open(null)} wide>
       <div className="stack">
-        <Portability workspace={data} refresh={refresh} />
+        {data.work.some((w) => w.status === 'open' && w.paperDeadline) ? (
+          <p>Backup and import are available after your timed paper ends.</p>
+        ) : (
+          <Portability workspace={data} refresh={refresh} />
+        )}
         <button className="textlink start" onClick={() => open({ kind: 'delete' })}>
           Delete my account
         </button>

@@ -73,6 +73,25 @@
 }
 .sharing .sh-answer {
   margin: 1.1rem 0;
+  padding-block: 0.35rem;
+  scroll-margin-block: 4rem;
+}
+.sharing .sh-review dl {
+  margin-bottom: 0.45rem;
+}
+.sharing .sh-criterion,
+.sharing .sh-goal {
+  margin-top: 1rem;
+}
+.sharing .sh-goal :is(small, .sh-goal-step) {
+  flex-basis: 100%;
+  max-width: 70ch;
+}
+.sharing .sh-goal .row {
+  margin-top: 0.5rem;
+}
+.sharing .sh-goal summary {
+  padding-top: 0;
 }
 .sharing label {
   display: grid;
@@ -132,7 +151,7 @@
   outline: 3px solid var(--iris);
   outline-offset: 3px;
 }
-.sharing [role='status']:not(:empty) {
+.sharing [role='status']:not(:empty):not(.sh-saved) {
   position: sticky;
   top: 0;
   z-index: 2;

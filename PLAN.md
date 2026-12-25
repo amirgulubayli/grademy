@@ -64,6 +64,8 @@ Use one illustrative physics objective and a competing deadline in another subje
 
 ## Scope and proof
 
+The [0.6.0 release exercises](docs/tutor-release.md) map the current tutor work to tests, operator switches and the evidence still needed from real hosts, phones and learners. Verify the running service version separately from this source revision.
+
 The free beta is running. The [user guide](docs/guide.md) describes what ships, including separate role views, a local build and a remote MCP server. This plan also contains future work. Browser and protocol tests can establish a saved handover. Measuring how well the tutor teaches still needs evidence from learners.
 
 | Release | What students can actually finish | Expansion waits for |

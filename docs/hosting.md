@@ -66,6 +66,8 @@ Use a single IP address for `X-Grademy-Visitor`. The Worker also accepts `192.0.
 npm ci
 npm run check
 npm test
+npm run evaluate:pilot
+npm run test:delivery
 npm run package:local
 npm run test:local
 npm run test:browser
@@ -73,6 +75,20 @@ npm run worker:build
 npm run test:worker
 git diff --check
 ```
+
+### Upgrade to 0.6.0
+
+Take a recovery point before any migration. Start from a disposable copy and check two existing accounts, a draft and a submitted paper. From 0.5.0 apply each pending migration in order. The six additions are [placement](../migrations/0010_placement.sql), [academic plans](../migrations/0011_academic.sql), [check-ins](../migrations/0012_checkins.sql), [study periods](../migrations/0013_effort.sql), [private feedback goals](../migrations/0014_classroom.sql) and [paper reviews](../migrations/0015_paper_reviews.sql). Local startup applies them automatically. On D1 use the migration commands above against the intended database.
+
+Keep delivery disabled. Check `/api/health` for HTTP 200, `ready: true` and the intended version. An incomplete schema returns 503. Verify the saved answers, deadlines and account boundaries again. No placement, timetable, evidence of study or notification consent should be inferred from an older record. See [release exercises](tutor-release.md).
+
+### Disable a feature
+
+1. Stop outgoing notifications first. Follow the [dispatch shutdown and recovery steps](checkins.md#stop-delivery-or-roll-back). A restored device registration must never reactivate by accident.
+2. Set the affected option to `off`. `GRADEMY_DECISIONS` disables the new decision ordering. `GRADEMY_PLACEMENT` pauses placement. `GRADEMY_ACADEMIC` pauses the timetable and assessment planner. `GRADEMY_CLASSROOM` pauses private practice goals from teacher feedback. These switches retain the underlying rows. Restart the local server or set them at build time for the Worker, rebuild, verify bindings and release the build.
+3. Retain the migrated schema and preserve new writes. Verify a saved draft, submitted answers, manual handover, and an unrelated account before restoring the feature. Keep unsafe paths disabled until the failing test is reproducible and passes again. Rebuild with delivery disabled unless a separate, consented pilot is planned.
+
+### Earlier releases
 
 For **0.5.0**, take a recovery point and apply [0009_courses.sql](../migrations/0009_courses.sql) after all earlier migrations. It backfills permanent objective IDs, adds optional work and submission details, and creates a per-account schedule. It retains the flat topic list for existing clients. Test the migration on an isolated instance first. Run `node scripts/verify-worker.mjs` with the intended environment before deploying any prebuilt output. The build command also runs this check to catch a stale Worker or D1 target.
 
@@ -84,7 +100,7 @@ The [teaching feedback migration](../migrations/0007_teaching_feedback.sql) adds
 
 The [learning evidence migration](../migrations/0006_learning_evidence.sql) adds columns and connection status timestamps. Existing keys default to `legacy`. Previous marks remain stored and lose independent credit where their origin cannot be established. Apply migrations before switching the Worker. [The upgrade test](../test/upgrade.test.ts) covers an existing record and a write using the older column set.
 
-`npm run test:worker` loads the prebuilt Worker into Miniflare on loopback with disposable D1 databases. It checks the MCP clients, OAuth and browser journeys. To run one suite, append `-- sdk`, `-- oauth` or `-- browser`. Tests that manipulate the SQLite fixture directly stay in `npm test`. No provider account is needed.
+`npm run test:worker` loads the prebuilt Worker into Miniflare on loopback with disposable D1 databases. It checks an upgrade from populated 0009, MCP clients, OAuth and browser journeys. To run one suite, append `-- upgrade`, `-- sdk`, `-- oauth` or `-- browser`. Tests that manipulate the SQLite fixture directly stay in `npm test`. No provider account is needed.
 
 The browser suite needs installed Chrome or `npx playwright install chromium`. By default it runs against an isolated, in-memory server. `npm run test:local` extracts the packaged app to a temporary directory, creates a fictional account, restarts it and checks persistence. The test cleans up its own temporary instance. `npx tsx scripts/gallery.mjs` regenerates the screenshots from fictional in-memory records.
 

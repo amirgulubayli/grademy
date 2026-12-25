@@ -1,0 +1,86 @@
+.checkin-row,
+.reminder-boundary {
+  border-top: 1px solid var(--fine);
+  padding-top: 14px;
+}
+.checkin-row h2 {
+  margin: 4px 0 8px;
+  font-size: 18px;
+}
+.reminder-actions,
+.reminder-days {
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+}
+.reminder-actions button {
+  min-height: 44px;
+}
+.reminder-days {
+  gap: 4px;
+}
+.reminder-days button {
+  min-height: 44px;
+  min-width: 44px;
+  flex: 1 0 44px;
+  border-bottom: 2px solid var(--fine);
+  color: var(--dim);
+}
+.reminder-days button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--focus);
+  font-weight: 900;
+}
+.reminder-settings summary,
+.reminder-form summary {
+  font-weight: 820;
+  cursor: pointer;
+  padding: 12px 0;
+  min-height: 44px;
+}
+.reminder-settings summary small {
+  font-weight: 600;
+}
+.reminder-settings {
+  border-top: 1px solid var(--fine);
+}
+.reminder-form {
+  padding: 6px 0 12px;
+  min-width: 0;
+}
+.reminder-form fieldset {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.reminder-form legend {
+  padding: 0 0 10px;
+  font-weight: 820;
+}
+.reminder-form label.reminder-toggle {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-direction: row;
+  min-height: 44px;
+}
+.reminder-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  gap: 10px;
+}
+.reminder-form label,
+.reminder-form select,
+.reminder-form input {
+  min-width: 0;
+}
+.reminder-form input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.checkin-times {
+  font-size: 14px;
+  line-height: 1.55;
+}

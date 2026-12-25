@@ -5,6 +5,8 @@ import { ensure, type Context } from './http'
 import { workspace } from './records'
 import { emptySchedule, weekDates, weekPlan, shiftDate, type Schedule } from '../domain/week'
 import { plan } from '../domain/planner'
+import { legacyDates } from './academic'
+import { assessmentBrief } from '../domain/academic'
 
 const available = z.strictObject({ date: calendar, minutes: z.int().min(0).max(1440) })
 export const scheduleSchema = z.strictObject({
@@ -49,11 +51,17 @@ export async function readWeek(ctx: Context) {
     pins: settings.pins.filter((p) => dates.includes(p.date) && tasks.some((t) => t.id === p.commitmentId)),
     tasks: tasks.slice(0, 50),
     moreTasks: tasks.length > 50,
+    legacy: legacyDates(data.subjects, data.academic),
+    assessments: data.academic?.assessments
+      .filter((a) => a.status !== 'done')
+      .slice(0, 16)
+      .map(assessmentBrief),
+    shortfalls: data.academic?.conflicts.slice(0, 16),
     reviews: data.plan.reviews.slice(0, 50),
     moreReviews: data.plan.reviews.length > 50,
     adjustments: settings.reviews,
     instruction:
-      'Use confirmed availability only. A block is a suggestion. Never deduct time until the learner confirms work. Respect readyAt before starting recall.',
+      'Use confirmed availability only. Keep pinned tasks and approved assessment blocks. Confirm scope and effort for legacy dates with preview_academic_plan. Never deduct time until the learner confirms work. Respect readyAt before starting recall.',
   }
 }
 export async function saveWeek(
@@ -74,7 +82,11 @@ export async function saveWeek(
     ensure(input.days || input.pins || input.review, 400, 'Choose what to change.')
     const dates = weekDates(now, user.timezone)
     const tasks = data.commitments.filter(
-      (t) => !t.done && t.minutes > 0 && data.subjects.some((s) => s.id === t.subjectId && !s.archived),
+      (t) =>
+        !t.done &&
+        t.minutes > 0 &&
+        data.subjects.some((s) => s.id === t.subjectId && !s.archived) &&
+        !data.academic?.assessments.some((a) => a.commitmentId === t.id && a.status !== 'open'),
     )
     const days = input.days ?? original.days.filter((d) => dates.includes(d.date))
     const pins =
@@ -117,7 +129,7 @@ export async function saveWeek(
       ensure(
         !weekPlan(data, settings).conflicts.length,
         400,
-        'A pin exceeds available time, remaining work or its deadline. Adjust the pin first.',
+        'A pin or approved session exceeds available time, remaining work or the deadline. Review the timetable or adjust the pin first.',
       )
     const stmt = db
       .prepare(

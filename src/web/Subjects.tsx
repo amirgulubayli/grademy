@@ -5,8 +5,12 @@ import { topicKey } from '../domain/evidence'
 import { subjectPrompt } from '../domain/prompts'
 import { CalendarExport, Summary } from './Sessions'
 import type { Commitment, Subject } from '../domain/types'
+import { classCheckInChanged, type ClassCheckIn } from '../domain/checkins'
+import { RequestError } from './api'
 import { Entry, ErrorLine, Modal, Square, dayOf, formatDate, minutes, useTask } from './ui'
 import { save, useStudy } from './study'
+
+import { PlacementPanel } from './Placement'
 
 function fields(s: Subject) {
   const { id, name, goal, source, deadline, colour, version, archived } = s
@@ -132,9 +136,19 @@ export function EditSubject({ subject }: { subject?: Subject }) {
     </Modal>
   )
 }
-export function EditCommitment({ subjectId, item }: { subjectId: string; item?: Commitment }) {
+export function EditCommitment({
+  subjectId,
+  item,
+  classCheckIn,
+}: {
+  subjectId: string
+  item?: Commitment
+  classCheckIn?: ClassCheckIn
+}) {
   const { data, refresh, open } = useStudy()
   const { busy, run, error } = useTask()
+  const [operation] = useState(() => crypto.randomUUID())
+  const [taskOnly, unlink] = useState(false)
   const topics = data.subjects.find((s) => s.id === subjectId)?.topics ?? []
   const linked = topics.find((t) => topicKey(t) === topicKey(item?.topic ?? ''))
   const removedTopic = item?.topic && !linked
@@ -147,15 +161,31 @@ export function EditCommitment({ subjectId, item }: { subjectId: string; item?: 
           e.preventDefault()
           const f = new FormData(e.currentTarget)
           void run(async () => {
-            await save('save_commitment', {
-              ...item,
-              subjectId,
-              title: f.get('title'),
-              date: f.get('date'),
-              minutes: Number(f.get('minutes')),
-              done,
-              topic: f.get('topic') === '__preserve' ? undefined : f.get('topic') || '',
-            })
+            try {
+              await save(
+                'save_commitment',
+                {
+                  ...item,
+                  subjectId,
+                  title: f.get('title'),
+                  date: f.get('date'),
+                  minutes: Number(f.get('minutes')),
+                  done,
+                  topic: f.get('topic') === '__preserve' ? undefined : f.get('topic') || '',
+                  classCheckIn: taskOnly ? undefined : classCheckIn,
+                },
+                operation,
+              )
+            } catch (e) {
+              if (
+                classCheckIn &&
+                e instanceof RequestError &&
+                e.status === 409 &&
+                e.message === classCheckInChanged
+              )
+                unlink(true)
+              throw e
+            }
             await refresh()
             open(null)
           })
@@ -210,7 +240,7 @@ export function EditCommitment({ subjectId, item }: { subjectId: string; item?: 
         )}
         <ErrorLine message={error} />
         <button disabled={busy} className="solid">
-          {item?.done && !done ? 'Reopen task' : 'Save deadline'}
+          {taskOnly ? 'Save deadline only' : item?.done && !done ? 'Reopen task' : 'Save deadline'}
         </button>
       </form>
     </Modal>
@@ -348,6 +378,9 @@ export function Subjects({ id }: { id?: string }) {
         )}
       </div>
       <Summary subject={s} items={items} />
+      {data.features?.placement !== false && (
+        <PlacementPanel key={'place-' + s.id} workspace={data} refresh={refresh} subjectId={s.id} />
+      )}
       <CourseOutline key={s.id} subject={s} />
       {!s.archived && (
         <section className="stack divided">

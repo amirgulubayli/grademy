@@ -60,7 +60,9 @@ export async function api<T = unknown>(
     )
   if (
     method === 'POST' &&
-    /^\/api\/(schedule$|course\/apply|study\/|profile$|papers|import$|sharing$)/.test(path)
+    /^\/api\/(schedule$|course\/apply|study\/|profile$|papers|paper-practice$|paper-review$|import$|sharing$|effort$|checkins$|placement$|academic\/apply$)/.test(
+      path,
+    )
   ) {
     const input = data as { action?: string; confirm?: boolean } | undefined
     if (

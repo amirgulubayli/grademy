@@ -16,6 +16,10 @@ Start with the [product plan](PLAN.md) and [delivery backlog](docs/delivery.md).
 3. Run the [release checks](docs/hosting.md#verify-a-release) with the default local test settings. If you change the demo, also exercise keyboard navigation, the hint, a retry, each role preview and a narrow screen.
 4. Explain the learner task and what you actually verified. Keep unrelated formatting changes out of the pull request.
 
+After building the app and installing Chromium, run `npm run gallery -- --verify` to exercise the README examples with fictional records. It writes previews to `test-results/gallery`. Use `npm run gallery` when you intend to refresh the four published screenshots.
+
+For the connected tutor, start with the smallest exercise in the [release test map](docs/tutor-release.md). Run `npm run test:tutor` and `npm run evaluate:pilot`. A new subject can start with a [fictional teaching example](evals/pilot/README.md). Keep reviewer keys separate from learner prompts and offer another way to respond. Add an independent regression case before changing how a saved result counts.
+
 ## Review principles
 
 Keep the first useful action obvious. Give each richer interface a text equivalent. Make the source of progress claims inspectable. A role description never confers permission. Preserve exports, graceful failure, accessible controls and equal access to the open-source edition. Do not add billing, tracking libraries or background model dependencies as incidental changes.

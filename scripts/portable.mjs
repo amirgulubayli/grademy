@@ -69,7 +69,9 @@ for (const dir of ['migrations', 'dist']) {
     if (
       dir === 'migrations'
         ? !/^migrations\/\d+_\w+\.sql$/.test(file)
-        : !/^dist\/(?:assets\/[\w.-]+\.(?:css|js)|[\w.-]+\.(?:html|svg|woff2|txt|png))$/.test(file)
+        : !/^dist\/(?:assets\/[\w.-]+\.(?:css|js)|[\w.-]+\.(?:html|svg|woff2|txt|png)|study-push\.js|manifest\.webmanifest)$/.test(
+            file,
+          )
     )
       continue
     add(file, readFileSync(file))

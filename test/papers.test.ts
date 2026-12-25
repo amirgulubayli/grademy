@@ -51,6 +51,10 @@ test('owned frozen preview is idempotent, rejects cross-account access and casca
   const paper = await preparePaper(ctx, spec)
   assert.deepEqual(await preparePaper(ctx, spec), paper)
   await assert.rejects(preparePaper(ctx, { ...spec, title: 'Changed' }), { status: 409 })
+  await assert.rejects(
+    preparePaper(ctx, { ...spec, operationId: 'false-claim', title: 'Official past paper 2025' }),
+    { status: 400 },
+  )
   await assert.rejects(preparePaper(other, spec), { status: 404 })
   const path = '/' + paper.id
   assert.deepEqual(await route('', undefined, other), [])
@@ -144,11 +148,37 @@ test('concurrent submissions seal once, compare exact decimals and retain writte
   assert.equal((await paperEvidence(ctx))[0].minutes, 0)
 })
 
-test('overlapping papers never double-count elapsed minutes', async () => {
+test('G01.3 · two simultaneous starts give one timer, with access restored after expiry', async () => {
   const { ctx, route } = await fixture()
-  for (const starter of ['moments', 'rates', 'sources']) {
-    const p = await route<Summary>('', { ...options, operationId: starter, starter })
-    await route('/' + p.id + '/start', {})
+  const papers = await Promise.all(
+    ['moments', 'rates'].map((starter) => route<Summary>('', { ...options, operationId: starter, starter })),
+  )
+  const starts = await Promise.allSettled(papers.map((p) => route('/' + p.id + '/start', {})))
+  const accepted = starts.findIndex((r) => r.status === 'fulfilled')
+  assert.equal(starts.filter((r) => r.status === 'fulfilled').length, 1)
+  const failed = starts[1 - accepted]
+  assert.ok(failed.status === 'rejected' && failed.reason.status === 409)
+  const other = '/' + papers[1 - accepted].id
+  await assert.rejects(route(other), { status: 409 })
+  await assert.rejects(route(other + '/start', { untimed: true }), { status: 409 })
+  assert.equal((await route('/' + papers[accepted].id)).deadline, ctx.now + 300000)
+  ctx.now += 300000
+  assert.equal((await route(other + '/start', {})).started, ctx.now)
+})
+
+test('overlapping papers from older versions never double-count elapsed minutes', async () => {
+  const { ctx, route } = await fixture()
+  const papers = await Promise.all(
+    ['moments', 'rates', 'sources'].map((starter) =>
+      route<Summary>('', { ...options, operationId: starter, starter }),
+    ),
+  )
+  for (const p of papers) {
+    // Historical rows predate the single-active-timer rule.
+    await ctx.db
+      .prepare('UPDATE papers SET started=?,deadline=? WHERE id=?')
+      .bind(ctx.now, ctx.now + 300000, p.id)
+      .run()
     ctx.now += 60000
   }
   ctx.now += 300000

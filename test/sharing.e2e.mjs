@@ -191,10 +191,12 @@ test('Role-specific tabs, private invitations, a class, feedback and withdrawal'
     await learner.button('Refresh').click()
     assert.equal((await learner.api('/api/workspace')).commitments.length, 1)
     await learner.page.getByText('Add to my plan', { exact: true }).click()
-    await learner.page.getByLabel('My subject').selectOption(subjectId)
-    await learner.page.getByLabel('Minutes remaining').fill('12')
-    await learner.button('Add deadline to my plan').click()
-    await learner.page.getByText('Assignment added to your private plan.').waitFor()
+    const dialog = learner.page.getByRole('dialog')
+    await dialog.locator('select[name=course]').selectOption(subjectId)
+    await dialog.locator('input[name=minutes]').fill('12')
+    await learner.button('Preview study plan').click()
+    await learner.button('Confirm plan').click()
+    await learner.button('View study plan').waitFor()
     const tasks = (await learner.api('/api/workspace')).commitments.filter(
       (c) => c.title !== 'Private assignment',
     )

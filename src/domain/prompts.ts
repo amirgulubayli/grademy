@@ -110,6 +110,17 @@ export function practicePrompt(
   if (item.kind === 'resume' && paper) {
     return 'Help me return to my unfinished paper in grademy. Use the original paper and clock only. If unavailable, ask me to reopen it. Give no hints or solutions.'
   }
+  if (item.assessmentId && item.teaching) {
+    return [
+      `I have ${item.minutes} min for ${label(item.taskTitle || '', 'the assessment in my plan')} in ${label(subject.name, 'my course')}.`,
+      'When connected, read get_timetable and confirm the task and conditions. Otherwise ask me for the relevant brief.',
+      item.teaching.first,
+      item.mode === 'exam'
+        ? 'Without tools show me the proposed paper outline first. Do not claim to start a timer or save a paper here.'
+        : 'Ask one thing at a time and wait for my response. Never assume I finished, submitted or rescheduled this.',
+      'Confirm changes with me. Report a save only after a successful receipt.',
+    ].join(' ')
+  }
   return [
     `Go, let’s get started. Tutor me for ${item.minutes} min on ${label(item.topic, 'one core idea')} in ${label(subject.name, 'my course')}.`,
     item.needsTaskTopic

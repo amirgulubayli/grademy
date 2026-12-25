@@ -1,8 +1,11 @@
 import { emptySchedule, type Schedule } from '../domain/week'
+import { readEffort } from './effort'
+import { readPlacements } from './placement'
+import { readAcademic } from './academic-records'
 import { activeTopics, canonicalTopic, resolveWork } from '../domain/course'
 import type { CourseObjective } from '../domain/types'
 import type { Subject, Commitment, Work, PlanInput, Workspace } from '../domain/types'
-import { plan } from '../domain/planner'
+import { plan, prerequisitePasses } from '../domain/planner'
 import { ensure, type Context } from './http'
 import { paperEvidence, releasedQuestion } from './papers'
 
@@ -117,6 +120,7 @@ export async function listStudy(ctx: Context, all = false) {
   const lookup = new Map(courses.map((s) => [s.id, s]))
   return {
     subjects: courses,
+    ...(!all && items.length >= 750 && { partialHistory: true }),
     commitments: (commitments.results as unknown as Commitment[]).map((c) => ({
       ...c,
       done: !!c.done,
@@ -126,6 +130,42 @@ export async function listStudy(ctx: Context, all = false) {
       .map(asWork)
       .map((w) => (lookup.has(w.subjectId) ? resolveWork(lookup.get(w.subjectId)!, w) : w)),
   }
+}
+// A learner's early independent pass can precede years of later lessons.
+// Reconstruct just the prerequisite inputs in stable order for a large
+// history. Never return the archive of old answers to a client.
+async function completePrerequisites(ctx: Context, subjects: Subject[], papers: Work[]) {
+  const courses = subjects.filter((s) => !s.archived && s.outline?.some((n) => n.requires.length))
+  if (!courses.length) return {}
+  const ids = JSON.stringify(courses.map((c) => c.id))
+  const history: Work[] = []
+  let cursor = '',
+    at = 0
+  for (;;) {
+    const batch = await ctx.db
+      .prepare(
+        `SELECT id,subject_id as subjectId,topic,kind,status,correct,marker,
+      key_origin as keyOrigin,help,created_at as createdAt,updated_at as updatedAt,details,prompt,
+      CASE WHEN length(trim(answer))>0 THEN 'x' ELSE '' END as answer,
+      CASE WHEN length(correction)>0 THEN 'x' ELSE '' END as correction
+      FROM work WHERE owner=? AND subject_id IN (SELECT value FROM json_each(?))
+      AND kind IN ('check','graph','lesson') AND status<>'open'
+      AND (updated_at,id)>(?,?) AND updated_at<=? ORDER BY updated_at,id LIMIT 500`,
+      )
+      .bind(ctx.user.id, ids, at, cursor, ctx.now)
+      .all<Row>()
+    history.push(...batch.results.map(asWork))
+    if (batch.results.length < 500) break
+    const last = batch.results.at(-1)!
+    cursor = last.id
+    at = last.updatedAt
+  }
+  history.push(...papers)
+  history.sort((a, b) => a.updatedAt - b.updatedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  return Object.assign({}, ...courses.map((course) => prerequisitePasses(course, history))) as Record<
+    string,
+    boolean
+  >
 }
 export async function readSchedule(ctx: Context): Promise<Schedule> {
   const stored = await ctx.db
@@ -138,9 +178,22 @@ export async function readSchedule(ctx: Context): Promise<Schedule> {
 }
 export async function workspace(
   ctx: Context,
-  opts: Pick<PlanInput, 'subjectId' | 'minutes' | 'topic'> = {},
+  opts: Pick<PlanInput, 'subjectId' | 'minutes' | 'topic' | 'resumeId'> = {},
 ): Promise<Workspace> {
-  const [data, papers, schedule] = await Promise.all([listStudy(ctx), paperEvidence(ctx), readSchedule(ctx)])
+  const features = {
+    decisions: ctx.options?.decisions !== false,
+    placement: ctx.options?.placement !== false,
+    academic: ctx.options?.academic !== false,
+    classroom: ctx.options?.classroom !== false,
+  }
+  const [data, papers, schedule, effort, placements, academic] = await Promise.all([
+    listStudy(ctx),
+    paperEvidence(ctx),
+    readSchedule(ctx),
+    readEffort(ctx),
+    features.placement ? readPlacements(ctx) : undefined,
+    features.academic ? readAcademic(ctx) : undefined,
+  ])
   const lookup = new Map(data.subjects.map((s) => [s.id, s]))
   const selected = opts.subjectId && lookup.get(opts.subjectId)
   if (opts.topic && selected) opts = { ...opts, topic: canonicalTopic(selected, opts.topic) }
@@ -150,11 +203,37 @@ export async function workspace(
   ].sort((a, b) => b.updatedAt - a.updatedAt)
   const shared = {
     ...data,
+    features,
+    commitments: data.commitments.map((c) => {
+      const linked = academic?.assessments.find((a) => a.commitmentId === c.id && a.subjectId === c.subjectId)
+      if (!linked) return c
+      if (linked.submission === 'submitted' || linked.status === 'done') return { ...c, done: true }
+      if (linked.submission === 'returned') return { ...c, done: false, minutes: linked.remaining }
+      return c
+    }),
+    effort,
+    placements,
+    academic,
     schedule,
     adaptive: ctx.options?.adaptive !== false,
     profile: ctx.user,
     work,
     now: ctx.now,
+    prerequisiteEvidence: data.partialHistory
+      ? await completePrerequisites(ctx, data.subjects, papers)
+      : undefined,
+  }
+  if (opts.resumeId) {
+    const pending = work.find((w) => w.id === opts.resumeId && w.status === 'open')
+    ensure(
+      pending &&
+        !lookup.get(pending.subjectId)?.archived &&
+        (!opts.subjectId || opts.subjectId === pending.subjectId) &&
+        (!opts.topic || pending.topic === opts.topic),
+      404,
+      'Open draft not found in this course.',
+    )
+    opts = { ...opts, subjectId: pending.subjectId }
   }
   if (opts.subjectId)
     ensure(

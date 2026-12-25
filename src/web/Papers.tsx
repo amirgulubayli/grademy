@@ -1,4 +1,4 @@
-import { paperSections } from '../domain/papers'
+import { maxPaperMinutes, paperSections } from '../domain/papers'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Flag, Plus } from 'lucide-react'
 import type { Workspace } from '../domain/types'
@@ -7,8 +7,9 @@ import { retryPrompt } from '../domain/prompts'
 import { useStudy } from './study'
 import { api, RequestError } from './api'
 import './papers.css'
+import { PersonalTests, WrittenReview } from './PersonalTests'
 
-type Props = { workspace: Workspace; refresh: () => Promise<void>; paperId?: string }
+type Props = { workspace: Workspace; refresh: () => Promise<void>; paperId?: string; mockId?: string }
 const base = '/api/papers'
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Please try again.')
 const duration = (p: Summary) =>
@@ -18,7 +19,7 @@ const status = (p: Summary) => (p.sealed !== null ? 'Review' : p.started !== nul
 export function Papers(props: Props) {
   return <Library key={props.workspace.profile.id} {...props} />
 }
-function Library({ workspace, refresh, paperId }: Props) {
+function Library({ workspace, refresh, paperId, mockId }: Props) {
   const selected = paperId
   const select = (id?: string) => {
     location.hash = id ? 'papers/' + encodeURIComponent(id) : 'papers'
@@ -107,13 +108,20 @@ function Library({ workspace, refresh, paperId }: Props) {
             </p>
             <h2>{paper.title}</h2>
             <p>
-              {paper.paperKind === 'provided'
-                ? 'Supplied paper · '
-                : paper.paperKind === 'extract'
-                  ? 'Extract · '
-                  : 'Original practice · '}
-              {paper.source} · {paper.count} questions · {paper.marks} marks
+              {paper.purpose
+                ? ''
+                : paper.paperKind === 'provided'
+                  ? 'Supplied paper · '
+                  : paper.paperKind === 'extract'
+                    ? 'Extract · '
+                    : 'Original practice · '}
+              {paper.source} · {paper.count} {paper.count === 1 ? 'question' : 'questions'} · {paper.marks}{' '}
+              {paper.marks === 1 ? 'mark' : 'marks'}
             </p>
+            {paper.conditions && <p>Agreed conditions · {paper.conditions}</p>}
+            {paper.markingMaterial && (
+              <p>Marking material · {paper.markingMaterial}. Source identified by the learner.</p>
+            )}
             {paper.started === null ? (
               <>
                 <h3>Topics</h3>
@@ -134,13 +142,21 @@ function Library({ workspace, refresh, paperId }: Props) {
                       Start timer
                     </button>
                   )}
-                  <button disabled={busy} onClick={() => start(true)}>
-                    Start untimed
-                  </button>
+                  {paper.purpose !== 'mock' && (
+                    <button disabled={busy} onClick={() => start(true)}>
+                      Start untimed
+                    </button>
+                  )}
                 </div>
               </>
             ) : paper.sealed !== null ? (
-              <Review paper={paper} />
+              <Review
+                paper={paper}
+                updated={async () => {
+                  show(await api<Paper>(base + '/' + paper.id))
+                  update()
+                }}
+              />
             ) : (
               <Runner key={paper.id} initial={paper} back={back} update={update} />
             )}
@@ -155,6 +171,13 @@ function Library({ workspace, refresh, paperId }: Props) {
               New paper
             </button>
           </div>
+          <PersonalTests
+            key={mockId ?? 'all'}
+            workspace={workspace}
+            open={select}
+            refresh={refresh}
+            mockId={mockId}
+          />
           {list?.length === 0 && (
             <p>No papers yet. Prepare one here or ask your connected assistant to prepare one.</p>
           )}
@@ -251,7 +274,7 @@ function Create({
         <input
           type="number"
           min="0"
-          max="300"
+          max={maxPaperMinutes}
           required
           value={minutes}
           onChange={(e) => time(e.target.value)}
@@ -397,7 +420,13 @@ function Runner({ initial, back, update }: { initial: Paper; back: () => void; u
             {recovery}
           </>
         )}
-        <Review paper={saved} />
+        <Review
+          paper={saved}
+          updated={async () => {
+            setSaved(await api<Paper>(path))
+            update()
+          }}
+        />
       </>
     )
   return (
@@ -544,28 +573,30 @@ function Runner({ initial, back, update }: { initial: Paper; back: () => void; u
   )
 }
 
-function Review({ paper: p }: { paper: Paper }) {
+function Review({ paper: p, updated }: { paper: Paper; updated: () => Promise<void> }) {
   const { data, open } = useStudy()
   const subject = data.subjects.find((s) => s.id === p.subjectId && !s.archived)
   const trusted = p.keyOrigin === 'built-in'
   const total = (filter: (v: boolean | null) => boolean) =>
     p.questions.reduce((n, q) => n + (filter(q.result!.correct) ? q.marks : 0), 0)
-  const pending = total((v) => v === null)
+  const written = total((v) => v === null)
+  const pending = p.questions
+    .filter((q) => q.result!.correct === null && !q.review)
+    .reduce((n, q) => n + q.marks, 0)
   return (
     <>
       <h3>
         {p.deadline === p.sealed ? 'Time expired' : 'Submitted'} · {new Date(p.sealed!).toLocaleString()}
       </h3>
-      {pending < p.marks && (
+      {written < p.marks && (
         <p>
-          {total((v) => v === true)} / {p.marks - pending} marks checked against the supplied key
+          {total((v) => v === true)} / {p.marks - written} marks checked against the supplied key
           {trusted ? ' · Built-in paper' : ' · Provisional. Confirm the key with your tutor.'}
         </p>
       )}
       {pending > 0 && (
         <p>
-          Awaiting review · {pending} marks. Copy the written answers and criteria to your assistant for a
-          second opinion.
+          Awaiting review · {pending} marks. Check a written response here or ask your tutor to review it.
         </p>
       )}
       {p.questions.map((q, i) => {
@@ -575,7 +606,9 @@ function Review({ paper: p }: { paper: Paper }) {
             <strong>
               {p.sections && paperSections(p).find((s) => s.start === i)?.title} {i + 1}. {q.topic} ·{' '}
               {r.correct === null
-                ? 'Awaiting review'
+                ? q.review
+                  ? 'Reviewed · provisional'
+                  : 'Awaiting review'
                 : trusted
                   ? r.correct
                     ? 'Correct'
@@ -590,6 +623,8 @@ function Review({ paper: p }: { paper: Paper }) {
             <p>Your answer · {p.answers[i].trim() ? p.answers[i] : 'Unanswered'}</p>
             <p>{r.solution ? 'Key · ' + r.solution : 'Review criteria'}</p>
             <p>{r.explanation}</p>
+            {q.criterion && <p>Criterion · {q.criterion}</p>}
+            {r.correct === null && <WrittenReview paper={p} index={i} updated={updated} />}
             {subject && (
               <button
                 type="button"
@@ -599,13 +634,22 @@ function Review({ paper: p }: { paper: Paper }) {
                     kind: 'suggestion',
                     item: retryPrompt(
                       subject,
-                      { id: p.id + '-' + i, topic: q.topic, paperId: p.id, correct: r.correct },
+                      {
+                        id: p.id + '-' + i,
+                        topic: q.topic,
+                        paperId: p.id,
+                        correct: q.review?.result === 'revise' ? false : r.correct,
+                      },
                       data.profile.preferences.minutes,
                     ),
                   })
                 }
               >
-                {r.correct === false ? 'Practise this mistake' : 'Practise this topic'}
+                {q.review?.result === 'revise'
+                  ? 'Practise this step'
+                  : r.correct === false
+                    ? 'Practise this mistake'
+                    : 'Practise this topic'}
               </button>
             )}
           </article>

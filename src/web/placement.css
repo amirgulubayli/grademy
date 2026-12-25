@@ -1,0 +1,107 @@
+.placement-panel,
+.placement-summary {
+  border-block-start: 1px solid var(--fine);
+}
+#study > section:has(.practice-head + .list) + .placement-panel {
+  border-block-start: 0;
+  margin-block-start: -8px;
+}
+.placement-panel summary,
+.placement-summary summary,
+.placement-signal summary {
+  min-height: 44px;
+  padding: 11px 0;
+  cursor: pointer;
+  font-weight: 810;
+}
+.placement-body {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+.placement-line {
+  display: grid;
+  grid-template-columns: minmax(100px, 20%) minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  border-top: 1px solid var(--fine);
+  padding-block: 14px;
+}
+.placement-line form {
+  max-width: 34rem;
+}
+.placement-line details summary,
+.placement-signal summary {
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: var(--fine);
+  text-underline-offset: 4px;
+}
+.placement-subject {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  text-decoration: none;
+  border-bottom: 1px solid var(--fine);
+}
+.placement-subject:hover b {
+  text-decoration: underline;
+}
+.placement-line :is(small, p) + :is(small, p),
+.placement-signal :is(p, small) + :is(p, small) {
+  margin-top: 6px;
+}
+.placement-line .placement-why {
+  margin: 12px 0;
+}
+.placement-evidence ul {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.placement-evidence li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--fine);
+  padding: 10px 0;
+}
+.placement-evidence li button {
+  display: block;
+}
+.placement-signal > p:empty,
+.placement-body > p:empty {
+  margin: 0;
+}
+.placement-line .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 560px) {
+  .placement-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .placement-line > b {
+    font-size: 13px;
+    color: var(--dim);
+  }
+  .placement-subject {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 3px 10px;
+  }
+  .placement-subject > span:nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .placement-subject > svg {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .placement-evidence li {
+    flex-direction: column;
+    gap: 0;
+  }
+}

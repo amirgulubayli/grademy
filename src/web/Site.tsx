@@ -506,6 +506,26 @@ export function Policy({ path }: { path: string }) {
           when it was saved and whether it came from an assistant or the dashboard. This status stays on your
           account until the next study update or account deletion.
         </p>
+        <p>
+          You can save class progress, lesson checkpoints, confidence, timetable entries, assessments and
+          study periods. A time estimate, a timer and your own report are recorded separately. Connected
+          tutors can use this information to plan the next session. Sharing a class answer lets your teacher
+          see that submission. Your private practice, confidence and timetable stay outside the class and
+          family views.
+        </p>
+        <h2>Check-ins and devices</h2>
+        <p>
+          Check-ins start on visits. If you set a schedule, we keep your chosen times, timezone and recent
+          replies. Where device alerts are available, enabling them registers your browser’s delivery address
+          and public subscription details with this account and session. The browser’s push service handles
+          delivery. The alert contains a generic invitation to check in. You can pause check-ins or remove the
+          device in Account and settings. Signing out disconnects it. An alert already sent may still arrive.
+        </p>
+        <p>
+          Routine cleanup removes replies seven days after their response window and delivery records after 45
+          days. A personal backup can contain a schedule to review. It excludes device subscriptions and
+          delivery permissions.
+        </p>
         <h2>Your choices</h2>
         <p>
           Connected assistants can read your saved study record and, when authorised, write study work. They

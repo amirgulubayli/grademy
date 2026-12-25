@@ -2,6 +2,10 @@
 
 These are checks on a software release and a small number of teaching interactions. They use fictional learners, courses and assignments. They do not measure learning gains.
 
+## 0.6.0 release candidate
+
+Use the [release exercises and evidence boundaries](tutor-release.md) for placement, schedules, effort, private classroom goals and reminders. Run the [offline evaluation](../evals/pilot/README.md) to rehearse the comparison and missing-outcome rules. Its numbers are fictional. Native signed-in host journeys, physical phone delivery and retention in consenting learners each require their own dated evidence. The earlier observations below do not certify this candidate.
+
 ## What was exercised
 
 | Route | Observed | Limit |

@@ -3,6 +3,12 @@ import type { Workspace } from '../domain/types'
 import { api } from './api'
 
 type Report = {
+  positions: number
+  assessments: number
+  rules: number
+  blocks: number
+  effort: number
+  reminder: boolean
   subjects: number
   commitments: number
   notes: number
@@ -63,8 +69,9 @@ export function Portability({ workspace, refresh }: { workspace: Workspace; refr
     <section className="stack divided">
       <h3>Move your study record</h3>
       <p>
-        Save subjects, commitments, this week’s availability, study work, next steps and submitted paper
-        answers. Keep this file private. It excludes active papers, account details and sharing permissions.
+        Save subjects, lesson positions, timetables, assessments, work, logged time and submitted paper
+        answers. Keep this file private. It excludes active timers, device keys, account details and sharing
+        permissions.
       </p>
       <div className="row">
         <button type="button" className="textlink" disabled={busy} onClick={() => run(download)}>
@@ -89,8 +96,8 @@ export function Portability({ workspace, refresh }: { workspace: Workspace; refr
         Only use your own file. Preview sends it to this instance for checking.
       </p>
       <p>
-        Imported work becomes unverified notes. Grades, study time and live attempts stay out. Dates can
-        affect your plan. Existing entries stay unchanged.
+        Imported work and time are for reference only. They add no grades or study minutes. Dates can affect
+        your plan. Existing entries stay unchanged. Reminders stay off on a new account.
       </p>
       {report && (
         <div className="stack notice" role="status">
@@ -101,6 +108,15 @@ export function Portability({ workspace, refresh }: { workspace: Workspace; refr
             {report.subjects} subjects, {report.commitments} commitments, {report.notes} notes.{' '}
             {report.skipped} duplicates skipped.
           </span>
+          {!!(report.positions + report.rules + report.blocks + report.assessments + report.effort) && (
+            <span>
+              {report.positions} lesson positions, {report.rules} timetable entries, {report.assessments}{' '}
+              assessments, {report.blocks} planned blocks and {report.effort} historical time entries.
+            </span>
+          )}
+          {report.reminder && (
+            <span>Reminder preferences only. Choose whether to enable alerts in your account.</span>
+          )}
           {report.week && (
             <p>
               {report.week.days
@@ -115,7 +131,18 @@ export function Portability({ workspace, refresh }: { workspace: Workspace; refr
           )}
           {!report.confirmed && (
             <div className="row">
-              {!!(report.subjects + report.commitments + report.notes + (report.week?.days ?? 0)) && (
+              {!!(
+                report.subjects +
+                report.commitments +
+                report.notes +
+                (report.week?.days ?? 0) +
+                report.positions +
+                report.assessments +
+                report.rules +
+                report.blocks +
+                report.effort +
+                Number(report.reminder)
+              ) && (
                 <button type="button" className="solid" disabled={busy} onClick={() => run(confirm)}>
                   Confirm import
                 </button>

@@ -73,7 +73,9 @@ function Panels({ panel }: { panel: Panel }) {
     case 'subject':
       return <EditSubject subject={panel.subject} />
     case 'commitment':
-      return <EditCommitment subjectId={panel.subjectId} item={panel.item} />
+      return (
+        <EditCommitment subjectId={panel.subjectId} item={panel.item} classCheckIn={panel.classCheckIn} />
+      )
     case 'add':
       return <AddWork subjectId={panel.subjectId} />
     case 'recap':
@@ -144,7 +146,9 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [fresh, profile])
-  const [route, id] = hash.slice(1).split('/')
+  const [route, id, target] = hash.slice(1).split('/')
+  const running = data?.work.filter((w) => w.status === 'open' && w.paperDeadline) ?? []
+  const paperOnly = running.length > 0
   const role = data?.profile.role || profile.role
   const home = workspaces[role]
   const raw = route === 'sessions' && home === teachingTabs ? 'learners' : route
@@ -214,42 +218,52 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
         )}
         {data ? (
           <StudyContext.Provider value={{ data, open: changePanel, refresh, view, choose }}>
-            {page === 'overview' && (
-              <Overview
-                data={data}
-                add={() => open({ kind: 'subject' })}
-                openSubject={(s) => {
-                  location.hash = 'subjects/' + s.id
-                }}
-                choose={choose}
-                range={range}
-                setRange={setRange}
-              />
-            )}
-            {page === 'subjects' && <Subjects id={id} />}
-            {page === 'progress' && <Progress subjectId={id} />}
-            {page === 'history' && (
-              <History
-                subjectId={raw === 'history' ? id : undefined}
-                papers={raw === 'papers'}
-                paperId={raw === 'papers' ? id : undefined}
-              />
-            )}
-            {!tabs.slice(0, 4).some((t) => t.id === page) && (
-              <Sharing
-                key={page + (id || '')}
-                subjectId={page === 'sharing' ? id : undefined}
-                pendingCount={status?.awaitingApproval}
-                workspace={data}
-                refresh={refresh}
-                view={page}
-                invite={raw.startsWith('invite=') ? invite || '' : undefined}
-              />
+            {paperOnly && !(raw === 'papers' && running.some((w) => w.paperId === id)) ? (
+              <Progress />
+            ) : (
+              <>
+                {page === 'overview' && (
+                  <Overview
+                    data={data}
+                    add={() => open({ kind: 'subject' })}
+                    openSubject={(s) => {
+                      location.hash = 'subjects/' + s.id
+                    }}
+                    choose={choose}
+                    range={range}
+                    setRange={setRange}
+                  />
+                )}
+                {page === 'subjects' && <Subjects id={id} />}
+                {page === 'progress' && <Progress subjectId={id} />}
+                {page === 'history' && (
+                  <History
+                    subjectId={raw === 'history' ? id : undefined}
+                    papers={raw === 'papers'}
+                    paperId={raw === 'papers' && id !== 'mock' ? id : undefined}
+                    mockId={raw === 'papers' && id === 'mock' ? target : undefined}
+                  />
+                )}
+                {!tabs.slice(0, 4).some((t) => t.id === page) && (
+                  <Sharing
+                    key={page + (id || '')}
+                    subjectId={page === 'sharing' ? id : undefined}
+                    pendingCount={status?.awaitingApproval}
+                    workspace={data}
+                    refresh={refresh}
+                    view={page}
+                    invite={raw.startsWith('invite=') ? invite || '' : undefined}
+                  />
+                )}
+              </>
             )}
             {panel?.kind === 'sync' && status ? (
               <SyncPanel status={status} error={error} />
             ) : (
-              panel && <Panels key={panel.kind} panel={panel} />
+              panel &&
+              (!paperOnly || ['account', 'connections', 'preferences'].includes(panel.kind)) && (
+                <Panels key={panel.kind} panel={panel} />
+              )
             )}
           </StudyContext.Provider>
         ) : (

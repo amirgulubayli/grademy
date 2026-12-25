@@ -17,10 +17,13 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - run: npm run evaluate:pilot
+      - run: npm run test:delivery
       - run: npm run package:local
       - run: npm run test:local
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - run: npm run gallery -- --verify
       - run: npm run worker:build
       - run: npm run test:worker
       - run: git diff --exit-code

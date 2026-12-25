@@ -1,4 +1,8 @@
 import { saveWeek, scheduleSchema } from './schedule'
+import { effortRoute } from './effort'
+import { placementRoute } from './placement'
+import { academicRoute } from './academic'
+import { checkinsRoute, checkInView } from './checkins'
 import { previewSchema, applySchema, previewCourse, applyCourse } from './courses'
 import { syncStatus } from './sync'
 import { z } from 'zod'
@@ -10,12 +14,21 @@ import { workspace, getWork, findWork } from './records'
 import { mcp, connections, resource } from './connections'
 import type { OAuth } from './oauth'
 import { ApiError, ensure, json } from './http'
-import { papersRoute } from './papers'
+import {
+  papersRoute,
+  runningPaper,
+  reviewQuestionSchema,
+  reviewPaperQuestion,
+  prepareWrittenSet,
+} from './papers'
+import { planPaperSchema } from '../domain/papers'
+import { planPersonalPaper } from './personal-paper'
 import { sharingRoute, inspectInvitation } from './sharing'
 import { portabilityRoute } from './portability'
 import { claimPass } from './study-pass'
 
 export interface Runtime {
+  push?: import('./push').PushConfig
   options?: import('./http').StudyOptions
   db: D1Database
   origin: string
@@ -75,16 +88,19 @@ async function route(req: Request, env: Runtime) {
     const ok = await db
       .prepare(
         `SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table'
-           AND name IN ('users','work','subjects','papers','shares','connection_status','study_updates','study_schedule')) +
+           AND name IN ('users','work','subjects','papers','shares','connection_status','study_updates','study_schedule',
+             'study_placements','academic_plans','effort_state','effort_entries','classroom_goals',
+             'checkin_settings','checkin_devices','checkin_responses','checkin_dispatch')) +
            (SELECT COUNT(*) FROM pragma_table_info('shares') WHERE name IN ('weekly','request_id')) +
            (SELECT COUNT(*) FROM pragma_table_info('work') WHERE name IN ('reflection','teaching_method','details')) +
            (SELECT COUNT(*) FROM pragma_table_info('subjects') WHERE name IN ('outline','materials')) +
+           (SELECT COUNT(*) FROM pragma_table_info('papers') WHERE name='reviews') +
            (SELECT COUNT(*) FROM pragma_table_info('submissions') WHERE name='assessment') AS n`,
       )
       .first<number>('n')
     return json(
-      { service: 'grademy', version: '0.5.0', ready: ok === 16, oauth: !!oauth },
-      ok === 16 ? 200 : 503,
+      { service: 'grademy', version: '0.6.0', ready: ok === 26, oauth: !!oauth },
+      ok === 26 ? 200 : 503,
     )
   }
   if (isPost)
@@ -156,18 +172,78 @@ async function route(req: Request, env: Runtime) {
   ensure(session, 401, 'Sign in to open this study record.')
   const ctx = { db, user: session.user, now, origin, options: env.options }
   if (isPost) await throttle(db, 'web:' + ctx.user.id, now, 180, 60)
+  if (
+    path.startsWith('/api/study/') ||
+    path.startsWith('/api/course/') ||
+    path.startsWith('/api/academic') ||
+    [
+      '/api/paper-plan',
+      '/api/paper-practice',
+      '/api/paper-review',
+      '/api/import',
+      '/api/export',
+      '/api/schedule',
+      '/api/placement',
+      '/api/effort',
+      '/api/practice-option',
+      '/api/plan',
+      '/api/work',
+      '/api/history',
+    ].includes(path)
+  )
+    ensure(!(await runningPaper(ctx)), 409, 'Finish the current timed paper before asking for help.')
+  if (isPost && path === '/api/paper-plan')
+    return json(await planPersonalPaper(ctx, planPaperSchema.parse(await req.json())))
+  if (isPost && path === '/api/paper-practice') return json(await prepareWrittenSet(ctx, await req.json()))
+  if (isPost && path === '/api/paper-review')
+    return json(await reviewPaperQuestion(ctx, reviewQuestionSchema.parse(await req.json()), 'dashboard'))
   if (path === '/api/connections' || path.startsWith('/api/connections/'))
     return connections(req, ctx, session, oauth)
   if (path === '/api/export' || path === '/api/import') return portabilityRoute(req, ctx)
+  if (path === '/api/effort') return effortRoute(ctx, req)
+  if (path === '/api/placement')
+    ensure(
+      ctx.options?.placement !== false,
+      409,
+      'Placement is paused. Use History to continue a saved item.',
+    )
+  if (path.startsWith('/api/academic'))
+    ensure(
+      ctx.options?.academic !== false,
+      409,
+      'Timetable planning is paused. You can still update your tasks.',
+    )
+  if (path === '/api/placement') return placementRoute(ctx, req)
+  if (path === '/api/academic' || path.startsWith('/api/academic/')) return academicRoute(ctx, req)
+  if (path === '/api/checkins') return checkinsRoute(req, ctx, session, env.push)
   if (path === '/api/papers' || path.startsWith('/api/papers/')) return papersRoute(req, ctx)
-  if (path === '/api/sharing' || path.startsWith('/api/sharing/')) return sharingRoute(req, ctx)
+  if (path === '/api/sharing' || path.startsWith('/api/sharing/'))
+    return sharingRoute(req, ctx, !!(await runningPaper(ctx)))
   if (!isPost) {
     if (path === '/api/sync') return json(await syncStatus(ctx))
     if (path === '/api/workspace') {
       // Read the cursor first. A concurrent save may cause an extra refresh,
       // but we must never mark an older workspace as already up to date.
       const sync = await syncStatus(ctx)
-      return json({ ...(await workspace(ctx)), sync })
+      const data = await workspace(ctx)
+      const timers = data.work.filter((w) => w.status === 'open' && w.paperDeadline)
+      if (timers.length) {
+        const courses = data.subjects
+          .filter((s) => timers.some((t) => t.subjectId === s.id))
+          .map((s) => ({ ...s, source: '', goal: '', topics: [], outline: [], materials: [] }))
+        return json({
+          profile: data.profile,
+          now: data.now,
+          sync,
+          features: data.features,
+          subjects: courses,
+          commitments: [],
+          work: timers,
+          plan: { suggestions: [], insights: [], reviews: [], objectives: [] },
+          checkins: { prompt: null },
+        })
+      }
+      return json({ ...data, sync, checkins: await checkInView(ctx, data) })
     }
 
     if (path === '/api/work')

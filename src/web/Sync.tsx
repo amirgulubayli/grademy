@@ -35,7 +35,18 @@ export function useWorkspace(account: string) {
             (w) => w.status === 'open' && w.paperDeadline && w.paperDeadline <= next.checkedAt,
           )
           // Recalculate time-sensitive recommendations even on a quiet account.
-          if (!paperEnded && !studyChanged(last.sync, next) && next.checkedAt - last.now < 120_000) {
+          const due = last.checkins?.nextAt
+          const boundary =
+            (due !== undefined && last.now < due && due <= next.checkedAt) ||
+            last.plan.suggestions.some(
+              (r) => r.expiresAt && last.now < r.expiresAt && r.expiresAt <= next.checkedAt,
+            )
+          if (
+            !paperEnded &&
+            !boundary &&
+            !studyChanged(last.sync, next) &&
+            next.checkedAt - last.now < 120_000
+          ) {
             setStatus(next)
             say('')
             return
@@ -73,6 +84,24 @@ export function useWorkspace(account: string) {
   )
   const refresh = useCallback(() => read(true), [read])
   useEffect(() => {
+    if (!data) return
+    const next = Math.min(
+      ...[
+        data.checkins?.nextAt,
+        ...data.plan.suggestions.map((s) => s.expiresAt),
+        ...data.work.filter((w) => w.status === 'open').map((w) => w.paperDeadline),
+      ].filter((n): n is number => !!n && n > data.now),
+    )
+    if (!Number.isFinite(next) || next - data.now > 120000) return
+    const timer = setTimeout(
+      () => {
+        if (document.visibilityState === 'visible') void read(false).catch(() => {})
+      },
+      next - data.now + 75,
+    )
+    return () => clearTimeout(timer)
+  }, [data, read])
+  useEffect(() => {
     function check() {
       if (document.visibilityState === 'visible') void read(false).catch(() => {})
     }
@@ -104,6 +133,10 @@ export function useWorkspace(account: string) {
 }
 
 const actions: Record<string, string> = {
+  save_effort: 'Study time',
+  save_placement: 'Lesson position',
+  respond_to_activity: 'Response to a question',
+  apply_academic_plan: 'Timetable and assessments',
   save_week_plan: 'Weekly plan',
   save_course: 'Subject',
   apply_course_update: 'Course update',
@@ -119,6 +152,7 @@ const actions: Record<string, string> = {
   reflect_on_work: 'Learning feedback',
   correct_result: 'Correction',
   prepare_paper: 'New paper',
+  review_paper_question: 'Paper feedback',
   start_paper: 'Paper started',
   submit_paper: 'Paper submitted',
   import: 'Import',

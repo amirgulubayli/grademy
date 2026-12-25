@@ -6,6 +6,9 @@ import { openLocalDatabase } from '../src/server/local-db.ts'
 import { handle } from '../src/server/app.ts'
 import { change } from '../src/server/actions.ts'
 import { workspace } from '../src/server/records.ts'
+import { syncStatus } from '../src/server/sync.ts'
+import { checkInView } from '../src/server/checkins.ts'
+import assert from 'node:assert/strict'
 
 const db = openLocalDatabase(':memory:')
 const origin = 'https://grademy.invalid'
@@ -20,8 +23,11 @@ const signUp = await handle(
   { db, origin, ip: 'example' },
 )
 const { profile: user } = await signUp.json()
-const save = (action, args, ago) =>
-  change({ db, origin, user, now: now - day * ago }, action, { operationId: crypto.randomUUID(), ...args })
+const save = (action, args, ago, minutesAgo = 0) =>
+  change({ db, origin, user, now: now - day * ago - minutesAgo * 60000 }, action, {
+    operationId: crypto.randomUUID(),
+    ...args,
+  })
 const courses = [
   ['Maths', 'Differentiation', 'Linear equations', 'Area'],
   ['Physics', 'Moments', 'Forces', 'Waves'],
@@ -54,12 +60,17 @@ const duration = [
 for (let i = 0; i < duration.length; i++) {
   const time = duration[i]
   if (!time) continue
+  let elapsed = 0
   for (let j = 0; j < 3; j++) {
     const n = (i + j + 1) % 4
     const subjectId = ids[n]
     const labels = courses[n].slice(1)
     const topic = labels[i % labels.length]
     const minutes = Math.floor(time / 3) + (j < time % 3 ? 1 : 0)
+    // Build back from the end of the session. Earlier questions finish
+    // exactly when the next question starts, including on longer days.
+    const end = elapsed
+    elapsed += minutes
     if (i > 0 && (j === 2 || i % 4 === 2)) {
       await save(
         'record_study',
@@ -74,13 +85,14 @@ for (let i = 0; i < duration.length; i++) {
           minutes,
           timeKind: 'reported',
         },
-        i + j * 0.006,
+        i,
+        end,
       )
       continue
     }
     let q
     try {
-      q = await save('start_practice', { subjectId, topic }, i + j * 0.006)
+      q = await save('start_practice', { subjectId, topic }, i, end)
     } catch (e) {
       if (e.status !== 422) throw e
       await save(
@@ -95,7 +107,8 @@ for (let i = 0; i < duration.length; i++) {
           minutes,
           timeKind: 'reported',
         },
-        i + j * 0.006,
+        i,
+        end,
       )
       continue
     }
@@ -117,26 +130,37 @@ for (let i = 0; i < duration.length; i++) {
         timeKind: 'reported',
         help: (i === 0 && n === 2) || (i % 5 === 1 && j === 0) ? 'assisted' : 'independent',
       },
-      i + j * 0.006,
+      i,
+      end,
     )
   }
 }
-const data = await workspace({ db, origin, user, now })
+const context = { db, origin, user, now }
+const study = await workspace(context)
+const data = { ...study, sync: await syncStatus(context), checkins: await checkInView(context, study) }
+assert.equal(
+  study.work.reduce((sum, w) => sum + w.minutes, 0),
+  duration.reduce((sum, n) => sum + n, 0),
+)
+const output = process.argv.includes('--verify') ? 'test-results/gallery' : 'docs/images'
 const browser = await chromium.launch({
   channel: existsSync(chromium.executablePath()) ? undefined : 'chrome',
 })
 try {
-  mkdirSync('docs/images', { recursive: true })
+  mkdirSync(output, { recursive: true })
   const page = await browser.newPage({
-    viewport: { width: 1240, height: 945 },
+    viewport: { width: 1240, height: 1200 },
     colorScheme: 'light',
     locale: 'en-GB',
   })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.route('**/*', async (route) => {
     const { origin: domain, pathname: path } = new URL(route.request().url())
     if (domain !== origin) return route.abort()
     if (path === '/api/auth/session') return route.fulfill({ json: { profile: user } })
     if (path === '/api/workspace') return route.fulfill({ json: data })
+    if (path === '/api/sync') return route.fulfill({ json: data.sync })
     const file = resolve('dist', ['/', '/app', '/setup'].includes(path) ? 'index.html' : path.slice(1))
     if (!file.startsWith(resolve('dist') + sep) || !existsSync(file)) return route.abort()
     const mime = {
@@ -148,6 +172,20 @@ try {
     }
     await route.fulfill({ body: readFileSync(file), contentType: mime[extname(file)] })
   })
+  // End each viewport on a complete row, above the fixed bottom navigation.
+  const frame = async (last, gap) => {
+    await page.mouse.move(12, 12)
+    const bottom = await last.evaluate((node) => node.getBoundingClientRect().bottom)
+    const dock = await page
+      .locator('.dock')
+      .evaluate((node) => innerHeight - node.getBoundingClientRect().top)
+    await page.setViewportSize({ width: 1240, height: Math.ceil(bottom + dock + gap) })
+    const covered = await last.evaluate(
+      (node) =>
+        node.getBoundingClientRect().bottom > document.querySelector('.dock').getBoundingClientRect().top,
+    )
+    assert.equal(covered, false, 'Keep the final row clear of the bottom navigation')
+  }
   for (const name of ['overview', 'progress']) {
     await page.goto(origin + '/app#' + name)
     await page
@@ -158,13 +196,16 @@ try {
       await document.fonts.ready
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     })
-    await page.screenshot({ path: 'docs/images/' + name + '.png', animations: 'disabled' })
+    await frame(page.locator(name === 'overview' ? '.subject-row' : '.mini-guide').last(), 12)
+    await page.screenshot({ path: output + '/' + name + '.png', animations: 'disabled' })
   }
   await page.goto(origin + '/app#history')
   await page.getByRole('button', { name: 'Sessions', exact: true }).click()
   await page.locator('.sessions details summary').first().click()
   await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({ path: 'docs/images/sessions.png', animations: 'disabled' })
+  await frame(page.locator('.sessions > div > details').nth(5), 1)
+  await page.screenshot({ path: output + '/sessions.png', animations: 'disabled' })
+  await page.setViewportSize({ width: 1240, height: 945 })
   await page.goto(origin + '/#try')
   await page.getByRole('button', { name: 'Give me a hint' }).click()
   await page.getByRole('button', { name: '75%', exact: true }).click()
@@ -174,10 +215,11 @@ try {
   await lesson.evaluate((node) => node.scrollIntoView({ block: 'center' }))
   const box = await lesson.boundingBox()
   await page.screenshot({
-    path: 'docs/images/lesson.png',
+    path: output + '/lesson.png',
     clip: { x: box.x - 58, y: box.y + 3, width: box.width + 116, height: box.height - 6 },
     animations: 'disabled',
   })
+  assert.deepEqual(errors, [])
   console.log('Captured the built interface with fictional results for ' + courses.length + ' subjects.')
 } finally {
   await browser.close()

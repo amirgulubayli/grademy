@@ -7,6 +7,8 @@ import { unzipSync } from 'fflate'
 import { setTimeout as pause } from 'node:timers/promises'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
 test('An extracted laptop build keeps the same study record after a restart without node_modules', async () => {
   const parent = resolve(tmpdir())
@@ -28,6 +30,7 @@ test('An extracted laptop build keeps the same study record after a restart with
       stdio: 'inherit',
       env: {
         ...process.env,
+        GRADEMY_PUSH_ENABLED: 'off',
         GRADEMY_CATALOGUE: 'off',
         GRADEMY_ADAPTIVE: adaptive ? 'on' : 'off',
         GRADEMY_DATABASE: join(directory, 'sample.sqlite'),
@@ -67,6 +70,11 @@ test('An extracted laptop build keeps the same study record after a restart with
     const home = await (await fetch(origin + '/app')).text()
     assert.ok(home.includes('/assets/'))
     const { key } = await api('/api/auth/create', { name: 'Alex Sample', adult: true, timezone: 'UTC' })
+    for (const path of ['/study-push.js', '/manifest.webmanifest']) {
+      const response = await fetch(origin + path)
+      assert.ok(response.ok)
+      assert.doesNotMatch(await response.text(), /<html/i)
+    }
     const { id, version } = await api('/api/study/save_course', {
       name: 'Geography',
       topics: ['Measuring change'],
@@ -115,6 +123,37 @@ test('An extracted laptop build keeps the same study record after a restart with
       days: [{ date, minutes: 15 }],
       pins: [pin],
     })
+    await api('/api/placement', {
+      subjectId: id,
+      version: 0,
+      subjectVersion: state.subjects[0].version,
+      confirm: true,
+      operationId: crypto.randomUUID(),
+      action: 'class',
+      position: { label: 'Field methods · lesson 2' },
+    })
+    const proposalTime = {
+      version: 0,
+      change: {
+        rules: [{ kind: 'class', subjectId: id, date, start: '09:00', end: '09:50', repeat: 'once' }],
+      },
+    }
+    const times = await api('/api/academic/preview', proposalTime)
+    assert.equal(times.canApply, true, JSON.stringify(times.issues))
+    await api('/api/academic/apply', {
+      ...proposalTime,
+      confirm: true,
+      previewId: times.previewId,
+      operationId: crypto.randomUUID(),
+    })
+    await api('/api/effort', {
+      version: 0,
+      action: 'report',
+      subjectId: id,
+      minutes: 8,
+      operationId: crypto.randomUUID(),
+    })
+    const reader = await api('/api/connections/key', { label: 'Laptop tutor', canWrite: false })
     for (const enabled of [false, true]) {
       await stop()
       cookie = ''
@@ -126,6 +165,48 @@ test('An extracted laptop build keeps the same study record after a restart with
       assert.equal(reopened.subjects[0].outline[0].id, original.id)
       assert.equal(reopened.subjects[0].materials[0].excerpt, 'The starting markers differ.')
       assert.deepEqual(reopened.schedule.pins, [pin])
+      assert.equal(reopened.placements[0].position.label, 'Field methods · lesson 2')
+      assert.equal(reopened.academic.rules[0].kind, 'class')
+      assert.equal(reopened.effort.entries[0].minutes, 8)
+      const settings = await api('/api/checkins')
+      assert.equal(settings.rule.mode, 'visit')
+      assert.equal(settings.publicKey, undefined)
+      assert.equal(settings.device, undefined)
+      // This SDK lives with the test runner. The extracted service must be
+      // able to answer a normal MCP client with no installed dependencies.
+      const client = new Client({ name: 'Portable smoke test', version: '1.0.0' })
+      try {
+        await client.connect(
+          new StreamableHTTPClientTransport(new URL(origin + '/mcp'), {
+            requestInit: { headers: { Authorization: 'Bearer ' + reader.key } },
+          }),
+        )
+        const remote = await client.callTool({
+          name: 'get_study_context',
+          arguments: { subjectId: id, start: 'direct' },
+        })
+        assert.ok(!remote.isError)
+        assert.equal(remote.structuredContent.canSave, false)
+        assert.equal(remote.structuredContent.opening.action, 'teach')
+        const effort = await client.callTool({ name: 'get_effort', arguments: { subjectId: id } })
+        assert.deepEqual(
+          effort.structuredContent.entries.map((entry) => entry.minutes),
+          [8],
+        )
+        const denied = await client.callTool({
+          name: 'save_effort',
+          arguments: {
+            action: 'report',
+            version: 1,
+            subjectId: id,
+            minutes: 10,
+            operationId: crypto.randomUUID(),
+          },
+        })
+        assert.equal(denied.isError, true)
+      } finally {
+        await client.close()
+      }
       assert.equal(reopened.commitments.length, 1)
       assert.equal(reopened.work.length, 1)
       assert.equal(reopened.work[0].id, workId)

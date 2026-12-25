@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, Check, ChevronRight, Copy as CopyIcon, X } from 'lucide-react'
 import { api } from './api'
 import type { Mode, Profile } from '../domain/types'
@@ -119,7 +119,9 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     id = useId()
-  useEffect(() => {
+  // Close while the dialog is still attached so the browser can return
+  // keyboard focus to the opener before React removes the modal.
+  useLayoutEffect(() => {
     const d = ref.current!
     if (!d.open) d.showModal()
     const old = document.body.style.overflow

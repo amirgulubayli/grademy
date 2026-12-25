@@ -1,0 +1,38 @@
+[
+  {
+    "id": "numeric-a",
+    "family": "numeric",
+    "source": "The south gate admitted 42 visitors in 6 minutes. The north gate admitted 48 visitors in 8 minutes.",
+    "question": "Which has the higher rate per minute? Show your working and the difference with units."
+  },
+  {
+    "id": "numeric-b",
+    "family": "numeric",
+    "source": "A stamp station handled 36 letters in 6 minutes. A second station handled 35 letters in 5 minutes.",
+    "question": "Which has the higher rate per minute? Show your working and the difference with units."
+  },
+  {
+    "id": "numeric-c",
+    "family": "numeric",
+    "source": "One printer produced 40 tickets in 5 minutes. Another produced 56 tickets in 8 minutes.",
+    "question": "Which has the higher rate per minute? Show your working and the difference with units."
+  },
+  {
+    "id": "written-a",
+    "family": "written",
+    "source": "A gallery extended Friday hours and began free student entry that week. Attendance then rose.",
+    "question": "What does this support about the change? Write one careful claim and explain its limit."
+  },
+  {
+    "id": "written-b",
+    "family": "written",
+    "source": "A library opened earlier and introduced free printing that week. Visitor numbers then rose.",
+    "question": "What does this support about the change? Write one careful claim and explain its limit."
+  },
+  {
+    "id": "written-c",
+    "family": "written",
+    "source": "A café opened a second till and began table service that week. The queue then shortened.",
+    "question": "What does this support about the change? Write one careful claim and explain its limit."
+  }
+]

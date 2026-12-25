@@ -8,7 +8,8 @@ export const objectiveId = (subjectId: string, topic: string, ref?: string) =>
 export const itemKey = (w: Pick<Work, 'prompt'>) => topicKey(w.prompt)
 export const familyKey = (w: Pick<Work, 'prompt'>) => itemKey(w).replace(/\d+(?:\.\d+)?/g, '#')
 export const isAssessment = (w: Work) => ['check', 'graph', 'paper'].includes(w.kind)
-export const needsRepair = (w: Work) => w.correct === false || (w.marker === 'key' && w.keyMatch === false)
+export const needsRepair = (w: Work) =>
+  !w.details?.response && (w.correct === false || (w.marker === 'key' && w.keyMatch === false))
 
 // The server supplies the provenance. A free-text "source" or a past import
 // can never qualify a key, and an assistance flag is a separate decision.
@@ -19,15 +20,18 @@ export function verified(w: Work) {
     (w.keyOrigin === 'built-in' || w.keyOrigin === 'computed') &&
     w.marker === 'key' &&
     !w.correction &&
+    !w.details?.response &&
     w.correct !== null &&
     !!w.answer.trim()
   )
 }
 
 export function eligible(w: Work) {
-  return verified(w) && w.help === 'independent' && !w.details?.rehearsal
+  return verified(w) && w.help === 'independent' && !w.details?.rehearsal && w.details?.confidence !== 'guess'
 }
 export function evidenceLabel(w: Work) {
+  if (w.details?.response === 'disputed') return 'Disputed · excluded from progress'
+  if (w.details?.confidence === 'guess') return 'Learner guessed · needs a fresh check'
   if (w.correction) return 'Learner correction · unverified'
   if (w.marker === 'pending') return 'Awaiting review'
   if (w.marker === 'model') return 'Provisional AI feedback'

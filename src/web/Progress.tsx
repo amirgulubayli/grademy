@@ -24,11 +24,16 @@ import {
   useTask,
 } from './ui'
 import { save, useStudy } from './study'
+import { PlacementPanel } from './Placement'
+import { CheckInPrompt } from './CheckIns'
+import { Effort, type TimeTarget } from './Effort'
+import { Academic } from './Academic'
 
 export function Progress({ subjectId }: { subjectId?: string }) {
-  const { data, open, choose } = useStudy()
+  const { data, open, choose, refresh } = useStudy()
   const prefs = data.profile.preferences
   const [override, set] = useState<number>()
+  const [timeTarget, setTimeTarget] = useState<TimeTarget>()
   const budget = override ?? prefs.minutes
   const options = [...new Set([5, 10, 15, 25, 45, 60, prefs.minutes, budget])].sort((a, b) => a - b)
   const selected = useMemo(() => plan({ ...data, subjectId, minutes: budget }), [data, subjectId, budget])
@@ -46,6 +51,16 @@ export function Progress({ subjectId }: { subjectId?: string }) {
   const activeTimer = data.work.find((w) => w.status === 'open' && w.paperId && w.paperDeadline)
   const total = commitments.reduce((sum, c) => sum + c.minutes, 0)
   const selectedSubject = courses.find((s) => s.id === subjectId)
+  if (activeTimer)
+    return (
+      <section aria-labelledby="running-paper">
+        <h1 id="running-paper">Paper in progress</h1>
+        <p>Your timer is running. Practice and feedback will return after submission.</p>
+        <a className="textlink" href={'#papers/' + activeTimer.paperId}>
+          Return to paper
+        </a>
+      </section>
+    )
   return (
     <>
       <header className="apart pagehead">
@@ -69,20 +84,13 @@ export function Progress({ subjectId }: { subjectId?: string }) {
           <ChevronDown size={15} />
         </label>
       </header>
+      {!subjectId && !activeTimer && <CheckInPrompt />}
       {prefs.pauseSaves && (
         <p className="callout">
           AI saves are paused.{' '}
           <button className="textlink" onClick={() => open({ kind: 'preferences' })}>
             Change preferences
           </button>
-        </p>
-      )}
-      {activeTimer && activeTimer.id !== selected.suggestions[0]?.workId && (
-        <p className="callout">
-          A timed paper is running.{' '}
-          <a className="textlink" href={'#papers/' + activeTimer.paperId}>
-            Return to paper
-          </a>
         </p>
       )}
       <section>
@@ -137,9 +145,18 @@ export function Progress({ subjectId }: { subjectId?: string }) {
                         {p.overdue ? 'Reschedule or finish' : 'Update task'} <ArrowUpRight size={14} />
                       </button>
                     )}{' '}
-                    <button className="textlink" onClick={() => open({ kind: 'suggestion', item: p })}>
-                      View suggested prompt <ArrowUpRight size={14} />
-                    </button>
+                    {p.kind === 'resume' ? (
+                      <button className="textlink" onClick={() => open({ kind: 'suggestion', item: p })}>
+                        View suggested prompt <ArrowUpRight size={14} />
+                      </button>
+                    ) : (
+                      <Copy
+                        variant="textlink"
+                        value={p.prompt}
+                        label="Copy prompt"
+                        onCopied={() => count(data.profile, 'copy_prompt')}
+                      />
+                    )}
                   </div>
                   <button className={i ? 'outline' : 'solid'} onClick={() => choose(p)}>
                     {p.kind === 'resume' ? 'Continue' : 'Start'} <ArrowRight size={15} />
@@ -170,6 +187,14 @@ export function Progress({ subjectId }: { subjectId?: string }) {
           </div>
         )}
       </section>
+      {data.features?.placement !== false && (
+        <PlacementPanel
+          workspace={{ ...data, plan: selected }}
+          minutes={budget}
+          refresh={refresh}
+          subjectId={subjectId}
+        />
+      )}
       <section className="mini-guide">
         <div>
           <h3>“Go, let’s get started.”</h3>
@@ -205,7 +230,15 @@ export function Progress({ subjectId }: { subjectId?: string }) {
         </div>
       </section>
       {!activeTimer && courses.length > 0 && (
-        <section className="stack divided">
+        <section className={data.features?.academic !== false ? 'stack' : 'stack divided'}>
+          {data.features?.academic !== false && (
+            <Academic
+              workspace={data}
+              refresh={refresh}
+              onLog={(assessmentId, blockId) => setTimeTarget({ assessmentId, blockId })}
+            />
+          )}
+          <Effort subjectId={subjectId} target={timeTarget} setTarget={setTimeTarget} />
           <WeekPlan />
           {total > 0 && (
             <p className="dim">
@@ -304,6 +337,7 @@ export function Practice({ item: p }: { item: Recommendation }) {
   useEffect(() => {
     if (
       p.kind === 'resume' ||
+      p.assessmentId ||
       p.needsTaskTopic ||
       data.work.some((w) => w.paperDeadline && w.status === 'open')
     )
@@ -343,7 +377,15 @@ export function Practice({ item: p }: { item: Recommendation }) {
             {!old?.reflection && p.reason !== objective.reason ? ' · ' + objective.reason : ''}
           </small>
         )}
-        {p.teaching && (
+        {p.assessmentId && p.mode === 'exam' && (
+          <p>
+            Check the outline with your tutor before starting the timer.{' '}
+            <a className="textlink" href={'#papers/mock/' + p.assessmentId} onClick={() => open(null)}>
+              Plan this mock in History
+            </a>
+          </p>
+        )}
+        {!p.assessmentId && p.teaching && (
           <details>
             <summary>How we’ll practise · {methodLabels[p.teaching.method]}</summary>
             {p.reason !== p.teaching.reason && <p>{p.teaching.reason}</p>}
@@ -371,7 +413,7 @@ export function Practice({ item: p }: { item: Recommendation }) {
         )}
         <h3>Suggested prompt</h3>
         <Prompt value={p.prompt} profile={data.profile} />
-        {(!p.needsTaskTopic || old) && (
+        {((!p.assessmentId && !p.needsTaskTopic) || old) && (
           <div className="row divided">
             {p.kind === 'resume' && old ? (
               <button className="outline" onClick={() => view(old)}>
@@ -379,7 +421,7 @@ export function Practice({ item: p }: { item: Recommendation }) {
               </button>
             ) : (
               <>
-                {available === op && !p.needsTaskTopic && (
+                {available === op && !p.assessmentId && !p.needsTaskTopic && (
                   <button
                     className="outline"
                     disabled={busy}
@@ -408,7 +450,7 @@ export function Practice({ item: p }: { item: Recommendation }) {
           </div>
         )}
         <ErrorLine message={error} />
-        {(error || (!available && p.kind !== 'resume' && !p.needsTaskTopic)) && (
+        {(error || (!available && !p.assessmentId && p.kind !== 'resume' && !p.needsTaskTopic)) && (
           <button
             className="textlink start"
             onClick={() => {

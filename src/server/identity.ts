@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { MODES, type Profile } from '../domain/types'
 import { ApiError, ensure, type Context } from './http'
+import { checkInCleanup } from './checkin-cleanup'
 
 export const string = (limit: number) => z.string().trim().min(1).max(limit)
 export const name = string(64).refine((v) => !/[\u0000-\u001f]/.test(v), 'Use a single line')
@@ -120,5 +121,6 @@ export async function clearExpired(db: D1Database, now: number) {
     ...['limits', 'oauth_store'].map((t) => db.prepare('DELETE FROM ' + t + ' WHERE expires<=?').bind(now)),
     db.prepare('DELETE FROM receipts WHERE created_at<?').bind(now - 90 * 86400000),
     db.prepare('DELETE FROM connection_status WHERE max(read_at,saved_at)<?').bind(now - 90 * 86400000),
+    ...checkInCleanup(db, now),
   ])
 }

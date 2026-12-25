@@ -1,0 +1,20 @@
+{
+  "subject": "Tabletop shadow theatre",
+  "provenance": "Original fictional workshop sheet, sequence 4, written for this fixture.",
+  "source": "Two paper cut-outs overlap for the whole scene. The audience can see the large bird but loses the smaller one as it crosses.",
+  "goal": "Keep the two silhouettes readable through a crossing.",
+  "prerequisite": "Identify which outline disappears on the screen.",
+  "prompt": "Describe one change to the crossing, then say what you would check from the seats.",
+  "alternative": "Describe the before and after positions aloud, in text or with a labelled sequence of frames. No drawing or camera is required.",
+  "reviewer": {
+    "marker": "provisional",
+    "criterion": "Connect a staging change to an observable separation of the two outlines at the moment of overlap.",
+    "commonError": "Changing the colour of a hidden paper shape without changing its silhouette.",
+    "correction": "Keep one bird high and the other low as they pass. Check the edges from the audience position.",
+    "contrast": "Compare two equal paths with paths separated vertically during the crossing.",
+    "example": "I would raise the smaller bird during the pass and check whether both outlines are still visible.",
+    "nearMiss": "I would paint the smaller bird red.",
+    "transfer": "A second scene needs a boat passing a bridge to remain visible. Design a new route and an audience check.",
+    "transferCriterion": "Names a visible feature of the boat and preserves it during the pass."
+  }
+}

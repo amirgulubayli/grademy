@@ -1,13 +1,21 @@
 import { handle, secureResponse } from './server/app'
 import { oauth } from './server/oauth'
 import { edgeRequest, gatewayError, publicAssetRequest, type TrustedEdge } from './server/edge'
+import { runCheckIns } from './server/checkin-dispatch'
+import { pushConfig, type PushEnvironment } from './server/push'
 
 declare const __GRADEMY_EDGE__: TrustedEdge | undefined
 
 declare const __GRADEMY_STUDY__: import('./server/http').StudyOptions
-type Env = { DB: D1Database; ASSETS: Fetcher }
+type Env = { DB: D1Database; ASSETS: Fetcher } & PushEnvironment
 
 export default {
+  async scheduled(_event: ScheduledController, env: Env) {
+    const config = pushConfig(env)
+    if (!config) return
+    const summary = await runCheckIns(env.DB, config, { study: __GRADEMY_STUDY__ })
+    if (summary.errors) console.warn('Study checks needing another read', summary.errors)
+  },
   async fetch(incoming: Request, env: Env, execution: ExecutionContext) {
     const asset = publicAssetRequest(incoming)
     if (asset) return secureResponse(asset, await env.ASSETS.fetch(asset))
@@ -17,6 +25,7 @@ export default {
     const origin = new URL(req.url).origin
     return handle(req, {
       db: env.DB,
+      push: pushConfig(env),
       options: __GRADEMY_STUDY__,
       origin,
       ip: edge.ip,

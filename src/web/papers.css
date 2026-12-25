@@ -4,6 +4,25 @@
   max-width: 100%;
   line-height: 1.5;
 }
+.gp-personal {
+  max-width: 48rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.gp-personal summary {
+  font-weight: 650;
+}
+.gp-personal li {
+  padding-block: 0.45rem;
+}
+.gp-fields {
+  display: grid;
+  gap: 0 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+}
+.gp-fields label {
+  min-width: 0;
+}
 .gm-papers :is(fieldset, form, article) {
   margin: 0;
   padding: 1rem 0;

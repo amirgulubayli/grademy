@@ -110,8 +110,33 @@ const followup = {
     .describe('ID of the previous attempt, lesson or released paper question on this topic.'),
   purpose: z.enum(['practice', 'recall', 'transfer']).optional(),
 }
+export const placementDetails = {
+  confidence: z
+    .enum(['sure', 'guess', 'unsure'])
+    .optional()
+    .describe(
+      'Only when the learner volunteers confidence. Omit if unknown. A correct guess needs a fresh check.',
+    ),
+  response: z.enum(['skip', 'not-covered', 'inaccessible', 'disputed']).optional(),
+  criterion: string(200)
+    .optional()
+    .describe('The single decision being practised, not a whole course judgement.'),
+  parentId: subjectId
+    .optional()
+    .describe('The open question in this subject to return to after a prerequisite.'),
+}
+const placementLink = {
+  criterion: placementDetails.criterion,
+  parentId: placementDetails.parentId,
+  placementVersion: z
+    .int()
+    .positive()
+    .optional()
+    .describe('Current active placement version to link this step with permission.'),
+}
 const base = {
   ...followup,
+  ...placementLink,
   sourceId: z.string().min(1).max(64).optional().describe('ID of an approved source version in this course.'),
   task: z.enum(taskNames).optional(),
   operationId,
@@ -174,6 +199,7 @@ export const activity = z
 export const record = z
   .object({
     ...base,
+    confidence: placementDetails.confidence,
     kind: z.enum(['note', 'resource', 'lesson', 'check', 'graph']),
     teachingMethod: z
       .enum(METHODS)
@@ -202,6 +228,7 @@ export const checkpoint = revise
 export const submission = revise
   .extend({
     answer: string(5000),
+    confidence: placementDetails.confidence,
     ...diagramState,
     help: help.default('unknown'),
     minutes: minutes.default(0),
@@ -227,7 +254,14 @@ export const filter = z
 export const workRef = z.object({ id: itemRef }).strict()
 export const studySchemas = {
   save_course: course.partial({ name: true }),
-  save_commitment: commitment.partial({ title: true, date: true }),
+  save_commitment: commitment.partial({ title: true, date: true }).extend({
+    classCheckIn: z
+      .strictObject({ id: string(100), revision: z.int().min(0) })
+      .optional()
+      .describe(
+        'For new homework confirmed in a class follow-up only. Use the current check-in id and revision to resolve that class when the task saves.',
+      ),
+  }),
   issue_activity: activity,
   issue_calculation: z.strictObject({ ...base, calculation }),
   save_checkpoint: checkpoint,
@@ -257,6 +291,6 @@ export const studySchemas = {
   correct_result: revise.extend({ reason: string(1200), correct: z.boolean().nullable() }).strict(),
   propose_assessment: feedback,
   record_study: record,
-  start_practice: practice.extend(followup),
+  start_practice: practice.extend({ ...followup, ...placementLink }),
 }
 export type StudyAction = keyof typeof studySchemas

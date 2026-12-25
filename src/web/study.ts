@@ -17,7 +17,12 @@ export type Panel =
         | 'tutorial'
     }
   | { kind: 'subject'; subject?: Subject }
-  | { kind: 'commitment'; subjectId: string; item?: Commitment }
+  | {
+      kind: 'commitment'
+      subjectId: string
+      item?: Commitment
+      classCheckIn?: import('../domain/checkins').ClassCheckIn
+    }
   | { kind: 'add' | 'recap' | 'study-pass'; subjectId?: string }
   | { kind: 'suggestion'; item: Recommendation }
   | { kind: 'work'; id: string }

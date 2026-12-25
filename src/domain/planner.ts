@@ -1,4 +1,6 @@
-import { byName } from './course'
+import { byName, resolveWork } from './course'
+import { pausedPlacementWork, placementPriority } from './placement'
+import { includeAgenda } from './agenda-decision'
 import { MODES } from './types'
 import {
   eligible as marked,
@@ -10,7 +12,7 @@ import {
 } from './evidence'
 import { comparison, learningState, lessonOutcomes, taskTopic } from './learning'
 import { currentReflection, distinctMisses, teach, methodLabels } from './teaching'
-import type { Mode, Plan, PlanInput, Recommendation, Work } from './types'
+import type { Mode, Plan, PlanInput, Recommendation, Subject, Work } from './types'
 import { practicePrompt } from './prompts'
 
 const dayMs = 86400000
@@ -39,6 +41,35 @@ function deadlineLabel(date: string, today: number) {
   return `Due in ${days} days`
 }
 
+// Use the same checked, fresh, unassisted evidence as the learner's skill
+// record. A topic filter narrows the output, never the prerequisite history.
+export function prerequisitePasses(subject: Subject, history: Work[]) {
+  const evidence: Record<string, boolean> = {}
+  const required = new Set(subject.outline?.flatMap((node) => node.requires))
+  if (!required.size) return evidence
+  const groups = new Map<string, Work[]>()
+  for (const item of history) {
+    if (
+      item.subjectId !== subject.id ||
+      item.status === 'open' ||
+      (item.details?.sourceId && subject.materials?.some((m) => m.replaces === item.details?.sourceId))
+    )
+      continue
+    const w = resolveWork(subject, item)
+    const id = w.details?.objectiveRef
+    if (!id || !required.has(id)) continue
+    const group = groups.get(id) ?? []
+    group.push(w)
+    groups.set(id, group)
+  }
+  for (const id of required) {
+    const group = groups.get(id) ?? []
+    const key = learningState(group, (time) => Math.floor(time / dayMs)).key
+    evidence[objectiveId(subject.id, '', id)] = key?.correct === true
+  }
+  return evidence
+}
+
 export function plan(input: PlanInput): Plan {
   const { profile, now } = input
   const prefs = profile.preferences
@@ -65,12 +96,15 @@ export function plan(input: PlanInput): Plan {
     const labels = new Map(subject.topics.map((t) => [topicKey(t), t]))
     const records = work
       .filter((w) => w.subjectId === subjectId)
-      .map((w) => {
+      .map((raw) => {
+        const w = resolveWork(subject, raw)
         const name = w.topic.trim() || subject.name
         const key = topicKey(name)
         if (!labels.has(key)) labels.set(key, name)
         return { ...w, topic: labels.get(key)! }
       })
+    const passes = input.prerequisiteEvidence ?? prerequisitePasses(subject, records)
+    const placed = placementPriority(input, subjectId)
     const tasks = input.commitments
       .filter((c) => c.subjectId === subjectId && !c.done && validDate(c.date))
       .sort((a, b) => compare(a.date, b.date) || compare(a.id, b.id))
@@ -93,6 +127,7 @@ export function plan(input: PlanInput): Plan {
     }
     const neglect = last ? Math.min(14, today - day(last.updatedAt)) : 14
     const topics = new Set(subject.topics)
+    if (placed) topics.add(placed.topic)
     for (const w of records)
       if (w.status === 'open' || assessment(w) || w.kind === 'lesson') topics.add(w.topic)
     if (!topics.size) topics.add(subject.name)
@@ -105,9 +140,17 @@ export function plan(input: PlanInput): Plan {
       if (focus && topicKey(topic) !== focus) continue
       const open = records.filter((w) => w.topic === topic && w.status === 'open').reverse()
       const running = open.find((w) => w.kind === 'paper' && typeof w.paperDeadline === 'number')
-      const pending = running ?? open.find((w) => w.minutes <= budget)
+      const explicit = input.resumeId ? open.find((w) => w.id === input.resumeId) : undefined
+      const available = open.filter(
+        (w) => !w.details?.response && w.minutes <= budget && !pausedPlacementWork(input, w),
+      )
+      const pending = running ?? explicit ?? available.find((w) => w.id === placed?.workId) ?? available[0]
       const paper = pending?.kind === 'paper'
-      const history = finished.filter((w) => w.topic === topic)
+      const history = finished.filter(
+        (w) =>
+          w.topic === topic &&
+          !(w.details?.sourceId && subject.materials?.some((m) => m.replaces === w.details?.sourceId)),
+      )
       const {
         checks,
         key,
@@ -123,13 +166,7 @@ export function plan(input: PlanInput): Plan {
       const node = byName(subject, topic)
       const prerequisite = node?.requires
         .map((id) => subject.outline?.find((o) => o.id === id && !o.retired))
-        .find(
-          (o) =>
-            o &&
-            !finished.some(
-              (w) => topicKey(w.topic) === topicKey(o.label) && w.answer.trim() && w.correct !== false,
-            ),
-        )
+        .find((o) => o && !passes[objectiveId(subjectId, '', o.id)])
       const identity = objectiveId(subjectId, topic, node?.id)
       const syntheticTopic = topic === subject.name && !topicsForTasks.includes(topic)
       const livePaperOnly =
@@ -213,6 +250,7 @@ export function plan(input: PlanInput): Plan {
         priority: number,
         evidence?: Work,
         assignment?: PlanInput['commitments'][number],
+        placementMove?: typeof placed,
       ) {
         if (!(budget >= 1) || !Number.isFinite(budget)) return
         const format =
@@ -233,6 +271,7 @@ export function plan(input: PlanInput): Plan {
           )
         const minutes = Math.min(
           pin?.minutes ?? budget,
+          placementMove?.minutes ?? budget,
           budget,
           assignment
             ? assignment.minutes || 1
@@ -278,7 +317,16 @@ export function plan(input: PlanInput): Plan {
           ...(date && { due: date }),
         }
         const teaching = teach(base, history, now, prefs, outcomes, repeated)
-        if (teaching && input.adaptive !== false && prerequisite && kind === 'new') {
+        if (
+          teaching &&
+          !placementMove &&
+          input.adaptive !== false &&
+          prerequisite &&
+          !history.length &&
+          (kind === 'new' || kind === 'deadline' || kind === 'practice')
+        ) {
+          base.prerequisite = { id: prerequisite.id, label: prerequisite.label }
+          teaching.method = 'prerequisite'
           teaching.first =
             'Check the prerequisite “' +
             prerequisite.label +
@@ -286,13 +334,13 @@ export function plan(input: PlanInput): Plan {
             topic +
             '”.'
           teaching.reason = 'Your course links this topic to “' + prerequisite.label + '”.'
-          base.reason = teaching.reason
+          base.reason = kind === 'deadline' ? base.reason + ' ' + teaching.reason : teaching.reason
         }
         if (teaching) {
           base.teaching = teaching
           const latest = history.at(-1)
           if (latest?.kind === 'lesson') base.workId = latest.id
-          if (report && !assignment) {
+          if (report && !assignment && !placementMove) {
             base.workId = history.at(-1)!.id
             base.title = methodLabels[teaching.method] + ' · ' + topic
             base.reason = teaching.reason
@@ -305,14 +353,37 @@ export function plan(input: PlanInput): Plan {
                   ? 'recall'
                   : 'practice'
         }
+        if (placementMove && teaching) {
+          teaching.first = placementMove.first
+          teaching.reason = placementMove.reason
+          base.title = placementMove.title
+          base.reason = placementMove.reason
+        }
         const item = { ...base, prompt: practicePrompt(subject, base, repeated, !!paper) }
+        // Identity follows the teaching decision. Toggling a preference and
+        // undoing it must recover the original decision, even after new saves.
+        item.decisionId = JSON.stringify([
+          iso(today),
+          identity,
+          kind,
+          format,
+          minutes,
+          assignment?.id,
+          base.due,
+          base.workId,
+          base.prerequisite?.id,
+          base.stage,
+          teaching?.method,
+          base.purpose,
+          placementMove?.kind,
+        ])
         const requestedHelp = report && report.signal !== 'clearer' && report.signal !== 'stretch'
         options.push({
           item,
           score:
             (requestedHelp && !assignment && kind !== 'resume' ? Math.max(45, priority) : priority) +
             (pin ? 200 : 0) +
-            importance +
+            (placementMove ? 0 : importance) +
             (input.adaptive !== false ? Math.min(10, (node?.weight ?? 0) / 10) : 0) +
             neglect,
           age: assignment ? -days : Number.isFinite(overdue) ? overdue : -Infinity,
@@ -346,6 +417,18 @@ export function plan(input: PlanInput): Plan {
         )
       }
       if (syntheticTopic) continue
+      if (placed?.topic === topic && !placed.workId && !running && !explicit) {
+        add(
+          'practice',
+          placed.title,
+          placed.reason,
+          placed.kind === 'explain' || placed.kind === 'teach' ? 'explain' : 'practice',
+          91,
+          recent,
+          undefined,
+          placed,
+        )
+      }
       if (pending)
         add(
           'resume',
@@ -356,7 +439,7 @@ export function plan(input: PlanInput): Plan {
               ? 'Your untimed paper is still open.'
               : 'You left this task unfinished.',
           pending.mode,
-          running ? 500 : 72,
+          running ? 1000 : explicit ? 600 : focus ? 450 : pending.id === placed?.workId ? 91 : 72,
           pending,
         )
       if (pending || (!focus && (dismissed || deferred))) continue
@@ -468,6 +551,7 @@ export function plan(input: PlanInput): Plan {
         )
       }
     }
+    includeAgenda(input, subject, options, iso(today), budget)
   }
 
   options.sort(
@@ -492,7 +576,7 @@ export function plan(input: PlanInput): Plan {
     .concat(rest)
     .filter((item) => {
       // Prefer genuinely different alternatives. Keep separate deadlines and drafts.
-      if (item.commitmentId || item.kind === 'resume') return true
+      if (item.assessmentId || item.commitmentId || item.kind === 'resume') return true
       const identity = item.objectiveId + '/' + item.mode
       if (unique.has(identity)) return false
       unique.add(identity)
@@ -502,5 +586,9 @@ export function plan(input: PlanInput): Plan {
   result.reviews.sort(
     (a, b) => compare(a.date, b.date) || compare(a.subjectId, b.subjectId) || compare(a.topic, b.topic),
   )
+  if (input.features?.decisions === false) {
+    result.suggestions = result.suggestions.filter((s) => s.kind === 'resume' && s.workId === input.resumeId)
+    result.insights = []
+  }
   return result
 }

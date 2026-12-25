@@ -300,6 +300,7 @@ test('a learner can withdraw a disputed built-in mark without changing time or c
     answer,
     help: 'independent',
     minutes: 7,
+    timeKind: 'reported',
   })
   assert.deepEqual([receipt.keyOrigin, receipt.verified, receipt.correct], ['built-in', true, true])
   const before = await workspace(a)

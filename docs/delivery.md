@@ -4,6 +4,8 @@
 
 Use [the release guide](guide.md) for current functionality. This backlog includes proposed work beyond the running beta. Each row is small enough to open as a focused issue. Sequence is a recommendation. Release gates are based on what a learner can finish. They are not a claim that a client has already passed.
 
+For the 0.6.0 candidate, follow the [five-phase release exercises](tutor-release.md). The list below also contains older planning notes.
+
 ## 0 · Get a useful lesson before building infrastructure
 
 **Available for review here.** Plain-text teaching brief, fictional handover, interactive walkthrough, provider constraints, repository checks and product decisions.

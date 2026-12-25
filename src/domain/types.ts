@@ -85,6 +85,10 @@ export type CriterionResult = {
   next?: string
 }
 export type WorkDetails = {
+  confidence?: 'sure' | 'guess' | 'unsure'
+  response?: 'skip' | 'not-covered' | 'inaccessible' | 'disputed'
+  criterion?: string
+  parentId?: string
   rehearsal?: boolean
   calculation?: Calculation
   criteria?: string[]
@@ -174,6 +178,13 @@ export type Visual =
   | { kind: 'curve'; step?: number; a: number; b: number; c: number; x: number }
   | { kind: 'lever'; force: number; distance: number; angle: number }
 export type PlanInput = {
+  features?: StudyFeatures
+  prerequisiteEvidence?: Record<string, boolean>
+  partialHistory?: boolean
+  resumeId?: string
+  academic?: import('./academic').AcademicState
+  effort?: import('./effort').EffortState
+  placements?: import('./placement').Placement[]
   schedule?: import('./week').Schedule
   adaptive?: boolean
   now: number
@@ -186,6 +197,12 @@ export type PlanInput = {
   topic?: string
 }
 export type Recommendation = {
+  decisionId?: string
+  prerequisite?: { id: string; label: string }
+  assessmentId?: string
+  blockId?: string
+  eligibleAt?: number
+  expiresAt?: number
   subjectId: string
   topic: string
   title: string
@@ -227,7 +244,15 @@ export type Plan = {
     reason: string
   }[]
 }
+export type StudyFeatures = { decisions: boolean; placement: boolean; academic: boolean; classroom: boolean }
 export type Workspace = {
+  features?: StudyFeatures
+  prerequisiteEvidence?: Record<string, boolean>
+  partialHistory?: boolean
+  academic?: import('./academic').AcademicState
+  effort?: import('./effort').EffortState
+  checkins?: import('./checkins').CheckInView
+  placements?: import('./placement').Placement[]
   schedule?: import('./week').Schedule
   adaptive?: boolean
   sync?: import('./sync').SyncStatus

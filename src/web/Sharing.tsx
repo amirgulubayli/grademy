@@ -5,8 +5,8 @@ import { Copy, RefreshCw, Share2 } from 'lucide-react'
 import type { Workspace } from '../domain/types'
 import { descriptions, type Scope, type SharingData } from '../domain/sharing'
 import { api, listenForChanges } from './api'
-import { save } from './study'
-import { topicKey } from '../domain/evidence'
+import { Academic } from './Academic'
+import { ClassSummary, ReturnToLesson } from './Classroom'
 import './sharing.css'
 
 type Props = {
@@ -26,7 +26,9 @@ export function Sharing(props: Props) {
   return <SharingPanel key={props.workspace.profile.id} {...props} />
 }
 
-function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCount }: Props) {
+function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, pendingCount }: Props) {
+  const source = targetId?.startsWith('review-') ? targetId.slice(7) : undefined
+  const subjectId = source ? undefined : targetId
   const role = workspace.profile.role
   const teaching = role === 'teacher' || role === 'tutor'
   const sharing = view === 'sharing'
@@ -35,6 +37,13 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCoun
   const summary = view !== 'updates'
   const title = view[0].toUpperCase() + view.slice(1)
   const [data, setData] = useState<SharingData>()
+  const hasSource = !!source && data?.submissions.some((r) => r.id === source)
+  useEffect(() => {
+    if (!hasSource) return
+    const item = document.getElementById('review-' + source)
+    item?.focus({ preventScroll: true })
+    item?.scrollIntoView({ block: 'center' })
+  }, [source, hasSource])
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [scope, setScope] = useState<Scope>(!subjectId && teaching ? 'class' : 'friend')
@@ -151,7 +160,8 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCoun
                 : 'Saved.',
       )
       await load()
-      if (body.action === 'revoke' || body.action === 'approve') void refresh().catch(() => {})
+      if (['revoke', 'approve', 'submit', 'use_return', 'remove_return'].includes(String(body.action)))
+        await refresh()
     } catch (e) {
       if (body.action === 'invite') setDetail('')
       setNotice(message(e))
@@ -183,82 +193,30 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCoun
             }))
         : workspace.subjects.filter((s) => !s.archived)
   const activeLink = data?.links.find((g) => g.id === link?.id && !g.claimant)
+  const goals = new Map(data?.goals.map((goal) => [goal.submission, goal]))
   const actions = (room: string, membership?: string) => {
-    const members = data!.links.filter((g) => g.room === room && g.approved)
     const tasks = data!.tasks.filter((t) => t.room === room)
     if (!tasks.length) return <p>No assignments yet.</p>
     return tasks.map((t) => {
       const replies = data!.submissions.filter((r) => r.assignment === t.id)
       const latest = replies[0]
-      const waiting = replies.filter((r) => !r.feedback).length
+      const summary = data!.reviews.find((row) => row.assignment === t.id)
       return (
         <article key={t.id}>
           <h4>
             {t.topic} · due {t.due}
           </h4>
           <p className="sh-text">{t.question}</p>
-          {membership && workspace.subjects.some((s) => !s.archived) && (
-            <details>
-              <summary>Add to my plan</summary>
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  const f = new FormData(e.currentTarget)
-                  const subject = workspace.subjects.find((s) => s.id === f.get('course'))
-                  if (!subject || busy) return
-                  setBusy(true)
-                  try {
-                    await save(
-                      'save_commitment',
-                      {
-                        subjectId: subject.id,
-                        title: t.topic.slice(0, 140),
-                        date: t.due,
-                        minutes: Number(f.get('duration')),
-                        topic: subject.topics.find((topic) => topicKey(topic) === topicKey(t.topic)),
-                      },
-                      'class.' + t.id,
-                    )
-                    await refresh()
-                    setNotice('Assignment added to your private plan.')
-                  } catch (e) {
-                    setNotice(message(e))
-                  } finally {
-                    setBusy(false)
-                  }
-                }}
-              >
-                <small>
-                  Only the topic and due date go into your study record. Your teacher cannot see your plan.
-                </small>
-                <label>
-                  My subject
-                  <select name="course" required>
-                    {workspace.subjects
-                      .filter((s) => !s.archived)
-                      .map((s) => (
-                        <option value={s.id} key={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <label>
-                  Minutes remaining
-                  <input name="duration" required type="number" min={1} max={720} defaultValue={30} />
-                </label>
-                <button disabled={busy}>Add deadline to my plan</button>
-              </form>
-            </details>
+          {membership && workspace.features?.academic !== false && (
+            <Academic
+              workspace={workspace}
+              refresh={refresh}
+              assignment={{ id: t.id, topic: t.topic, due: t.due }}
+            />
           )}
-          {!membership && (
-            <p>
-              {waiting} awaiting review ·{' '}
-              {members.filter((g) => !replies.some((r) => r.membership === g.id)).length} yet to submit
-            </p>
-          )}
+          {!membership && summary && <ClassSummary summary={summary} />}
           {replies.map((r) => (
-            <div className="sh-answer" key={r.id}>
+            <div className="sh-answer" key={r.id} id={'review-' + r.id} tabIndex={-1}>
               <strong>
                 {r.name} · attempt {r.revision}
               </strong>
@@ -266,9 +224,15 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCoun
               {r.feedback ? (
                 <>
                   <p className="sh-text">Teacher feedback · {r.feedback}</p>
+                  {!r.assessment && r.returnedBy && (
+                    <small>
+                      {r.returnedBy}
+                      {r.returnedAt ? ' · ' + date(r.returnedAt) : ''}
+                    </small>
+                  )}
                   {r.assessment && (
                     <p className="sh-text">
-                      {r.assessment.reviewer} · {r.assessment.criterion} ·{' '}
+                      {r.assessment.reviewer} · {date(r.assessment.at)} · {r.assessment.criterion} ·{' '}
                       {r.assessment.decision === 'met'
                         ? 'Demonstrated'
                         : r.assessment.decision === 'revise'
@@ -276,6 +240,17 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCoun
                           : 'Needs evidence'}
                     </p>
                   )}
+                  {membership &&
+                    ((workspace.features?.classroom !== false && workspace.features?.placement !== false) ||
+                      goals.has(r.id)) && (
+                      <ReturnToLesson
+                        key={goals.get(r.id)?.id ?? 'draft'}
+                        workspace={workspace}
+                        source={r}
+                        goal={goals.get(r.id)}
+                        act={act}
+                      />
+                    )}
                 </>
               ) : membership ? (
                 <p>Awaiting review</p>
@@ -357,8 +332,13 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCoun
         </button>
       </header>
       {!data && !offline && <p>Checking access…</p>}
+      {source && data && !hasSource && (
+        <p role="alert">This review is no longer available. Check that your class membership is active.</p>
+      )}
       {offline && <p role="alert">{offline}</p>}
-      <p role="status">{notice}</p>
+      <p role="status" className={notice === 'Saved.' ? 'sh-saved' : undefined}>
+        {notice}
+      </p>
       <fieldset disabled={busy || !!offline}>
         {!classes && !sharing && data && (
           <>
@@ -562,8 +542,8 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCoun
                         : scope === 'family'
                           ? 'Counts cover all completed checks, including new ones. '
                           : ''}
-                      Private drafts, notes and other subjects stay hidden. People may keep copies. Claim and
-                      approve within 24 hours.
+                      Private drafts, notes and other subjects stay hidden. You can’t recall copies someone
+                      has saved. Claim and approve within 24 hours.
                     </p>
                     <button
                       className="sh-primary"
@@ -622,6 +602,7 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCoun
             {others.length ? (
               <section>
                 <h3>People and access</h3>
+                <small>Removing access stops future views. Copies already saved can’t be recalled.</small>
                 {others.map((g) => (
                   <article key={g.id}>
                     <h4>{g.person || (g.mine ? 'Unclaimed invitation' : 'Waiting for approval')}</h4>
@@ -650,7 +631,9 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCoun
                         if (
                           g.room &&
                           g.approved &&
-                          !confirm('Remove this membership and delete its submissions and feedback?')
+                          !confirm(
+                            'Remove this membership and delete its submissions, feedback and linked practice goals?',
+                          )
                         )
                           return
                         void act({ action: 'revoke', id: g.id })

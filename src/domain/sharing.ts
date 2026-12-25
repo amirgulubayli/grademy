@@ -49,6 +49,15 @@ export type Link = {
 }
 export type Room = { id: string; name: string; archived: number }
 export type Assignment = { id: string; room: string; topic: string; question: string; due: string }
+export type ClassroomGoal = {
+  id: string
+  subjectId: string
+  submission: string
+  revision: number
+  topic: string
+  step: string
+  approvedAt: number
+}
 export type Submission = {
   id: string
   assignment: string
@@ -56,8 +65,19 @@ export type Submission = {
   revision: number
   answer: string
   feedback: string | null
+  returnedBy?: string
+  returnedAt?: number
   assessment?: { criterion: string; decision: string; reviewer: string; at: number }
   name: string
+}
+export type ClassReview = {
+  assignment: string
+  members: number
+  submitted: number
+  reviewed: number
+  missing: number
+  awaiting: number
+  criteria: { criterion: string; met: number; revise: number; unclear: number }[]
 }
 export type SharingData = {
   asOf: number
@@ -65,4 +85,6 @@ export type SharingData = {
   rooms: Room[]
   tasks: Assignment[]
   submissions: Submission[]
+  reviews: ClassReview[]
+  goals: ClassroomGoal[]
 }

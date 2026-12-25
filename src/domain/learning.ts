@@ -53,6 +53,7 @@ export function learningState(history: Work[], day: (time: number) => number, ad
   let checkAgainAt = 0
   const attempts = new Map<string, number>()
   for (const w of history) {
+    if (w.details?.response) continue
     if (w.kind === 'lesson') {
       if (stage === 'diagnose') stage = 'practise'
       // A worked question shown in a lesson has already been seen, even
@@ -161,15 +162,19 @@ export function learningState(history: Work[], day: (time: number) => number, ad
         ? day(reviewReadyAt)
         : Infinity
   const reason =
-    recent?.help === 'assisted'
-      ? 'Your last attempt used help. Try a different question unaided.'
-      : recent?.keyOrigin === 'computed'
-        ? 'Arithmetic checked separately. Explain the decision or interpretation.'
-        : recent && !eligible(recent)
-          ? 'The latest result still needs an independent check.'
-          : repeatedItem && recent?.correct
-            ? 'You have seen that exact question. Try a different one.'
-            : reasons[stage]
+    recent?.details?.confidence === 'guess' && (recent.correct || recent.keyMatch)
+      ? 'You marked this as a guess. Try another example without choices.'
+      : recent?.details?.confidence === 'sure' && (recent.correct === false || recent.keyMatch === false)
+        ? 'You felt sure. Explain the step you used before comparing examples.'
+        : recent?.help === 'assisted'
+          ? 'Your last attempt used help. Try a different question unaided.'
+          : recent?.keyOrigin === 'computed'
+            ? 'Arithmetic checked separately. Explain the decision or interpretation.'
+            : recent && !eligible(recent)
+              ? 'The latest result still needs an independent check.'
+              : repeatedItem && recent?.correct
+                ? 'You have seen that exact question. Try a different one.'
+                : reasons[stage]
   return {
     stage,
     reason,
@@ -201,6 +206,7 @@ export function lessonOutcomes(history: Work[]): LessonOutcome[] {
   let lesson: Work | undefined
   let end = 0
   for (const w of history) {
+    if (w.details?.response) continue
     if (w.kind === 'lesson') {
       lesson = w
       seen.add(itemKey(w))

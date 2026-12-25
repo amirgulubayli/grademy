@@ -1,0 +1,13 @@
+{
+  "name": "grademy",
+  "short_name": "grademy",
+  "id": "/app",
+  "start_url": "/app#progress",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#fffefb",
+  "background_color": "#fffefb",
+  "icons": [
+    {"src":"/grademy.svg", "sizes":"any", "type":"image/svg+xml"}
+  ]
+}

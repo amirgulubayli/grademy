@@ -50,12 +50,18 @@ One pass is active per learner for up to ten minutes. Redeeming it consumes it a
 | Examine the outline and selected materials | `read_course_section` pages through objectives and source versions. Include `sourceId` to read one agreed passage. |
 | Review a change to a course | `preview_course_update`, then `apply_course_update` after approval |
 | Plan and reserve time | `get_week_plan`, then `save_week_plan` on confirmation |
+| Find a starting point or log where class reached | `get_placement`, then `save_placement` for the approved change |
+| Skip, flag an inaccessible question, dispute or resume | `respond_to_activity` on the current activity |
+| Inspect a date or plan an assessment | `get_timetable`, `preview_academic_plan`, then `apply_academic_plan` after confirmation |
+| Start a timer or report time already spent | `get_effort` for the current version, then `save_effort` |
+| Offer one useful check-in | `get_check_in`, then `respond_check_in` for a choice the learner actually made |
 | Check a worked example without awarding credit | `check_worked_example` accepts one calculation or two count and total pairs |
 | Begin an original activity | `issue_activity` or `issue_calculation`. Use `start_practice` only for an available local example. |
 | Save a draft, get help or finish | `save_checkpoint`, `request_hint`, `submit_attempt` |
 | Record feedback or a lesson | `propose_assessment`, `record_study` with optional `teachingMethod` for lessons |
 | Remember volunteered learner feedback | `reflect_on_work` with `id`, `version`, `operationId`, `signal` and optional `step` |
 | Prepare a timed or untimed paper | `prepare_paper` returns a link to History. The timer starts when the learner starts the paper. |
+| Plan a personal set or review a submitted response | `get_paper_plan`, then `prepare_paper` with the approved outline. Use `get_work` and `review_paper_question` for released items. |
 
 Use one new `operationId` for each change and reuse it only when retrying the same change. Refresh an item before editing a stale version. The [connected tutor reference](../skills/grademy/references/connected.md) explains the handover and the [automated journey](../test/journey.test.ts) exercises different clients.
 
@@ -70,6 +76,16 @@ Send `preview_course_update` a `proposal` for the current subject ID and version
 `get_week_plan` returns available minutes and task blocks for seven local dates. To change a week, send the current version, approval and the entire changed list of days or pins. Omit lists to preserve them. A review change targets one current work ID. Choose `defer` with a date, `dismiss` or `restore`. Reading a plan never logs study time.
 
 For a first turn, pass `start` as `choose`, `go`, `direct`, `after-class`, `material` or `research` to `get_study_context`. Respect the `opening` decision and any active timer. The host reads the selected source and authors the task. A draft may include ordered `responses` and a valid `visual` state. Use the same item ID when switching devices. An answer checked against an assistant key is provisional. `issue_calculation` generates a question and key together from supplied integers. Its result covers one operation. Look at `independent` separately from `verified` on a submission.
+
+### Return to the right step
+
+An ordinary visit can return a single `checkIn` in `get_study_context`. Use the offered question and choices. If the learner already asked for a task, pass `start: "direct"` and help with that. A learner saying “Go” can use `start: "go"`. Keep `minutes` and any selected subject or topic on subsequent reads. Only supply `resumeId` when the learner chose that draft. Read the [connected teaching instructions](../skills/grademy/references/connected.md) before building another client.
+
+For placement offer the shortest route that works. Save class position separately from lesson progress. Link a question to the current placement version. A sampled answer may be useful for instruction while remaining provisional. A learner can choose a different format, pause or clear a starting point without deleting the submitted evidence.
+
+For an assessment read the current timetable, preview a proposed `change` with its `version`, show the learner any changes and shortfall, then send the identical change with the `previewId`, version, `confirm: true` and fresh operation ID. A stale preview needs review again. A booking makes no time claim. The learner can link a timer to the assessment and block, update effort remaining and report submission separately.
+
+For a mock, preserve the returned `personal` object, source, conditions, time, marks and ordered topics and criteria. Get a new plan after a change. Only use `furnished` for a confirmed, permitted question paper with an approved source edition. Use `extent: "extract"` for part of a paper. Record whether marking material was provided. While a timed paper is running, return its link. Results become available after submission or expiry. An assistant review must cite the exact criterion and stays provisional.
 
 ## Staying in sync
 

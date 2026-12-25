@@ -2,6 +2,7 @@ import type { PlanInput } from './types'
 import { topicKey } from './evidence'
 import { report } from './stats'
 import { sessions } from './sessions'
+import { timeRows } from './effort'
 
 // A reproducible private view of recent saves. No profiling by time of day,
 // background activity, transcript length or inferred learning style.
@@ -12,7 +13,7 @@ export function studySummary(input: PlanInput, days = 7) {
   )
   const inScope = (id: string, label = '') =>
     active.has(id) && (!topic || topicKey(label) === topicKey(topic))
-  const rows = work.filter(
+  const rows = timeRows(input).filter(
     (w) =>
       inScope(w.subjectId, w.topic) &&
       w.updatedAt <= now &&

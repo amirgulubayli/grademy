@@ -304,6 +304,7 @@ export function Recap({ subjectId }: { subjectId?: string }) {
           </label>
         </div>
         <small>
+          Leave minutes at zero if you’ve already logged the time.{' '}
           {attempt ? 'This keeps your attempt for a fresh follow-up.' : 'Saved as a lesson.'} This won’t add a
           verified mark.
         </small>

@@ -31,7 +31,15 @@ function Blocks({ plan, data }: { plan: ReturnType<typeof weekPlan>; data: Works
               {d.blocks.map((b) => (
                 <div className="apart" key={b.kind + b.id}>
                   <span>
-                    {b.pinned ? 'Pinned · ' : ''}
+                    {b.pinned
+                      ? 'Pinned · '
+                      : b.startAt
+                        ? new Date(b.startAt).toLocaleTimeString('en-GB', {
+                            timeZone: data.profile.timezone,
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          }) + ' · '
+                        : ''}
                     {b.title}
                     <small>
                       {data.subjects.find((s) => s.id === b.subjectId)?.name}
@@ -80,7 +88,11 @@ function EditWeek({ close }: { close: () => void }) {
   const [base] = useState(data)
   const [dates] = useState(() => weekDates(base.now, base.profile.timezone))
   const tasks = base.commitments.filter(
-    (c) => c.minutes > 0 && !c.done && base.subjects.some((s) => s.id === c.subjectId && !s.archived),
+    (c) =>
+      c.minutes > 0 &&
+      !c.done &&
+      base.subjects.some((s) => s.id === c.subjectId && !s.archived) &&
+      !base.academic?.assessments.some((a) => a.commitmentId === c.id && a.status !== 'open'),
   )
   const original = base.schedule ?? emptySchedule()
   const [values, setValues] = useState(() =>
@@ -89,7 +101,9 @@ function EditWeek({ close }: { close: () => void }) {
   const [pins, setPins] = useState<Pin[]>(() =>
     original.pins.filter((p) => dates.includes(p.date) && tasks.some((c) => c.id === p.commitmentId)),
   )
-  const days = dates.map((date, i) => ({ date, minutes: Number(values[i]) || 0 }))
+  const days = dates.flatMap((date, i) =>
+    values[i].trim() ? [{ date, minutes: Number(values[i]) || 0 }] : [],
+  )
   const preview = weekPlan(base, { ...original, days, pins })
   const [key] = useState(() => crypto.randomUUID())
   const changed =
@@ -118,8 +132,8 @@ function EditWeek({ close }: { close: () => void }) {
         }}
       >
         <p>
-          How many minutes can you still study each day? Leave a day blank to keep it free. Times use{' '}
-          {base.profile.timezone}.
+          How many minutes can you still study each day? Leave a day blank to use only timetable openings.
+          Zero keeps it free of study. Times use {base.profile.timezone}.
         </p>
         <div className="week-inputs">
           {dates.map((date, i) => (
@@ -190,7 +204,7 @@ function EditWeek({ close }: { close: () => void }) {
             className="textlink"
             onClick={() => {
               const task = tasks.find((t) => t.date >= dates[0]) ?? tasks[0]
-              const day = days.find((d) => d.minutes > 0 && d.date <= task.date) ?? days[0]
+              const day = preview.days.find((d) => d.free > 0 && d.date <= task.date) ?? preview.days[0]
               setPins([
                 ...pins,
                 { commitmentId: task.id, date: day.date, minutes: Math.min(day.minutes || 15, task.minutes) },
@@ -201,7 +215,10 @@ function EditWeek({ close }: { close: () => void }) {
           </button>
         )}
         <Blocks data={base} plan={preview} />
-        <small>Only tasks and reviews are scheduled. Your study record changes when you log work.</small>
+        <small>
+          Tasks, reviews and confirmed assessment sessions use the same time. Only logged work counts as
+          study.
+        </small>
         <ErrorLine
           message={changed ? 'Your study record changed. Reopen the week to use the latest version.' : error}
         />

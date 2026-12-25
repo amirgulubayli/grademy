@@ -1,5 +1,13 @@
 import { paperBase } from '../domain/papers'
 import { studyUpdate } from './sync'
+import { commitChange } from './changes'
+import {
+  checkPersonalPaper,
+  paperPracticeSchema,
+  writtenPractice,
+  type StoredOutline,
+} from './personal-paper'
+import { operationId, itemRef } from './contracts'
 import { z } from 'zod'
 import { matchesKey } from './marking'
 import {
@@ -8,6 +16,7 @@ import {
   type Blueprint,
   type Draft,
   type Paper,
+  type PaperReview,
   type Question,
   type Summary,
 } from '../domain/papers'
@@ -104,13 +113,25 @@ type Row = {
   deadline: number | null
   sealed: number | null
   draft: string
+  reviews: string
   version: number
 }
-const read = (row: Row): Blueprint => JSON.parse(row.blueprint)
+const read = (row: Row): Blueprint & { outline?: StoredOutline } => JSON.parse(row.blueprint)
 function summary(row: Row): Summary {
   const { id, created, started, deadline, sealed, version } = row
-  const { subjectId, title, source, minutes, notesAllowed, questions, sections, paperKind, sourceId } =
-    read(row)
+  const {
+    subjectId,
+    title,
+    source,
+    minutes,
+    notesAllowed,
+    questions,
+    sections,
+    paperKind,
+    sourceId,
+    personal,
+    outline,
+  } = read(row)
   return {
     id,
     keyOrigin: row.key_origin,
@@ -127,6 +148,9 @@ function summary(row: Row): Summary {
     sections,
     paperKind,
     sourceId,
+    purpose: personal?.request.purpose,
+    markingMaterial: personal?.request.furnished?.markingMaterial,
+    conditions: outline?.conditions,
     count: questions.length,
     marks: questions.reduce((n, q) => n + q.marks, 0),
     topics: [...new Set(questions.map((q) => q.topic))],
@@ -143,6 +167,8 @@ function mark(q: Question, answer: string) {
 }
 function view(row: Row, now: number): Paper {
   const draft: Draft = JSON.parse(row.draft)
+  const spec = read(row)
+  const reviews: Record<string, PaperReview> = JSON.parse(row.reviews ?? '{}')
   return {
     ...summary(row),
     now,
@@ -150,12 +176,15 @@ function view(row: Row, now: number): Paper {
     questions:
       row.started === null
         ? []
-        : read(row).questions.map((q, i) => ({
+        : spec.questions.map((q, i) => ({
             prompt: q.prompt,
             marks: q.marks,
             topic: q.topic,
             kind: q.kind,
             choices: q.kind === 'choice' ? q.choices : undefined,
+            criterion: row.sealed === null ? undefined : q.criterion,
+            linkedWork: row.sealed === null ? undefined : (spec.outline?.links[i] ?? undefined),
+            review: row.sealed === null ? undefined : reviews[i],
             result: row.sealed === null ? undefined : mark(q, draft.answers[i]),
           })),
   }
@@ -167,6 +196,19 @@ export async function preparePaper(
 ): Promise<Summary> {
   const spec = paperSchema.parse(input)
   const { db, user, now } = ctx
+  const prior = await db
+    .prepare('SELECT * FROM papers WHERE owner=? AND operation_id=?')
+    .bind(user.id, spec.operationId)
+    .first<Row>()
+  if (prior) {
+    ensure(
+      JSON.stringify(paperSchema.parse(stripOutline(prior))) === JSON.stringify(spec),
+      409,
+      'That preparation ID was already used.',
+    )
+    return summary(prior)
+  }
+  const outline = await checkPersonalPaper(ctx, spec)
   if (spec.sourceId) {
     const reference = await db
       .prepare(
@@ -177,7 +219,7 @@ export async function preparePaper(
       .first()
     ensure(reference, 400, 'Choose an approved source version for this subject.')
   }
-  const blueprint = JSON.stringify(spec)
+  const blueprint = JSON.stringify({ ...spec, outline })
   ensure(
     new TextEncoder().encode(blueprint).length <= 140000,
     400,
@@ -193,18 +235,51 @@ export async function preparePaper(
       .prepare(
         `INSERT INTO papers(id,owner,subject_id,operation_id,blueprint,created,draft,key_origin)
     SELECT ?,owner,id,?,?,?,?,? FROM subjects WHERE owner=? AND id=? AND archived=0
+      AND (? IS NULL OR version=?)
+      AND (? IS NULL OR EXISTS(SELECT 1 FROM academic_plans ap,json_each(ap.state,'$.assessments') a
+       WHERE ap.owner=subjects.owner AND json_extract(a.value,'$.id')=? AND json_extract(a.value,'$.version')=?))
     ON CONFLICT(owner,operation_id) DO NOTHING`,
       )
-      .bind(id(), spec.operationId, blueprint, now, draft, origin, user.id, spec.subjectId),
+      .bind(
+        id(),
+        spec.operationId,
+        blueprint,
+        now,
+        draft,
+        origin,
+        user.id,
+        spec.subjectId,
+        outline?.courseVersion ?? null,
+        outline?.courseVersion ?? null,
+        outline?.assessmentVersion ?? null,
+        spec.personal?.request.assessmentId ?? null,
+        outline?.assessmentVersion ?? null,
+      ),
     studyUpdate(ctx, 'prepare_paper', origin === 'assistant' ? 'assistant' : 'dashboard'),
   ])
   const row = await db
     .prepare('SELECT * FROM papers WHERE owner=? AND operation_id=?')
     .bind(user.id, spec.operationId)
     .first<Row>()
-  ensure(row, 404, 'Choose an active subject.')
+  ensure(
+    row,
+    outline ? 409 : 404,
+    outline ? 'The course changed. Review the paper plan again.' : 'Choose an active subject.',
+  )
   ensure(row.blueprint === blueprint, 409, 'That preparation ID was already used.')
   return summary(row)
+}
+function stripOutline(row: Row) {
+  const { outline: _, ...spec } = read(row)
+  return spec
+}
+export async function runningPaper(ctx: Context) {
+  return ctx.db
+    .prepare(
+      'SELECT id,deadline FROM papers WHERE owner=? AND started IS NOT NULL AND sealed IS NULL AND deadline>? ORDER BY deadline,id LIMIT 1',
+    )
+    .bind(ctx.user.id, ctx.now)
+    .first<{ id: string; deadline: number }>()
 }
 async function expire({ db, user, now }: Context) {
   await db
@@ -271,7 +346,23 @@ function released(p: Paper, minutes: number) {
     const correct = q.result!.correct
     return {
       id: p.id + '-' + i,
-      ...(p.sourceId && { details: { sourceId: p.sourceId } }),
+      ...((p.sourceId || q.criterion || q.review) && {
+        details: {
+          sourceId: p.sourceId,
+          criterion: q.criterion ?? q.review?.criterion,
+          ...(q.review && {
+            evaluation: [
+              {
+                criterion: q.review.criterion,
+                result: q.review.result,
+                evidence: q.review.evidence,
+                next: q.review.next,
+              },
+            ],
+          }),
+        },
+      }),
+      relatedId: q.linkedWork,
       keyOrigin: q.kind === 'written' ? 'none' : p.keyOrigin,
       paperId: p.id,
       subjectId: p.subjectId,
@@ -287,15 +378,17 @@ function released(p: Paper, minutes: number) {
       timeKind: 'timed',
       minutes: i === 0 ? minutes : 0,
       help: 'unknown',
-      status: correct === null ? 'review' : 'completed',
+      status: correct === null && !q.review ? 'review' : 'completed',
       correct: p.keyOrigin === 'built-in' ? correct : null,
       keyMatch: correct ?? undefined,
-      marker: correct === null ? 'pending' : 'key',
+      marker: q.review?.author ?? (correct === null ? 'pending' : 'key'),
       prompt: q.prompt,
       choices: q.choices,
       answer: p.answers[i],
-      feedback:
-        correct === null
+      next: q.review?.next,
+      feedback: q.review
+        ? q.review.evidence
+        : correct === null
           ? 'Awaiting review'
           : correct
             ? 'Matches the paper key'
@@ -321,6 +414,74 @@ export async function releasedQuestion(ctx: Context, id: string): Promise<Work> 
   return { ...question, feedback: question.feedback + ' · ' + paper.questions[index].result!.explanation }
 }
 
+export const reviewQuestionSchema = z.strictObject({
+  operationId,
+  id: itemRef,
+  version: z.int().positive(),
+  criterion: z.string().trim().min(1).max(260),
+  result: z.enum(['met', 'revise', 'unclear']),
+  evidence: z.string().trim().min(1).max(800),
+  next: z.string().trim().min(1).max(300).optional(),
+})
+export async function reviewPaperQuestion(
+  ctx: Context,
+  input: z.infer<typeof reviewQuestionSchema>,
+  actor: 'assistant' | 'dashboard',
+) {
+  const stale = 'This review has changed. Reload the released question before continuing.'
+  return commitChange(ctx, 'review_paper_question', actor, input, stale, async () => {
+    const { id, version, operationId: _, ...judgement } = input
+    const question = await releasedQuestion(ctx, id)
+    ensure(
+      question.status === 'review' &&
+        question.marker === 'pending' &&
+        question.paperId &&
+        question.answer.trim(),
+      409,
+      'Choose an answered written question that is still awaiting review.',
+    )
+    ensure(version === question.version, 409, stale)
+    ensure(
+      !question.details?.criterion || question.details.criterion === judgement.criterion,
+      400,
+      'Use the exact criterion on this question.',
+    )
+    const index = Number(id.slice(37))
+    const review: PaperReview = {
+      ...judgement,
+      author: actor === 'assistant' ? 'model' : 'self',
+      at: ctx.now,
+    }
+    return {
+      batch: [
+        ctx.db
+          .prepare(
+            `UPDATE papers SET reviews=json_set(reviews,?,json(?)),version=version+1
+      WHERE owner=? AND id=? AND sealed IS NOT NULL AND version=?`,
+          )
+          .bind('$."' + index + '"', JSON.stringify(review), ctx.user.id, question.paperId, version),
+      ],
+      receipt: { id, version: version + 1, savedAt: ctx.now, review, verified: false },
+    }
+  })
+}
+export async function prepareWrittenSet(ctx: Context, input: unknown) {
+  const p = paperPracticeSchema.parse(input)
+  const prior = await ctx.db
+    .prepare('SELECT * FROM papers WHERE operation_id=? AND owner=?')
+    .bind(p.operationId, ctx.user.id)
+    .first<Row>()
+  if (prior) {
+    const spec = read(prior)
+    ensure(
+      spec.subjectId === p.subjectId && JSON.stringify(spec.personal) === JSON.stringify(p.personal),
+      409,
+      'That preparation ID was already used.',
+    )
+    return summary(prior)
+  }
+  return preparePaper(ctx, await writtenPractice(ctx, p))
+}
 const starterSchema = paperBase
   .pick({ operationId: true, subjectId: true, minutes: true, notesAllowed: true })
   .extend({ starter: z.enum(['moments', 'rates', 'sources']) })
@@ -333,7 +494,10 @@ const mutation = z.strictObject({
 export async function papersRoute(request: Request, ctx: Context): Promise<Response> {
   const { pathname } = new URL(request.url)
   const { method } = request
+  const active = await runningPaper(ctx)
+  const lock = 'Return to your running paper. Other papers reopen after submission or expiry.'
   if (pathname === '/api/papers') {
+    ensure(!active, 409, lock)
     if (method === 'GET') return json((await rows(ctx)).map(summary))
     ensure(method === 'POST', 405, 'Use POST to prepare a paper.')
     const input = await request.json()
@@ -357,6 +521,7 @@ export async function papersRoute(request: Request, ctx: Context): Promise<Respo
   const match = /^\/api\/papers\/([a-f0-9-]{36})(?:\/(start|draft|submit))?$/.exec(pathname)
   ensure(match, 404, 'Paper not found.')
   const [, paperId, action] = match
+  ensure(!active || active.id === paperId, 409, lock)
   ensure(method === (action ? 'POST' : 'GET'), 405, 'Method not allowed.')
   const { db, user, now } = ctx
   const load = async () => {
@@ -372,15 +537,36 @@ export async function papersRoute(request: Request, ctx: Context): Promise<Respo
   if (action === 'start' && row.started === null) {
     const { untimed } = z.strictObject({ untimed: z.boolean().default(false) }).parse(await request.json())
     const minutes = read(row).minutes
+    ensure(
+      !untimed || read(row).personal?.request.purpose !== 'mock',
+      400,
+      'Use the agreed timer for this mock. For untimed practice prepare a separate set.',
+    )
     await db.batch([
       db
         .prepare(
-          'UPDATE papers SET started=?,deadline=?,version=version+1 WHERE id=? AND owner=? AND started IS NULL',
+          `UPDATE papers SET started=?,deadline=?,version=version+1 WHERE id=? AND owner=? AND started IS NULL
+            AND NOT EXISTS (SELECT 1 FROM papers other WHERE other.owner=papers.owner
+              AND other.started IS NOT NULL AND other.sealed IS NULL AND other.deadline>?)
+            AND (?=0 OR NOT EXISTS(SELECT 1 FROM effort_state e WHERE e.owner=papers.owner AND json_extract(e.timer,'$.activeSince') IS NOT NULL))`,
         )
-        .bind(now, untimed || !minutes ? null : now + minutes * 60000, paperId, user.id),
+        .bind(
+          now,
+          untimed || !minutes ? null : now + minutes * 60000,
+          paperId,
+          user.id,
+          now,
+          untimed ? 0 : minutes,
+        ),
       studyUpdate(ctx, 'start_paper', 'dashboard'),
     ])
     row = await load()
+    if (row.started === null) ensure(!(await runningPaper(ctx)), 409, lock)
+    ensure(
+      row.started !== null,
+      409,
+      'Pause your study timer before starting a timed paper. You can resume it after submission.',
+    )
   }
   if (action === 'draft' || action === 'submit') {
     ensure(row.started !== null, 409, 'Start the paper first.')

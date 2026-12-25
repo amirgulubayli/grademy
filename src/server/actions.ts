@@ -2,6 +2,10 @@ import { calculationItem } from './calculations'
 import { byName, canonicalTopic } from '../domain/course'
 import { flatEdit, newObjective, validateCourse } from './outline'
 import { studyUpdate } from './sync'
+import { attachPlacement } from './placement'
+import { activityTimeVersion, reportedWorkOverlap } from './effort'
+import { classHomeworkWrites } from './checkins'
+import { classCheckInChanged } from '../domain/checkins'
 import { ensure, id, ApiError, type Context } from './http'
 import { digest } from './identity'
 import { getSubject, getWork } from './records'
@@ -25,8 +29,13 @@ type Receipt = {
   independent?: boolean
   verified?: boolean
   keyMatch?: boolean
+  placementVersion?: number
 }
-type Change = { statement: D1PreparedStatement; receipt: Receipt }
+type Change = {
+  statement: D1PreparedStatement
+  receipt: Receipt
+  attachment?: D1PreparedStatement | D1PreparedStatement[]
+}
 type Agent = { host: string; client: 'web' | 'mcp' }
 const conflict =
   'This record changed on another device. Refresh to see the saved version before trying again.'
@@ -61,22 +70,52 @@ export async function change(
   const cached = await prior()
   if (cached) return cached
   try {
-    const { statement, receipt } = await prepareChange(ctx, action, body, actor)
+    const time = body as { minutes?: number; timeKind?: string }
+    const effortVersion =
+      (action === 'record_study' || action === 'submit_attempt') &&
+      time.timeKind === 'reported' &&
+      time.minutes
+        ? await activityTimeVersion(ctx, time.minutes)
+        : null
+    const { statement, receipt, attachment } = await prepareChange(ctx, action, body, actor)
     // SQLite changes() refers to the previous write in this same atomic D1 batch.
-    const [updated, recorded] = await db.batch([
+    // A lost placement or class check-in race must also roll back its study write.
+    const writes = await db.batch([
       statement,
+      ...(attachment ? (Array.isArray(attachment) ? attachment : [attachment]) : []),
       db
         .prepare(
-          'INSERT INTO receipts(owner,operation_id,fingerprint,result,created_at) SELECT ?,?,?,?,? WHERE changes()=1',
+          `INSERT INTO receipts(owner,operation_id,fingerprint,result,created_at) VALUES(?,?,?,CASE WHEN changes()=1
+            AND (? IS NULL OR coalesce((SELECT version FROM effort_state WHERE owner=?),0)=?)
+            AND (? IS NULL OR NOT EXISTS(${reportedWorkOverlap}))
+            AND NOT EXISTS (SELECT 1 FROM papers WHERE owner=? AND sealed IS NULL AND deadline>?) THEN ? END,?)`,
         )
-        .bind(user.id, op, fingerprint, JSON.stringify(receipt), now),
+        .bind(
+          user.id,
+          op,
+          fingerprint,
+          effortVersion,
+          user.id,
+          effortVersion,
+          effortVersion,
+          user.id,
+          receipt.id,
+          now - (time.minutes ?? 0) * 60000,
+          now,
+          user.id,
+          now,
+          JSON.stringify(receipt),
+          now,
+        ),
       studyUpdate(ctx, action, actor.client === 'mcp' ? 'assistant' : 'dashboard'),
     ])
-    ensure(updated.meta.changes && recorded.meta.changes, 409, conflict)
+    ensure(writes[0].meta.changes && writes.at(-2)?.meta.changes, 409, conflict)
     return receipt
   } catch (e) {
     const raced = await prior()
     if (raced) return raced
+    if (String(e).includes('receipts.result'))
+      throw new ApiError(409, 'classCheckIn' in body && body.classCheckIn ? classCheckInChanged : conflict)
     if (String(e).includes('UNIQUE constraint failed: subjects.'))
       throw new ApiError(409, 'That subject already exists. Open it to edit the topics.')
     throw e
@@ -171,6 +210,7 @@ async function prepareChange(
   if (action === 'save_commitment') {
     const p = studySchemas.save_commitment.parse(body)
     ensure(Boolean(p.id) === Boolean(p.version), 400, 'To edit a deadline, include its current version.')
+    ensure(!p.classCheckIn || !p.id, 400, 'Only new homework can resolve a class check-in.')
     const subject = await getSubject(ctx, p.subjectId)
     ensure(!subject.archived, 409, 'Restore this subject first.')
     const topic = p.topic
@@ -199,7 +239,7 @@ async function prepareChange(
       )
     ensure(p.title && p.date, 400, 'Include a task and date for the new deadline.')
     const key = id()
-    return build(
+    const task = build(
       db
         .prepare(
           'INSERT INTO commitments (id,owner,subject_id,title,date,minutes,done,topic) VALUES(?,?,?,?,?,?,?,?)',
@@ -217,6 +257,8 @@ async function prepareChange(
       key,
       1,
     )
+    if (p.classCheckIn) task.attachment = await classHomeworkWrites(ctx, p.subjectId, p.classCheckIn)
+    return task
   }
   if (
     action === 'issue_activity' ||
@@ -225,7 +267,16 @@ async function prepareChange(
     action === 'start_practice'
   ) {
     const detail = await newWork(ctx, action, body, actor)
-    return build(
+    const target = (body as { placementVersion?: number }).placementVersion
+    ensure(
+      !target || ctx.options?.placement !== false,
+      409,
+      'Lesson placement is paused. Your saved work remains available.',
+    )
+    const attachment = target
+      ? await attachPlacement(ctx, detail, target, actor.client === 'mcp' ? 'assistant' : 'dashboard')
+      : undefined
+    const prepared = build(
       db
         .prepare(
           `INSERT INTO work
@@ -276,8 +327,9 @@ async function prepareChange(
         ),
       detail.id,
       1,
-      { status: detail.status, keyOrigin: detail.keyOrigin },
+      { status: detail.status, keyOrigin: detail.keyOrigin, ...(target && { placementVersion: target + 1 }) },
     )
+    return { ...prepared, attachment }
   }
   const { id: key, version } = body as { id: string; version: number }
   const old = await db
@@ -384,10 +436,12 @@ async function prepareChange(
       )
       details.evaluation = results
     }
+    // A review changes the judgement. Keep the time of the learner's answer
+    // so a later review cannot move a reported period into a new session.
     return build(
       db
         .prepare(
-          "UPDATE work SET correct=?,marker=?,feedback=?,next=?,details=?,status='completed',updated_at=?,version=version+1" +
+          "UPDATE work SET correct=?,marker=?,feedback=?,next=?,details=?,status='completed',version=version+1" +
             where,
         )
         .bind(
@@ -396,7 +450,6 @@ async function prepareChange(
           p.feedback,
           p.next,
           JSON.stringify(details),
-          now,
           owner,
           key,
           version,
@@ -439,6 +492,11 @@ async function prepareChange(
     details.originalVisual ??= before
   }
   const stepDraft = progress.responses?.filter(Boolean).join('\n') ?? ''
+  if (action === 'submit_attempt' || action === 'request_hint') delete details.response
+  if (action === 'submit_attempt') {
+    const confidence = studySchemas.submit_attempt.parse(body).confidence
+    if (confidence) details.confidence = confidence
+  }
   const state = [JSON.stringify(details), visual ? JSON.stringify(visual) : old.visual] as const
   const firstFields = 'details=?,visual=?,first_answer=?,first_help=?,first_at=?,'
   if (action === 'save_checkpoint') {
@@ -510,13 +568,15 @@ async function prepareChange(
       ? old.answer_key
         ? 'Please check the method and units. This answer needs a review.'
         : 'Waiting for feedback.'
-      : [
-          verified ? '' : 'Provisional comparison. Confirm the key and reasoning before using this result.',
-          correct ? 'Matches the stored key.' : 'The stored answer is ' + old.answer_key + '.',
-          old.explanation,
-        ]
-          .filter(Boolean)
-          .join(' ')
+      : !correct && details.confidence === 'sure'
+        ? 'Tell me which step led to this answer. We can compare it with a different example.'
+        : [
+            verified ? '' : 'Provisional comparison. Confirm the key and reasoning before using this result.',
+            correct ? 'Matches the stored key.' : 'The stored answer is ' + old.answer_key + '.',
+            old.explanation,
+          ]
+            .filter(Boolean)
+            .join(' ')
   return build(
     db
       .prepare(
@@ -549,7 +609,7 @@ async function prepareChange(
       feedback,
       status,
       keyOrigin: old.key_origin,
-      independent: verified && help === 'independent' && !details.rehearsal,
+      independent: verified && help === 'independent' && !details.rehearsal && details.confidence !== 'guess',
       verified,
     },
   )
@@ -611,6 +671,9 @@ async function newWork(
   const subject = await getSubject(ctx, (body as { subjectId: string }).subjectId)
   ensure(!subject.archived, 409, 'Restore this subject before adding more work.')
   const link = body as {
+    parentId?: string
+    criterion?: string
+    confidence?: NonNullable<Work['details']>['confidence']
     relatedId?: string
     purpose?: Work['purpose']
     topic?: string
@@ -621,6 +684,17 @@ async function newWork(
   ensure(!link.sourceId || ref, 400, 'Choose an approved source version in this subject.')
   const reference = ref ? [ref.title, ref.edition, ref.location].filter(Boolean).join(' · ') : ''
   const previous = link.relatedId ? await getWork(ctx, link.relatedId) : undefined
+  if (link.parentId) {
+    const parent = await getWork(ctx, link.parentId)
+    ensure(
+      parent.subjectId === subject.id &&
+        parent.status === 'open' &&
+        !parent.details?.response &&
+        !parent.paperId,
+      409,
+      'Choose an open question in this subject to come back to.',
+    )
+  }
   if (previous) {
     ensure(
       previous.subjectId === subject.id && previous.status !== 'open',
@@ -640,7 +714,14 @@ async function newWork(
     'This source version is linked to a different objective.',
   )
   const base = {
-    details: { objectiveRef: objective?.id, sourceId: ref?.id, task: link.task },
+    details: {
+      objectiveRef: objective?.id,
+      sourceId: ref?.id,
+      task: link.task,
+      parentId: link.parentId,
+      criterion: action === 'issue_activity' || action === 'record_study' ? link.criterion : undefined,
+      confidence: link.confidence,
+    },
     id: id(),
     relatedId: previous?.id,
     purpose: link.purpose ?? ('practice' as const),

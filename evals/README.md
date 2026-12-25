@@ -16,6 +16,8 @@ Run the [release checks](../docs/hosting.md#verify-a-release) for authentication
 
 [The two-client test](../test/universal.test.ts) exercises every case with local examples disabled, using a real SDK transport and isolated in-memory database. It checks the selected recipe, first draft, submitted answer, replay safety, provenance, review and linked follow-up. It supplies the question itself. A model’s ability to write or teach the material requires the separate comparison below. [Read the observations](../docs/verification.md).
 
+The [offline comparison kit](pilot/README.md) supplies six matched tasks, later checks, reviewer keys, balanced schedules and a synthetic report. Run `npm run evaluate:pilot` to validate it. Keep real participant records outside the repository.
+
 ## Run a fair comparison
 
 1. Use three conditions. Compare ordinary chat, the [teaching brief](../skills/grademy/SKILL.md) alone, and that brief with a connected record. Keep the host, model, time budget and available teaching tools fixed. Start with separate chats. Rotate condition order across matched topics and keep the scoring notes away from the tutor.

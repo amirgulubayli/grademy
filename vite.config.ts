@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import { cloudflare } from '@cloudflare/vite-plugin'
+import { studyOptions } from './src/server/study-options'
 function configuredEdge(mode: string) {
   if (mode !== 'worker') return 'undefined'
   const { GRADEMY_EDGE_ORIGIN: origin, GRADEMY_EDGE_DIGEST: digest } = loadEnv(
@@ -20,10 +21,7 @@ function configuredEdge(mode: string) {
 }
 export default defineConfig(({ mode }) => ({
   define: {
-    __GRADEMY_STUDY__: JSON.stringify({
-      catalogue: process.env.GRADEMY_CATALOGUE !== 'off',
-      adaptive: process.env.GRADEMY_ADAPTIVE !== 'off',
-    }),
+    __GRADEMY_STUDY__: JSON.stringify(studyOptions(process.env)),
     __GRADEMY_EDGE__: configuredEdge(mode),
   },
   plugins: mode === 'worker' ? [cloudflare()] : [],

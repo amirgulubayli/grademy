@@ -1,10 +1,13 @@
 import { z } from 'zod'
 
+export const maxPaperMinutes = 300
+
 const label = z.string().trim().min(1).max(160)
 const distinct = (values: string[]) =>
   new Set(values.map((v) => v.normalize('NFKC').toLowerCase())).size === values.length
 const common = {
   topic: label,
+  criterion: z.string().trim().min(1).max(260).optional(),
   prompt: z.string().trim().min(1).max(2000),
   marks: z.int().min(1).max(30),
   explanation: z.string().trim().min(1).max(2000),
@@ -32,14 +35,46 @@ const section = z.strictObject({
   title: label,
   count: z.int().min(1).max(30),
   marks: z.int().min(1).max(900),
-  minutes: z.int().min(0).max(300),
+  minutes: z.int().min(0).max(maxPaperMinutes),
 })
+export const testRequest = z.strictObject({
+  purpose: z.enum(['diagnostic', 'repair', 'mock']),
+  assessmentId: z.string().uuid().optional(),
+  count: z.int().min(1).max(30).optional(),
+  marks: z.int().min(1).max(900).optional(),
+  minutes: z.int().min(0).max(maxPaperMinutes).optional(),
+  formats: z
+    .array(z.enum(['choice', 'number', 'written']))
+    .min(1)
+    .max(30)
+    .optional()
+    .describe('One format for the whole paper or one for every question, in order.'),
+  notesAllowed: z.boolean().optional(),
+  pastPaperRequested: z.boolean().optional(),
+  furnished: z
+    .strictObject({
+      sourceId: z.string().uuid(),
+      document: z.literal('question-paper'),
+      permitted: z.literal(true),
+      extent: z
+        .enum(['whole', 'extract'])
+        .optional()
+        .describe('Use extract when only part of the paper is supplied.'),
+      markingMaterial: z.enum(['provided', 'unavailable']),
+    })
+    .optional()
+    .describe(
+      'Only when the learner has supplied the actual question paper and confirmed permission. A syllabus alone is insufficient.',
+    ),
+})
+export const planPaperSchema = testRequest.extend({ subjectId: z.string().uuid() })
+export type TestRequest = z.infer<typeof testRequest>
 export const paperBase = z.strictObject({
   operationId: label,
   subjectId: label,
   title: label,
   source: label,
-  minutes: z.int().min(0).max(300).describe('Use zero for untimed practice'),
+  minutes: z.int().min(0).max(maxPaperMinutes).describe('Use zero for untimed practice'),
   notesAllowed: z.boolean(),
   sourceId: z
     .string()
@@ -47,6 +82,10 @@ export const paperBase = z.strictObject({
     .optional()
     .describe('Approved source version for this paper, if available.'),
   paperKind: z.enum(['original', 'provided', 'extract']).optional(),
+  personal: z
+    .strictObject({ request: testRequest, fingerprint: label })
+    .optional()
+    .describe('Return the unchanged personal field from get_paper_plan for a personalised assessment.'),
   sections: z.array(section).min(1).max(12).optional(),
   questions: z
     .array(question)
@@ -89,7 +128,18 @@ export const paperSchema = paperBase.superRefine(({ sections, questions, minutes
 export type Blueprint = z.infer<typeof paperSchema>
 export type Question = Blueprint['questions'][number]
 export type Draft = { answers: string[]; flags: boolean[]; current: number }
-export type Summary = Omit<Blueprint, 'operationId' | 'questions'> & {
+export type PaperReview = {
+  criterion: string
+  result: 'met' | 'revise' | 'unclear'
+  evidence: string
+  next?: string
+  author: 'self' | 'model'
+  at: number
+}
+export type Summary = Omit<Blueprint, 'operationId' | 'questions' | 'personal'> & {
+  purpose?: TestRequest['purpose']
+  conditions?: string
+  markingMaterial?: 'provided' | 'unavailable'
   id: string
   keyOrigin: 'built-in' | 'assistant' | 'learner' | 'legacy'
   created: number
@@ -120,6 +170,9 @@ export type Paper = Summary &
       marks: number
       kind: Question['kind']
       choices?: string[]
+      criterion?: string
+      linkedWork?: string
+      review?: PaperReview
       result?: { correct: boolean | null; solution?: string; explanation: string }
     }[]
   }

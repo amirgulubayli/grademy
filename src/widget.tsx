@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { Work } from './domain/types'
 import { useWorking } from './web/Parts'
 
-const app = new App({ name: 'grademy', version: '0.5.0' })
+const app = new App({ name: 'grademy', version: '0.6.0' })
 const root = createRoot(document.getElementById('root')!)
 const fallback = 'Continue in the chat. Ask your tutor to reopen the latest saved question before submitting.'
 function Activity({ item }: { item: Work }) {

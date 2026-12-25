@@ -10,6 +10,14 @@ The learner chooses the material in the host chat. grademy can retain approved r
 
 Review the proposed changes before saving. An invitation does not expand when an objective is renamed, a new edition arrives or an availability block is scheduled. A class submission can receive a teacher’s criterion-level comment. Personal availability and review choices stay on the individual account. A verified arithmetic result says nothing about the quality of a written argument.
 
+### Placement, time and check-ins
+
+Keep the learner’s report of class position separate from a private checkpoint, an attributed assessment and the evidence for an individual criterion. A connected client can request the learner’s saved state. Optional confidence, a skipped item and a request for another format never become a failure. Time estimates, study windows and actual effort have different purposes. Timers and corrected private logs remain outside family and classroom reports.
+
+The teacher can group issues in the latest reviewed submissions and see separate counts for missing and unreviewed work. The learner chooses whether a returned step becomes a private goal. The connected tutor gets the agreed topic and step. The teacher receives no private follow-up or automatic resubmission.
+
+Check-ins run on visits by default. Device delivery requires an enabled service, a confirmed schedule, a signed-in browser and separate permission. A push service handles delivery to the subscription endpoint. The generic alert opens the current account and checks the current situation again. See [retention, delivery limits and revocation](checkins.md#reliability-and-data). Revoking a device cannot retract an alert already handed to a push service. No notification settings are sent to teachers or family.
+
 ## Current sharing and sync
 
 The hosted service supports adult-to-adult [invitations](guide.md#share-with-another-adult). A passive same-origin POST can inspect the grant type, inclusion of weekly totals and expiry using a link token. It returns no names or study records. Claiming consumes the token and binds a fresh request ID to the authenticated recipient. Both sides can compare its short suffix. The owner must approve the full matching request on the original account. Only the server decides whether a read is allowed.

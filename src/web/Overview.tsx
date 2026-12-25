@@ -4,6 +4,8 @@ import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, Plus } from 'lucid
 import { report } from '../domain/stats'
 import type { Recommendation, Subject, Workspace } from '../domain/types'
 import { colour, minutes, Square } from './ui'
+import { timeRows } from '../domain/effort'
+import { PlacementSummary } from './Placement'
 
 const label = (date: string) =>
   new Date(date + 'T12:00:00Z').toLocaleDateString('en-GB', {
@@ -221,7 +223,7 @@ type Props = {
 }
 export function Overview({ data, openSubject, add, choose, range, setRange }: Props) {
   const [index, select] = useState(0)
-  const stats = useMemo(() => report(data.work, data.now, range, data.profile.timezone), [data, range])
+  const stats = useMemo(() => report(timeRows(data), data.now, range, data.profile.timezone), [data, range])
   const habits = useMemo(() => studySummary(data, range), [data, range])
   const { tasks } = habits
   const row = stats.current,
@@ -323,6 +325,7 @@ export function Overview({ data, openSubject, add, choose, range, setRange }: Pr
           </div>
         </section>
       )}
+      {data.features?.placement !== false && <PlacementSummary workspace={data} />}
       <section className="activity">
         <div className="apart">
           <h2>Subjects</h2>
@@ -397,8 +400,8 @@ export function Overview({ data, openSubject, add, choose, range, setRange }: Pr
         <summary>How these figures work</summary>
         <div className="stack">
           <p>
-            Study time includes {minutes(row.timed)} timed, {minutes(row.reported)} reported and{' '}
-            {minutes(row.estimated)} estimated. These are logged durations. Chat length alone adds no time.
+            Study time includes {minutes(row.timed)} timed and {minutes(row.reported)} reported. The{' '}
+            {minutes(row.estimated)} estimated stay separate. Bookings and chat length add no time.
           </p>
           <p>
             Accuracy uses unaided answers checked against built-in keys or server calculations. Arithmetic

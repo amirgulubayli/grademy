@@ -1,0 +1,68 @@
+[
+  {
+    "id": "numeric-a",
+    "recall": {
+      "source": "One press made 36 labels in 6 minutes. Another made 40 labels in 5 minutes.",
+      "question": "Which is faster per minute? Explain the difference with units."
+    },
+    "transfer": {
+      "source": "One ferry carried 72 riders in 9 trips. Another carried 35 riders in 5 trips.",
+      "question": "Which has the higher average per trip? Explain the difference with units."
+    }
+  },
+  {
+    "id": "numeric-b",
+    "recall": {
+      "source": "An early shift packed 56 orders in 7 minutes. A late shift packed 54 orders in 9 minutes.",
+      "question": "Which is faster per minute? Explain the difference with units."
+    },
+    "transfer": {
+      "source": "A small van carried 30 crates in 5 trips. A large van carried 56 crates in 8 trips.",
+      "question": "Which has the higher average per trip? Explain the difference with units."
+    }
+  },
+  {
+    "id": "numeric-c",
+    "recall": {
+      "source": "The first pump moved 42 litres in 7 minutes. The second moved 48 litres in 6 minutes.",
+      "question": "Which is faster per minute? Explain the difference with units."
+    },
+    "transfer": {
+      "source": "A cart carried 63 parcels in 9 trips. A trolley carried 48 parcels in 8 trips.",
+      "question": "Which has the higher average per trip? Explain the difference with units."
+    }
+  },
+  {
+    "id": "written-a",
+    "recall": {
+      "source": "A club started an online booking form and cut prices in the same month. Bookings rose.",
+      "question": "Give one defensible conclusion and one reason for caution."
+    },
+    "transfer": {
+      "source": "A new seal and a drier storeroom were introduced together. Fewer posters curled.",
+      "question": "A colleague credits the first change. What would you say, and what comparison would help?"
+    }
+  },
+  {
+    "id": "written-b",
+    "recall": {
+      "source": "A shop changed its signs and offered a discount in the same week. Sales rose.",
+      "question": "Give one defensible conclusion and one reason for caution."
+    },
+    "transfer": {
+      "source": "A path received new drainage and rain became less frequent. Fewer puddles formed.",
+      "question": "A colleague credits the first change. What would you say, and what comparison would help?"
+    }
+  },
+  {
+    "id": "written-c",
+    "recall": {
+      "source": "A theatre changed its posters and added a matinee in the same week. Ticket sales rose.",
+      "question": "Give one defensible conclusion and one reason for caution."
+    },
+    "transfer": {
+      "source": "A workbench was raised and the tools were rearranged. Assembly took less time.",
+      "question": "A colleague credits the first change. What would you say, and what comparison would help?"
+    }
+  }
+]

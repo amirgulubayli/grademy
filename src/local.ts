@@ -4,6 +4,9 @@ import { resolve, extname, sep } from 'node:path'
 import { openLocalDatabase } from './server/local-db'
 import { handle, maxBody } from './server/app'
 import { clearExpired } from './server/identity'
+import { runCheckIns } from './server/checkin-dispatch'
+import { pushConfig } from './server/push'
+import { studyOptions } from './server/study-options'
 
 const host = process.env.GRADEMY_BIND || '127.0.0.1'
 const port = Number(process.env.PORT || 4173)
@@ -14,6 +17,8 @@ if (allowed.protocol !== 'https:' && !['127.0.0.1', 'localhost', '[::1]'].includ
 }
 const root = resolve('dist')
 const db = openLocalDatabase(process.env.GRADEMY_DATABASE || 'data/grademy.sqlite')
+const push = pushConfig(process.env)
+const study = studyOptions(process.env)
 const mime: Record<string, string> = {
   '.js': 'text/javascript;charset=utf-8',
   '.html': 'text/html;charset=utf-8',
@@ -25,6 +30,7 @@ const mime: Record<string, string> = {
   '.zip': 'application/zip',
   '.txt': 'text/plain;charset=utf-8',
   '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
 }
 async function staticFile(r: Request) {
   const path = decodeURIComponent(new URL(r.url).pathname)
@@ -71,10 +77,8 @@ const server = createServer(async (req, res) => {
       body: size ? new Uint8Array(Buffer.concat(blocks)) : undefined,
     })
     const response = await handle(request, {
-      options: {
-        catalogue: process.env.GRADEMY_CATALOGUE !== 'off',
-        adaptive: process.env.GRADEMY_ADAPTIVE !== 'off',
-      },
+      options: study,
+      push,
       db,
       origin,
       ip: req.socket.remoteAddress || 'local',
@@ -93,3 +97,22 @@ const server = createServer(async (req, res) => {
   }
 })
 server.listen(port, host, () => console.log('grademy listening at ' + origin))
+// Opt-in only. An always-running local instance uses the same bounded due queue as the Worker.
+if (push) {
+  let busy = false
+  const tick = async () => {
+    if (busy) return
+    busy = true
+    try {
+      const summary = await runCheckIns(db, push, { study })
+      if (summary.errors) console.warn('Study checks needing another read', summary.errors)
+    } catch {
+      console.warn('Could not refresh study reminders. Check the local database and migration status.')
+    } finally {
+      busy = false
+    }
+  }
+  void tick()
+  const timer = setInterval(() => void tick(), 60_000)
+  server.on('close', () => clearInterval(timer))
+}

@@ -24,6 +24,12 @@ import { listStudy, readSchedule } from './records'
 import { scheduleSchema } from './schedule'
 import { weekDates, type Pin } from '../domain/week'
 import { paperEvidence } from './papers'
+import { placementDetails } from './contracts'
+import { exportPlacements, placementBackup, restorePlacements } from './placement'
+import { academicBackupSchema } from './academic-contracts'
+import { exportAcademic, restoreAcademic } from './academic-backup'
+import { exportEffort, effortBackup, restoreEffort } from './effort'
+import { reminderRuleSchema, reminderTemplate, restoreReminderTemplate } from './checkin-store'
 
 const time = z.int().min(0).max(8640000000000000)
 const revision = { createdAt: time, updatedAt: time, version }
@@ -51,9 +57,25 @@ const item = record.omit({ operationId: true }).extend({
   details: z
     .strictObject({
       rehearsal: z.boolean().optional(),
+      ...placementDetails,
+      criterion: string(260).optional(),
       steps: steps.optional(),
       criteria: criteria.optional(),
-      evaluation: evaluation.optional(),
+      evaluation: z
+        .union([
+          evaluation,
+          z
+            .array(
+              z.strictObject({
+                criterion: string(260),
+                result: z.enum(['met', 'revise', 'unclear']),
+                evidence: string(800),
+                next: z.string().max(300).optional(),
+              }),
+            )
+            .length(1),
+        ])
+        .optional(),
       calculation: calculation.optional(),
       originalVisual: diagramState.visual,
       responses: diagramState.responses,
@@ -103,6 +125,10 @@ const backup = z.strictObject({
   work: z.array(item),
   papers: z.array(paper).default([]),
   week: savedWeek.optional(),
+  placements: placementBackup.optional(),
+  academic: academicBackupSchema.optional(),
+  effort: effortBackup.optional(),
+  reminder: reminderRuleSchema.optional(),
   // Legacy downloads include both. Never apply either to the destination.
   profile: z.unknown().optional(),
   plan: z.unknown().optional(),
@@ -143,6 +169,12 @@ async function download(ctx: Context) {
     })),
     work: data.work.map((w) => ({
       ...w,
+      details: w.details
+        ? {
+            ...w.details,
+            parentId: w.details.parentId ? (work.get(w.details.parentId) ?? w.details.parentId) : undefined,
+          }
+        : undefined,
       id: work.get(w.id) ?? w.id,
       relatedId: w.relatedId ? (work.get(w.relatedId) ?? w.relatedId) : undefined,
       subjectId: ref(w.subjectId),
@@ -155,7 +187,17 @@ async function download(ctx: Context) {
     .filter((p) => dates.includes(p.date))
     .map((p) => ({ ...p, commitmentId: commitments.get(p.commitmentId) ?? p.commitmentId }))
   const adjustments = schedule.reviews.map((r) => ({ ...r, workId: work.get(r.workId) ?? r.workId }))
+  const [placements, academic, effort, reminder] = await Promise.all([
+    exportPlacements(ctx, ref),
+    exportAcademic(ctx, subjects, commitments),
+    exportEffort(ctx, subjects, commitments, work),
+    reminderTemplate(ctx),
+  ])
   return json({
+    ...(placements.length && { placements }),
+    academic,
+    effort,
+    reminder,
     ...(days.length && { week: { days, pins } }),
     format: 'grademy-study/1',
     exportedAt: ctx.now,
@@ -275,7 +317,11 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
     known(
       ctx,
       'work',
-      items.flatMap((w) => (w.relatedId ? [w.id, w.relatedId] : [w.id])),
+      items.flatMap((w) => [
+        w.id,
+        ...(w.relatedId ? [w.relatedId] : []),
+        ...(w.details?.parentId ? [w.details.parentId] : []),
+      ]),
     ),
     ctx.db
       .prepare(
@@ -363,6 +409,7 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
   for (const w of pending) {
     const current = notes.get(w.id)!
     const prior = w.relatedId && notes.get(w.relatedId)
+    const parent = w.details?.parentId ? notes.get(w.details.parentId) : undefined
     const related =
       prior &&
       prior.id !== current.id &&
@@ -403,12 +450,36 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
       Number(!!w.shownHint),
       w.purpose ?? 'practice',
       related,
-      w.details ? JSON.stringify(w.details) : null,
+      w.details
+        ? JSON.stringify({
+            ...w.details,
+            parentId:
+              parent && parent.id !== current.id && parent.subjectId === current.subjectId
+                ? parent.id
+                : undefined,
+          })
+        : null,
     ])
   }
   const week =
     data.week && !(await readSchedule(ctx)).version
       ? restoreWeek(data.week, weekDates(ctx.now, ctx.user.timezone), openTasks)
+      : undefined
+  const commitmentRefs = new Map([...existingDates].map(([key, value]) => [key, value.id]))
+  for (const row of commitments) commitmentRefs.set(String(row[1]), String(row[0]))
+  const academic = await restoreAcademic(
+    ctx,
+    data.academic,
+    refs,
+    commitmentRefs,
+    new Map(data.commitments.filter((c) => !existingDates.has(c.id)).map((c) => [c.id, c.version])),
+  )
+  const effort = await restoreEffort(ctx, data.effort, refs, commitmentRefs, notes, academic)
+  const positions = restorePlacements(ctx, data.placements, refs, subjects)
+  const preference =
+    data.reminder &&
+    !(await ctx.db.prepare('SELECT 1 FROM checkin_settings WHERE owner=?').bind(owner).first())
+      ? restoreReminderTemplate(ctx, data.reminder)
       : undefined
   if (input.confirm) {
     const statements = [
@@ -432,6 +503,9 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
       ),
     ]
     // A competing edit aborts the whole batch instead of replacing an existing week.
+    statements.push(...positions, ...effort.batch)
+    if (academic.statement) statements.push(academic.statement)
+    if (preference) statements.push(preference)
     if (week?.days.length)
       statements.push(
         ctx.db
@@ -443,6 +517,12 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
   }
   return json({
     confirmed: input.confirm,
+    positions: (data.placements ?? []).filter((p) => subjects.some((row) => row[1] === p.subjectId)).length,
+    assessments: academic.assessments,
+    rules: academic.rules,
+    blocks: academic.blocks,
+    effort: effort.count,
+    reminder: !!preference,
     ...(data.week && {
       week: {
         days: week?.days.length ?? 0,

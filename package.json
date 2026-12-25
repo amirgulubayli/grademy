@@ -1,6 +1,6 @@
 {
   "name": "grademy",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -16,7 +16,11 @@
     "predev": "node scripts/widget.mjs && node scripts/plugin.mjs",
     "build": "tsc --noEmit && vite build",
     "check": "node scripts/check.mjs && tsc --noEmit",
-    "test": "tsx --test test/*.test.ts",
+    "test": "tsx --test --test-concurrency=2 test/*.test.ts",
+    "pretest:tutor": "node scripts/widget.mjs",
+    "test:tutor": "tsx --test --test-concurrency=2 test/decisions.test.ts test/placement.test.ts test/academic.test.ts test/pins.test.ts test/effort.test.ts test/personal.test.ts test/papers.test.ts test/checkins.test.ts test/reminders.test.ts test/classroom.test.ts test/tutor-upgrade.test.ts test/rollout.test.ts test/pilot.test.ts test/journey.test.ts",
+    "test:delivery": "node --import tsx test/checkin-load.mjs",
+    "evaluate:pilot": "node scripts/evaluate-pilot.mjs",
     "start": "tsx src/local.ts",
     "dev": "vite build && tsx src/local.ts",
     "worker:dev": "vite --mode worker",
@@ -33,6 +37,7 @@
     "format": "prettier --write src scripts test vite.config.ts cloudflare.config.ts"
   },
   "dependencies": {
+    "@block65/webcrypto-web-push": "2.0.0",
     "@cloudflare/workers-oauth-provider": "1.5.0",
     "@modelcontextprotocol/ext-apps": "2.2.0",
     "@modelcontextprotocol/sdk": "1.32.3",

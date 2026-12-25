@@ -14,7 +14,7 @@ export function aggregate(rows: Work[]) {
     unverified = 0
   for (const w of rows) {
     if (w.status === 'open') continue
-    time += w.minutes
+    if (w.timeKind !== 'estimated') time += w.minutes
     if (w.timeKind === 'timed') timed += w.minutes
     if (w.timeKind === 'estimated') estimated += w.minutes
     if (w.timeKind === 'reported') reported += w.minutes

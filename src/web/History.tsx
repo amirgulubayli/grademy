@@ -1,6 +1,7 @@
 import { handover, quoteStudyText } from '../domain/sessions'
 import { SourceLine } from './CourseOutline'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { WorkSignal } from './Placement'
 import { ArrowRight, BookOpen, Check, ChevronDown, Plus, Search } from 'lucide-react'
 import { evidenceLabel, verified } from '../domain/evidence'
 import { retryPrompt } from '../domain/prompts'
@@ -94,10 +95,12 @@ export function History({
   subjectId,
   papers,
   paperId,
+  mockId,
 }: {
   subjectId?: string
   papers: boolean
   paperId?: string
+  mockId?: string
 }) {
   const { data, refresh, view, open } = useStudy()
   const [q, search] = useState(''),
@@ -170,7 +173,7 @@ export function History({
         ))}
       </div>
       {papers ? (
-        <Papers workspace={data} refresh={refresh} paperId={paperId} />
+        <Papers workspace={data} refresh={refresh} paperId={paperId} mockId={mockId} />
       ) : (
         <>
           <div className="searchline">
@@ -448,6 +451,8 @@ export function AddWork({ subjectId }: { subjectId?: string }) {
 
 export function WorkDialog({ id }: { id: string }) {
   const { data, refresh, open, view } = useStudy()
+  const [confidence, rate] = useState('')
+  const retry = useRef<{ payload: string; operationId: string } | undefined>(undefined)
   const [w, set] = useState(() => data.work.find((r) => r.id === id))
   const [draft, write] = useState(w?.answer || '')
   const [helped, help] = useState(w?.help === 'assisted')
@@ -481,12 +486,15 @@ export function WorkDialog({ id }: { id: string }) {
   function act(action: string, details: object = {}) {
     if (!w) return
     void task.run(async () => {
-      await save(action, {
+      const input = {
         id: w.id,
         version: w.version,
         ...(w.status === 'open' ? working.payload : {}),
         ...details,
-      })
+      }
+      const payload = JSON.stringify([action, input])
+      if (retry.current?.payload !== payload) retry.current = { payload, operationId: crypto.randomUUID() }
+      await save(action, input, retry.current.operationId)
       const item = await api<Work>('/api/work?id=' + id)
       if (item.help === 'assisted') help(true)
       if (action === 'submit_attempt') count(data.profile, 'check_complete')
@@ -576,6 +584,15 @@ export function WorkDialog({ id }: { id: string }) {
                 />
               </label>
             </div>
+            <label>
+              Confidence (optional)
+              <select value={confidence} onChange={(e) => rate(e.target.value)}>
+                <option value="">Leave blank</option>
+                <option value="sure">I’m sure</option>
+                <option value="unsure">I’m not sure</option>
+                <option value="guess">I guessed</option>
+              </select>
+            </label>
             <div className="row">
               <button
                 className="solid"
@@ -584,6 +601,7 @@ export function WorkDialog({ id }: { id: string }) {
                   act('submit_attempt', {
                     answer: draft.trim() || working.combined,
                     help: helped ? 'assisted' : 'independent',
+                    ...(confidence && { confidence }),
                     minutes: Number(time),
                     timeKind: 'reported',
                   })
@@ -609,6 +627,9 @@ export function WorkDialog({ id }: { id: string }) {
               )}
             </div>
             <small>Saving a draft, getting a hint or submitting keeps your first working in History.</small>
+            {data.features?.placement !== false && !changed && !task.busy && (
+              <WorkSignal work={w} refresh={refresh} onSaved={set} draft={draft} />
+            )}
             {changed && (
               <div className="callout stack">
                 <p>This question changed on another device. Copy your draft before reloading.</p>
@@ -711,6 +732,9 @@ export function WorkDialog({ id }: { id: string }) {
                   </div>
                 </form>
               </details>
+            )}
+            {data.features?.placement !== false && !changed && !task.busy && (
+              <WorkSignal work={w} refresh={refresh} onSaved={set} />
             )}
             {w.correction && (
               <p>

@@ -71,6 +71,14 @@ In **History**, open the item and select **Tell my tutor**. Choose one response,
 
 After a lesson in another app, use **History → Sessions → Paste a recap** and choose **How did you practise?** if you know. Check **Progress → Looking ahead** for a follow-up. When you get a fresh question, try it before asking for a hint. In the prompt view, **How we’ll practise** shows the reason for this approach.
 
+## Find your starting point
+
+Open **Progress → Starting point and lesson progress**. Choose one subject. Tell your tutor “We reached the second topic at school. Can we start with my last answer?” You can record where your class reached, start with an example, request a short check or ask to be taught straight away. The longer survey is optional. A short visit can cover one part and leave the rest for later.
+
+If the question is unfamiliar, open **Other ways to continue**. Pick **We haven’t covered this**, **I need another format** or **Skip for now**. The draft stays available. If you guessed, say so. A correct guess still deserves another try. Open **What this answer shows** to inspect the evidence. Your class position, personal lesson step and evidence for each skill can all differ.
+
+In **Overview → Skills by subject**, compare the coverage of your subjects. Under **Starting point and lesson progress**, open the evidence and change **Evidence scope** to focus on one assessment. An unchecked topic means there is no usable evidence yet. Review the individual skill before drawing conclusions from the whole subject. A tutor can work on a missing prerequisite and then return to your original question.
+
 ## Sessions and deadlines
 
 The Sessions filter groups recent saves for one subject on the same local day when successive saves are at most 30 minutes apart. Time shown is the sum of the recorded minutes. Opening a chat never starts a timer. Practice papers have their own history.
@@ -87,6 +95,18 @@ Go to **Progress → Looking ahead → Plan my week**. Enter minutes remaining f
 
 Defer a review to a date that suits you, dismiss it or restore it from **Dismissed reviews**. A new attempt can change the next review. A reminder makes no claim about your mark.
 
+### Plan an assessment
+
+In **Progress → Timetable and assessments**, choose **Add time** to enter classes, busy periods or free study windows. Use **Import timetable** for an iCalendar snapshot. For a photo, ask your assistant to read it and check uncertain times before approving any changes. Review repeats, travel, exceptions and timezones. A snapshot cannot follow changes in the original calendar.
+
+Choose **Add assessment**. Confirm what is assessed, when it is due, what materials are allowed and how much work remains. If you know the mark distribution, enter the complete set of weights. Preview the proposed sessions, any reservations that would move and any minutes that still need a home. Only confirm a plan you can use. Open it again to preview a revised plan when your week changes.
+
+For example, reserve 25 minutes to draft a paragraph. If you spend 20 minutes and still need ten, log **20** in **Progress → Study timer and time log** and update the task to **10** remaining. The reservation adds no effort. A completed draft and a hand-in are separate events. If you use the timer, pause it during a break and skip logging the same time on the answer.
+
+### Choose when to check in
+
+Open **Account and settings → Study check-ins**. Choose after class, selected days, daily or weekly and preview the next times. You can stay with visits only, pause, snooze or skip. When the tutor asks what you covered, share notes if useful. It can then ask about homework. A direct question takes priority. See [device permission, quiet hours and calendar options](checkins.md).
+
 ## Read the numbers
 
 Select a metric in Overview to change the chart. The dashed line shows the preceding period. Open **How these figures work** for daily figures and the split between timed, reported and estimated minutes. An open chat never counts as study by itself.
@@ -99,11 +119,15 @@ Progress lets you choose a time budget and see a recommendation and up to two al
 
 ## Take a paper
 
+For an individual plan use **History → Papers → Personalised test**. Choose **Find gaps**, **Practise a missed step** or **Rehearse an assessment**. You can also choose **Plan mock** beside an exam in **Timetable and assessments** to carry its details into History. Check the proposed topics, marks, format, conditions and balance. When no weights were given, the preview explains its even sample. A matched mock needs an agreed assessment. A five-minute repair set can focus on one step instead.
+
+A connected assistant can write the questions. For another chat, choose **Copy test prompt**, then review the returned questions before importing them. Short written sets can also use **Prepare written practice** on the dashboard. Personal plans support up to 30 questions each. After submitting, you can compare your work with the guidance and save a self-review for a written criterion. Both self-review and AI judgement stay provisional.
+
 Choose **History → Papers → New paper**, then a subject, duration and permitted resources. Start with an original set or import a paper created by your assistant using the supplied JSON prompt. A connected assistant can also prepare one and send you a link.
 
 A paper can contain up to 90 distinct questions. Beyond 30 questions, use named sections with at most 30 each. Marks and planned minutes must add up. There is one timer for the entire attempt. Ask for an original mock when the tutor lacks a legitimate copy of a past paper. Check whether the tutor is using a provided paper, an extract or its own questions.
 
-Preview the topics before starting. The timed clock keeps running when you leave. Wait for **Saved** before switching tabs. The link reopens the current attempt. Only saved answers count at expiry. Objective items use the supplied keys. Written work and ambiguous numeric responses remain available for review. After submission, choose **Practise this mistake** to link another question to that item. An authorised chat can also read the released item and offer a new one. Exam-style questions are original practice material. No official exam papers are bundled.
+Preview the topics before starting. The timed clock keeps running when you leave. During the attempt grademy pauses other papers, tutor help and study exports. Reopen the same paper from Progress. This is a study aid. It cannot prevent looking at an earlier copy or another service. Wait for **Saved** before switching tabs. The link reopens the current attempt. Only saved answers count at expiry. Objective items use the supplied keys. Written work and ambiguous numeric responses remain available for review. After submission, choose **Practise this mistake** to link another question to that item. An authorised chat can also read the released item and offer a new one. Exam-style questions are original practice material. No official exam papers are bundled.
 
 ## Share with another adult
 
@@ -117,11 +141,15 @@ Friends see a frozen check count. Family members see live check counts for the c
 
 Choose **Teacher or tutor** for one teaching workspace. In **Learners**, review an individually shared answer and suggest a next step. In **Classes** and **Assignments**, invite learners, set work and respond to submissions. Teachers can comment on a named criterion and request a revision of submitted work. This feedback stays within that class. An invitation for an individual answer does not enrol anyone in a class. Leaving a class removes its associated submissions and feedback. A role label gives no automatic access.
 
+A teacher can open **Plan a short reteach** to see shared difficulties among reviewed submissions. Missing submissions and unreviewed work have separate counts. After a return, choose **Practise this privately** if you want to turn one piece of feedback into a personal next step. Choose the subject and topic before saving. Only a new submission goes back to class.
+
 ## Moving your record
 
 In **Account → Your data**, download a JSON backup. On the destination instance create an account, select that file, check the preview and confirm. The preview sends your selected file to the destination for validation. Repeated imports skip recognised records. Existing records are preserved. Imported attempts and submitted paper answers become unverified history notes. The transfer preserves your first working, hints you opened and links to other transferred attempts on the same topic. Active exam clocks, access grants, connections and passkeys do not move.
 
 The backup includes course outlines, approved source versions and the week’s availability. On an account without a saved week, current dates and valid pins on newly imported tasks can be restored. Review adjustments stay with the original attempts. Check the preview for skipped pins.
+
+A backup can also include your lesson position, timetable, assessments, recorded time and a check-in template. Imported history stays separate from verified performance. Review restored plans before relying on them. Imported time stays out of current totals. Your new account has no device enrolment, delivery permission or active timer from the backup.
 
 An import accepts up to 2.8 MB and 500 entries, with a maximum of 100 subjects on the destination. A larger export may need to be split. For a full laptop restore, stop the server and protect a copy of its entire data directory.
 

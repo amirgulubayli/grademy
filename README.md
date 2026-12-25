@@ -56,6 +56,17 @@ Give your tutor a page, a photo of your notes, a voice recap or a question. If y
 
 The [teaching instructions](skills/grademy/SKILL.md) work with any course your assistant can handle. You can practise a language, critique a study or build a mock exam from an approved outline. The assistant reads the material in your chat. Review the proposed topics, references and dates before saving. Original files stay with the service you chose.
 
+## Plan the next session
+
+> My exam is on Friday. I have 20 minutes today and 45 on Thursday. Check what I can already do, then show me what will fit.
+
+1. **Find a starting point.** Bring a marked answer, try a short check or start the lesson straight away. In **Overview → Skills by subject**, see which skills you demonstrated independently and which still need a check.
+2. **Decide what fits.** In **Progress**, confirm the assessment and your timetable. Review the suggested sessions and any time missing. Log what you actually did, then tell your tutor what remains.
+3. **Practise the right thing.** In **History → Papers → Personalised test**, choose a missed step or preview a full mock. A different connected assistant can pick up your next lesson after you submit.
+4. **Choose when to come back.** [Check-ins](docs/checkins.md) start on visits. Choose a schedule or download calendar times. Device alerts need an enabled server and your permission.
+
+The [guided walkthrough](docs/guide.md#find-your-starting-point) covers the dashboard and chat. The [0.6.0 test guide](docs/tutor-release.md) distinguishes the local release candidate from hosted and native app verification.
+
 ## What carries over between chats
 
 Connected assistants read the same account when you ask to continue. They can save selected work with permission. The **cloud icon** shows when the dashboard checked and when a study action last succeeded. It checks every 15 seconds while visible. [How to sync a session](docs/guide.md) covers read-only access, pausing saves and using a recap.
@@ -110,7 +121,7 @@ The source build stores records in `data/grademy.sqlite`. Desktop clients can us
 
 ## Testing and compatibility
 
-Read the [verification notes](docs/verification.md) for the connected, prompt-only and notebook paths. To test locally, run `npm run test:learning` after installing dependencies. See [how to compare two tutors](evals/README.md) and [the full release checks](docs/hosting.md#verify-a-release).
+Read the [verification notes](docs/verification.md) for the connected, prompt-only and notebook paths. After installing dependencies run `npm run test:tutor` for the planner, placement, timetable, reminders and classroom tests. Run `npm run test:learning` for the teaching examples. See [how to compare two tutors](evals/README.md) and [the full release checks](docs/hosting.md#verify-a-release).
 
 ## Privacy and development
 

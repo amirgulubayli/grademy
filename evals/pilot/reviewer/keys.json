@@ -1,0 +1,83 @@
+[
+  {
+    "id": "numeric-a",
+    "lesson": {
+      "expected": 1,
+      "criterion": "Normalises both totals by the matching quantity, chooses the correct direction and explains the difference in the requested unit."
+    },
+    "recall": {
+      "expected": -2,
+      "criterion": "Normalises both totals by the matching quantity, chooses the correct direction and explains the difference in the requested unit."
+    },
+    "transfer": {
+      "expected": 1,
+      "criterion": "Normalises both totals by the matching quantity, chooses the correct direction and explains the difference in the requested unit."
+    }
+  },
+  {
+    "id": "numeric-b",
+    "lesson": {
+      "expected": -1,
+      "criterion": "Normalises both totals by the matching quantity, chooses the correct direction and explains the difference in the requested unit."
+    },
+    "recall": {
+      "expected": 2,
+      "criterion": "Normalises both totals by the matching quantity, chooses the correct direction and explains the difference in the requested unit."
+    },
+    "transfer": {
+      "expected": -1,
+      "criterion": "Normalises both totals by the matching quantity, chooses the correct direction and explains the difference in the requested unit."
+    }
+  },
+  {
+    "id": "numeric-c",
+    "lesson": {
+      "expected": 1,
+      "criterion": "Normalises both totals by the matching quantity, chooses the correct direction and explains the difference in the requested unit."
+    },
+    "recall": {
+      "expected": -2,
+      "criterion": "Normalises both totals by the matching quantity, chooses the correct direction and explains the difference in the requested unit."
+    },
+    "transfer": {
+      "expected": 1,
+      "criterion": "Normalises both totals by the matching quantity, chooses the correct direction and explains the difference in the requested unit."
+    }
+  },
+  {
+    "id": "written-a",
+    "lesson": {
+      "criterion": "Identifies free entry or later hours as a competing explanation for higher attendance. Distinguishes the observed outcome from a causal claim."
+    },
+    "recall": {
+      "criterion": "Explains why both the form and prices could affect bookings. Distinguishes the observed outcome from a causal claim."
+    },
+    "transfer": {
+      "criterion": "Considers both the seal and the storeroom. Proposes a comparison that separates the two changes."
+    }
+  },
+  {
+    "id": "written-b",
+    "lesson": {
+      "criterion": "Recognises opening hours and free printing as possible contributors to visits. Distinguishes the observed outcome from a causal claim."
+    },
+    "recall": {
+      "criterion": "Connects the sales change to two plausible explanations. Distinguishes the observed outcome from a causal claim."
+    },
+    "transfer": {
+      "criterion": "Considers drainage and weather. Proposes a comparison that separates the two changes."
+    }
+  },
+  {
+    "id": "written-c",
+    "lesson": {
+      "criterion": "Explains why both till capacity and table service could change the queue. Distinguishes the observed outcome from a causal claim."
+    },
+    "recall": {
+      "criterion": "Connects both publicity and performance availability to sales. Distinguishes the observed outcome from a causal claim."
+    },
+    "transfer": {
+      "criterion": "Considers both bench height and tool position. Proposes a comparison that separates the two changes."
+    }
+  }
+]

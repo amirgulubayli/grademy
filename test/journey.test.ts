@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
@@ -522,15 +522,9 @@ test(
   },
 )
 
-test('a real MCP transport carries a reviewed source, draft, week and scoped feedback across two connections', async (t) => {
-  const web = browser(),
-    stranger = browser()
-  await web.create()
-  t.after(() => web.remove().then(() => {}))
-  await stranger.create()
-  t.after(() => stranger.remove().then(() => {}))
-  const connect = async (account: ReturnType<typeof browser>, label: string) => {
-    const key = await account.request('/api/connections/key', { label, canWrite: true })
+function connectedTutor(t: TestContext) {
+  return async (account: ReturnType<typeof browser>, label: string, canWrite = true) => {
+    const key = await account.request('/api/connections/key', { label, canWrite })
     const client = await clientFor(String(key.key), label)
     t.after(() => client.close())
     return async <T = Record<string, unknown>>(
@@ -547,6 +541,16 @@ test('a real MCP transport carries a reviewed source, draft, week and scoped fee
       return result.structuredContent as T
     }
   }
+}
+
+test('a real MCP transport carries a reviewed source, draft, week and scoped feedback across two connections', async (t) => {
+  const web = browser(),
+    stranger = browser()
+  await web.create()
+  t.after(() => web.remove().then(() => {}))
+  await stranger.create()
+  t.after(() => stranger.remove().then(() => {}))
+  const connect = connectedTutor(t)
   const first = await connect(web, 'First tutor'),
     second = await connect(web, 'Another tutor'),
     other = await connect(stranger, 'Separate account')
@@ -670,4 +674,108 @@ test('a real MCP transport carries a reviewed source, draft, week and scoped fee
   assert.equal((await stranger.study()).subjects.length, 0)
   await stranger.request('/api/import', { backup, confirm: true })
   assert.ok((await stranger.study()).work.every((w) => w.kind === 'note' && w.keyOrigin === 'imported'))
+})
+
+test('G17 · two MCP clients share a placement checkpoint, an assessment and timed effort across the browser and D1 transport', async (t) => {
+  const web = browser()
+  await web.create()
+  t.after(() => web.remove().then(() => {}))
+  const connect = connectedTutor(t)
+  const author = await connect(web, 'Text-only client')
+  const second = await connect(web, 'Second client')
+  const reader = await connect(web, 'Read-only client', false)
+  const topic = 'Research design'
+  const { id: subjectId } = await author<{ id: string }>('save_course', {
+    operationId: op(),
+    name: 'Field methods',
+    topics: [topic, 'Sampling'],
+  })
+  const focus = { subjectId, topic, minutes: 5 }
+  const baseline = await web.study()
+  const direct = await reader<{ canSave: boolean; opening: { action: string } }>('get_study_context', {
+    ...focus,
+    start: 'direct',
+  })
+  assert.equal(direct.opening.action, 'teach')
+  assert.equal(direct.canSave, false)
+  const start = {
+    operationId: op(),
+    subjectId,
+    subjectVersion: 1,
+    version: 0,
+    action: 'start',
+    confirm: true,
+    session: { topic, route: 'survey', minutes: 15, limit: 4, scope: [topic, 'Sampling'] },
+  }
+  await reader('save_placement', start, true)
+  assert.equal((await web.study()).sync?.revision, baseline.sync?.revision)
+  const receipt = await author('save_placement', start)
+  assert.deepEqual(await second('save_placement', start), receipt)
+  const placement = await reader<{ move: { minutes: number } }>('get_placement', focus)
+  assert.equal(placement.move.minutes, 5)
+  const { id } = await author<{ id: string }>('issue_activity', {
+    subjectId,
+    topic,
+    operationId: op(),
+    placementVersion: 1,
+    mode: 'practice',
+    title: 'Field comparison',
+    prompt: 'How could we make the sites comparable?',
+    criterion: 'Identify one variable to control',
+  })
+  const saved = await author('save_checkpoint', {
+    operationId: op(),
+    id,
+    version: 1,
+    draft: 'Measure at the same time of day.',
+  })
+  const resumed = await second<{ pending: Work }>('get_study_context', { subjectId, topic })
+  assert.equal(resumed.pending.answer, 'Measure at the same time of day.')
+  assert.equal(resumed.pending.version, saved.version)
+  assert.equal((await web.study()).work.find((item) => item.id === id)?.firstAnswer, resumed.pending.answer)
+  // Future dates are explicit, so this test has no dependence on a school day or time of day.
+  const date = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
+  const change = {
+    rules: [{ kind: 'free', date: date(2), start: '16:00', end: '16:30', repeat: 'daily', until: date(5) }],
+    assessment: {
+      subjectId,
+      title: 'Field study',
+      type: 'exam',
+      topics: [topic, 'Sampling'],
+      minutes: 120,
+      dueDate: date(6),
+      dueTime: '09:00',
+      allowed: 'Closed book',
+      mockMinutes: 30,
+    },
+  }
+  const proposal = { version: 0, change }
+  const preview = await author('preview_academic_plan', proposal)
+  assert.equal(preview.canApply, true)
+  assert.equal((await web.study()).academic?.assessments.length, 0)
+  const approved = { ...proposal, operationId: op(), confirm: true, previewId: preview.previewId }
+  await second('apply_academic_plan', approved)
+  const data = await web.study()
+  const assessmentId = data.academic!.assessments[0].id
+  assert.equal(
+    data.academic?.blocks.reduce((sum, a) => sum + a.minutes, 0),
+    120,
+  )
+  assert.equal(data.effort?.entries.length, 0)
+  const plan = await reader('get_paper_plan', { subjectId, purpose: 'mock', assessmentId })
+  assert.equal(plan.minutes, 30)
+  assert.equal(plan.paperKind, 'original')
+  const report = { operationId: op(), version: 0, action: 'report', assessmentId, subjectId, minutes: 12 }
+  await reader('save_effort', report, true)
+  const logged = await author('save_effort', report)
+  assert.deepEqual(await second('save_effort', report), logged)
+  const after = await web.study()
+  assert.equal(after.academic?.assessments[0].remaining, 120)
+  assert.deepEqual(
+    after.effort?.entries.map((i) => i.minutes),
+    [12],
+  )
+  const { markdown } = await reader('get_study_brief', { subjectId })
+  assert.match(String(markdown), /Field methods/)
+  assert.doesNotMatch(String(markdown), /Bearer |sign-in key|private_key|session_token/i)
 })
