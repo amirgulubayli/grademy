@@ -28,18 +28,63 @@ const question = z
     z.strictObject({ ...common, kind: z.literal('written') }),
   ])
   .refine((q) => q.kind !== 'choice' || q.choices.includes(q.key), 'Key must match a choice')
-export const paperSchema = z.strictObject({
+const section = z.strictObject({
+  title: label,
+  count: z.int().min(1).max(30),
+  marks: z.int().min(1).max(900),
+  minutes: z.int().min(0).max(300),
+})
+export const paperBase = z.strictObject({
   operationId: label,
   subjectId: label,
   title: label,
   source: label,
   minutes: z.int().min(0).max(300).describe('Use zero for untimed practice'),
   notesAllowed: z.boolean(),
+  sourceId: z
+    .string()
+    .regex(/^[0-9a-f-]{32,36}$/)
+    .optional()
+    .describe('Approved source version for this paper, if available.'),
+  paperKind: z.enum(['original', 'provided', 'extract']).optional(),
+  sections: z.array(section).min(1).max(12).optional(),
   questions: z
     .array(question)
     .min(1)
-    .max(30)
+    .max(90)
     .refine((q) => distinct(q.map((i) => i.prompt)), 'Repeated question'),
+})
+export const paperSchema = paperBase.superRefine(({ sections, questions, minutes }, ctx) => {
+  if (!sections) {
+    if (questions.length > 30)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sections'],
+        message: 'Split papers over 30 questions into named sections.',
+      })
+    return
+  }
+  let offset = 0,
+    time = 0
+  if (!distinct(sections.map((s) => s.title)))
+    ctx.addIssue({ code: 'custom', path: ['sections'], message: 'Give each section a distinct name.' })
+  for (const [i, s] of sections.entries()) {
+    const rows = questions.slice(offset, offset + s.count)
+    if (rows.length !== s.count || rows.reduce((n, q) => n + q.marks, 0) !== s.marks)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sections', i],
+        message: 'The question count or mark total is wrong.',
+      })
+    time += s.minutes
+    offset += s.count
+  }
+  if (offset !== questions.length || time !== minutes)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['sections'],
+      message: 'Cover every question once and allocate exactly the full time.',
+    })
 })
 export type Blueprint = z.infer<typeof paperSchema>
 export type Question = Blueprint['questions'][number]
@@ -55,6 +100,16 @@ export type Summary = Omit<Blueprint, 'operationId' | 'questions'> & {
   marks: number
   count: number
   topics: string[]
+}
+export function paperSections(p: Pick<Summary, 'sections'>) {
+  let start = 0
+  return (
+    p.sections?.map((section) => {
+      const row = { ...section, start, end: start + section.count }
+      start = row.end
+      return row
+    }) ?? []
+  )
 }
 export type Paper = Summary &
   Draft & {

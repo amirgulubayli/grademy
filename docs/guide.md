@@ -12,6 +12,14 @@ Choose **Add my first subject** and enter a course name, such as Physics. Try Mo
 
 In Subjects, open **AI workspace prompt** for a course. Ask the assistant to use a project for that subject, with chats for lessons, practice and revision if useful. Some products only let you create those folders or chats yourself. The tutor can give you text to paste.
 
+### Study from today’s materials
+
+Say **“I just got back from class”**. The tutor can ask what you covered. A spoken recap, one clear page, a photo of a diagram or a reading list is enough to begin. Choose a short check, work through the difficult step or ask for an explanation directly. “Go” picks the recommendation. Ask for a new example if you remember an old answer.
+
+For a new syllabus, ask the tutor to check the publisher and edition. If the file is unreadable, send just the relevant passage. If dates disagree, choose the right one before saving. You can study privately while the outline is undecided. A source label describes where someone found the material. It does not independently validate the claim.
+
+To make a change yourself, open **Subjects → your subject → Update course**. Select an existing objective to rename it without losing earlier attempts. You can add a module, a confirmed assessment percentage, a prerequisite, a short source extract or an assignment. Select the earlier source when revising an edition. Choose **Preview changes**, then **Edit selection** or **Save approved changes**. Previous attempts keep their original references. A changed course or task requires a fresh preview.
+
 ## Connect an assistant
 
 Use the hosted MCP endpoint below or your own deployment. Add each assistant separately. Sign in to the same grademy account to share the study record.
@@ -73,19 +81,27 @@ For an assignment, open **Subjects → a subject → Add deadline**. Choose a to
 
 **Subjects → a subject → Export to calendar** appears after you add a target date or an open deadline. Download the all-day events as an iCalendar file and [import them once](https://support.google.com/calendar/answer/37118?hl=en). Reimporting may create duplicates. You can also choose **Copy for Gemini** if [Google Calendar is connected to Gemini](https://support.google.com/gemini/answer/15305236?hl=en). Neither route keeps an ongoing calendar connection in grademy.
 
+### Make time for due work
+
+Go to **Progress → Looking ahead → Plan my week**. Enter minutes remaining for each local day. Pin a task to reserve time. The planner fits work by deadline and puts a short recall check into a matching task where possible. It shows any time you still need. Adjust a pin if the deadline moves. A proposed block leaves your recorded minutes and the time remaining on a task unchanged.
+
+Defer a review to a date that suits you, dismiss it or restore it from **Dismissed reviews**. A new attempt can change the next review. A reminder makes no claim about your mark.
+
 ## Read the numbers
 
 Select a metric in Overview to change the chart. The dashed line shows the preceding period. Open **How these figures work** for daily figures and the split between timed, reported and estimated minutes. An open chat never counts as study by itself.
 
 **Study habits** compares active days across the selected period and the preceding period for active subjects. Saves for the same subject on one local day with gaps of up to 30 minutes form a session. The typical length is the median of at least three sessions where every item has a positive reported time. Paper timers and estimated minutes stay separate. **Coming up** counts open tasks due today through the following six days. Overdue work is listed separately. These figures come from saved work and may cover only recent records on a large account.
 
-Accuracy includes unaided answers checked against a built-in key. Assistant-supplied keys, learner-supplied keys and earlier keys with unknown origin are unverified. Hinted, self-marked, provisional or unknown-help responses are tracked separately. A key can be wrong. A high figure from a single question tells you little about a whole subject.
+Accuracy includes fresh unaided answers checked against a built-in key or a server-calculated result. The latter checks only the arithmetic. Assistant-supplied keys, learner-supplied keys and earlier keys with unknown origin are unverified. Hinted, self-marked, provisional or unknown-help responses are tracked separately. A key can be wrong. A high figure from a single question tells you little about a whole subject.
 
-Progress lets you choose a time budget and see up to four alternatives. Open a topic under **Subjects** for a suggestion specific to it. The outline distinguishes a starting point, a need for explanation, practice, unaided success, later recall and application in a new setting. These labels describe saved evidence for one topic. It uses deadlines, unfinished work, missed questions and gaps since recall. A successful spaced check can lengthen the next review interval. A missed check can bring it forward. Comparisons of teaching formats require repeated independent checks on later days. Turn them off or specify a preferred method in Teaching preferences.
+Progress lets you choose a time budget and see a recommendation and up to two alternatives. Open a topic under **Subjects** for a suggestion specific to it. The outline distinguishes a starting point, a need for explanation, practice, unaided success, later recall and application in a new setting. These labels describe saved evidence for one topic. It uses deadlines, unfinished work, missed questions and gaps since recall. A successful spaced check can lengthen the next review interval. A missed check can bring it forward. Comparisons of teaching formats require repeated independent checks on later days. Turn them off or specify a preferred method in Teaching preferences.
 
 ## Take a paper
 
 Choose **History → Papers → New paper**, then a subject, duration and permitted resources. Start with an original set or import a paper created by your assistant using the supplied JSON prompt. A connected assistant can also prepare one and send you a link.
+
+A paper can contain up to 90 distinct questions. Beyond 30 questions, use named sections with at most 30 each. Marks and planned minutes must add up. There is one timer for the entire attempt. Ask for an original mock when the tutor lacks a legitimate copy of a past paper. Check whether the tutor is using a provided paper, an extract or its own questions.
 
 Preview the topics before starting. The timed clock keeps running when you leave. Wait for **Saved** before switching tabs. The link reopens the current attempt. Only saved answers count at expiry. Objective items use the supplied keys. Written work and ambiguous numeric responses remain available for review. After submission, choose **Practise this mistake** to link another question to that item. An authorised chat can also read the released item and offer a new one. Exam-style questions are original practice material. No official exam papers are bundled.
 
@@ -99,14 +115,22 @@ Preview the topics before starting. The timed clock keeps running when you leave
 
 Friends see a frozen check count. Family members see live check counts for the chosen subject. The optional weekly view shows active days, completed checks, reported and estimated minutes from completed lessons and checks over seven UTC days, and the number of tasks due over the next seven days including today. Names of tasks, answers, private feedback, papers and other subjects stay out. Existing links keep their original access. To change the scope, stop sharing and send a new invitation. A parent can use **Family** to see subjects grouped by learner and **Updates** for the detail.
 
-Choose **Teacher or tutor** for one teaching workspace. In **Learners**, review an individually shared answer and suggest a next step. In **Classes** and **Assignments**, invite learners, set work and respond to submissions. An invitation for an individual answer does not enrol anyone in a class. Leaving a class removes its associated submissions and feedback. A role label gives no automatic access.
+Choose **Teacher or tutor** for one teaching workspace. In **Learners**, review an individually shared answer and suggest a next step. In **Classes** and **Assignments**, invite learners, set work and respond to submissions. Teachers can comment on a named criterion and request a revision of submitted work. This feedback stays within that class. An invitation for an individual answer does not enrol anyone in a class. Leaving a class removes its associated submissions and feedback. A role label gives no automatic access.
 
 ## Moving your record
 
 In **Account → Your data**, download a JSON backup. On the destination instance create an account, select that file, check the preview and confirm. The preview sends your selected file to the destination for validation. Repeated imports skip recognised records. Existing records are preserved. Imported attempts and submitted paper answers become unverified history notes. The transfer preserves your first working, hints you opened and links to other transferred attempts on the same topic. Active exam clocks, access grants, connections and passkeys do not move.
 
+The backup includes course outlines, approved source versions and the week’s availability. On an account without a saved week, current dates and valid pins on newly imported tasks can be restored. Review adjustments stay with the original attempts. Check the preview for skipped pins.
+
 An import accepts up to 2.8 MB and 500 entries, with a maximum of 100 subjects on the destination. A larger export may need to be split. For a full laptop restore, stop the server and protect a copy of its entire data directory.
 
+### Bring back one question from NotebookLM
+
+Use **Copy return prompt** in the learning guide. Give your usual tutor the question, your answer, any help and the relevant passage if needed. An original variation should be clearly labelled. To save manually, open **History → Sessions → Paste a recap**, select **Bring back a question and my attempt**, and enter the question and your answer separately. Choose the actual help you had. It stays unverified. A connected tutor can save this with approval instead. Use only one route for the same attempt.
+
 ## What has been tested
+
+See [the test results and boundaries](verification.md).
 
 The release suite exercises the web app in Chrome, two independent MCP SDK clients, a sandboxed MCP Apps widget, OAuth registration and consent, refresh, revocation, private sharing, learner and teacher flows and an extracted laptop build. It uses fictional accounts. This verifies the service and client protocol. Consumer app availability, native mode controls, browsing, installer permissions and widget display vary by provider. It does not establish learning outcomes or public directory approval.

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  notebookReturn,
   notebookFormats,
   notebookPrompt,
   notebookTransfer,
@@ -48,6 +49,8 @@ test('A plain tutor can teach without credentials or a server', () => {
   for (const host of ['ChatGPT', 'Claude', 'Gemini']) {
     const { prompt, portable } = setupFor(host, { ...hosted, promptOnly: true })
     assert.ok(portable)
+    assert.match(prompt, /Keep the answer, diagnosis and hints hidden/)
+    assert.match(prompt, /Only when I say “finish”/)
     assert.match(prompt, /summary I can copy.*next unanswered question/)
     assert.match(prompt, /exam-style questions or a full mock paper/)
     assert.doesNotMatch(prompt, /get_study_context|OAuth|MCP|https:/)
@@ -72,4 +75,14 @@ test('NotebookLM starts with an offline-capable guide and a separate format prom
   assert.match(notebookTransfer, /preview the exact guide and destination.+explicit approval.+create_source/)
   assert.match(notebookTransfer, /Never export the raw study brief/)
   assert.match(notebookTransfer, /Add sources manually/)
+})
+
+test('NotebookLM can bring a single question back without a connection or a verified mark', () => {
+  assert.match(notebookReturn, /one question.*answer and any help/)
+  assert.match(notebookReturn, /receipt.*editable recap/)
+  assert.match(notebookReturn, /Do not assume/)
+  for (const host of ['ChatGPT', 'Claude', 'Gemini'] as const) {
+    assert.match(setupFor(host, hosted).prompt, /voice or a short spoken recap/)
+    assert.match(setupFor(host, hosted).prompt, /issue_activity/)
+  }
 })

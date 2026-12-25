@@ -814,3 +814,11 @@ button.subject-row:hover {
     gap: 20px;
   }
 }
+
+.short-list {
+  max-height: 14rem;
+  overflow: auto;
+}
+.breakdown .work-prompt {
+  overflow-wrap: anywhere;
+}

@@ -1,12 +1,28 @@
+import { outlineSchema, materialSchema, newObjective, validateCourse } from './outline'
+import { activeTopics } from '../domain/course'
+import { taskNames } from '../domain/tutor'
 import { studyUpdate } from './sync'
 import { z } from 'zod'
 import { SIGNALS } from '../domain/types'
 import { plan } from '../domain/planner'
 import { topicKey } from '../domain/evidence'
-import { course, commitment, record, activity, subjectId } from './contracts'
+import {
+  course,
+  commitment,
+  record,
+  activity,
+  subjectId,
+  steps,
+  criteria,
+  evaluation,
+  calculation,
+  diagramState,
+} from './contracts'
 import { version, string } from './identity'
 import { ensure, id, json, type Context } from './http'
-import { listStudy } from './records'
+import { listStudy, readSchedule } from './records'
+import { scheduleSchema } from './schedule'
+import { weekDates, type Pin } from '../domain/week'
 import { paperEvidence } from './papers'
 
 const time = z.int().min(0).max(8640000000000000)
@@ -17,7 +33,9 @@ const subject = course.omit({ operationId: true }).extend({
   archived: z.boolean(),
   colour: course.shape.colour.unwrap(),
   goal: course.shape.goal.default(''),
-  topics: course.shape.topics.default([]),
+  topics: z.array(string(130)).max(500).default([]),
+  outline: outlineSchema.optional(),
+  materials: materialSchema.optional(),
   source: course.shape.source.default(''),
   deadline: course.shape.deadline.default(''),
 })
@@ -27,11 +45,28 @@ const item = record.omit({ operationId: true }).extend({
   id: z
     .string()
     .refine(
-      (s) => subjectId.safeParse(s.slice(0, 36)).success && /^(?:-[0-9]|-[12][0-9])?$/.test(s.slice(36)),
+      (s) => subjectId.safeParse(s.slice(0, 36)).success && /^(?:-[0-9]|-[1-8][0-9])?$/.test(s.slice(36)),
     ),
+  originalTopic: z.string().max(160).optional(),
+  details: z
+    .strictObject({
+      rehearsal: z.boolean().optional(),
+      steps: steps.optional(),
+      criteria: criteria.optional(),
+      evaluation: evaluation.optional(),
+      calculation: calculation.optional(),
+      originalVisual: diagramState.visual,
+      responses: diagramState.responses,
+      sourceId: z.string().max(64).optional(),
+      objectiveRef: z.string().max(64).optional(),
+      task: z.enum(taskNames).optional(),
+    })
+    .optional(),
   answer: z.string().max(5000),
   keyMatch: z.boolean().optional(),
-  keyOrigin: z.enum(['built-in', 'legacy', 'assistant', 'learner', 'imported', 'none']).optional(),
+  keyOrigin: z
+    .enum(['computed', 'built-in', 'legacy', 'assistant', 'learner', 'imported', 'none'])
+    .optional(),
   shownHint: z.string().max(600).optional(),
   firstAnswer: z.string().max(5000).default(''),
   firstHelp: z.enum(['assisted', 'independent', 'unknown']).optional(),
@@ -59,6 +94,7 @@ const item = record.omit({ operationId: true }).extend({
 const paper = item
   .extend({ kind: z.literal('paper'), paperId: subjectId, status: z.enum(['review', 'completed']) })
   .refine((p) => p.id.startsWith(p.paperId + '-'))
+const savedWeek = scheduleSchema.pick({ days: true, pins: true }).required()
 const backup = z.strictObject({
   format: z.literal('grademy-study/1'),
   exportedAt: time,
@@ -66,6 +102,7 @@ const backup = z.strictObject({
   commitments: z.array(deadline),
   work: z.array(item),
   papers: z.array(paper).default([]),
+  week: savedWeek.optional(),
   // Legacy downloads include both. Never apply either to the destination.
   profile: z.unknown().optional(),
   plan: z.unknown().optional(),
@@ -84,12 +121,13 @@ async function origins(ctx: Context, table: Table) {
 }
 
 async function download(ctx: Context) {
-  const [data, evidence, subjects, commitments, work] = await Promise.all([
+  const [data, evidence, subjects, commitments, work, schedule] = await Promise.all([
     listStudy(ctx, true),
     paperEvidence(ctx),
     origins(ctx, 'subjects'),
     origins(ctx, 'commitments'),
     origins(ctx, 'work'),
+    readSchedule(ctx),
   ])
   // Keep original references across moves so a round trip remains idempotent.
   const ref = (key: string) => subjects.get(key) ?? key
@@ -111,12 +149,26 @@ async function download(ctx: Context) {
       host: w.host === 'grademy' || w.host === 'Imported (unverified)' ? w.host : 'Assistant',
     })),
   }
+  const dates = weekDates(ctx.now, ctx.user.timezone)
+  const days = schedule.days.filter((d) => dates.includes(d.date))
+  const pins = schedule.pins
+    .filter((p) => dates.includes(p.date))
+    .map((p) => ({ ...p, commitmentId: commitments.get(p.commitmentId) ?? p.commitmentId }))
+  const adjustments = schedule.reviews.map((r) => ({ ...r, workId: work.get(r.workId) ?? r.workId }))
   return json({
+    ...(days.length && { week: { days, pins } }),
     format: 'grademy-study/1',
     exportedAt: ctx.now,
     ...study,
     papers,
-    plan: plan({ ...study, work: [...study.work, ...papers], now: ctx.now, profile: ctx.user }),
+    plan: plan({
+      ...study,
+      schedule: { ...schedule, days, pins, reviews: adjustments },
+      adaptive: ctx.options?.adaptive !== false,
+      work: [...study.work, ...papers],
+      now: ctx.now,
+      profile: ctx.user,
+    }),
   })
 }
 
@@ -154,6 +206,35 @@ async function known(ctx: Context, table: 'commitments' | 'work', ids: string[])
     if (row.origin) found.set(row.origin, row)
   }
   return found
+}
+
+// Time is transferable, evidence is not. Restore valid pins only for new tasks.
+// Never attach a reservation to a previously imported task which the learner may have edited.
+function restoreWeek(
+  week: z.infer<typeof savedWeek>,
+  dates: string[],
+  tasks: Map<string, { id: string; minutes: number; date: string }>,
+) {
+  const days = week.days.filter((d) => dates.includes(d.date))
+  const room = new Map(days.map((d) => [d.date, d.minutes]))
+  ensure(room.size === days.length, 400, 'This backup repeats a day of availability.')
+  const pins: Pin[] = []
+  for (const pin of week.pins) {
+    const task = tasks.get(pin.commitmentId)
+    const free = room.get(pin.date) ?? 0
+    if (
+      !task ||
+      pin.date > task.date ||
+      pin.minutes > free ||
+      pin.minutes > task.minutes ||
+      pins.some((p) => p.date === pin.date && p.commitmentId === task.id)
+    )
+      continue
+    pins.push({ ...pin, commitmentId: task.id })
+    room.set(pin.date, free - pin.minutes)
+    task.minutes -= pin.minutes
+  }
+  return { days, pins, reviews: [] }
 }
 
 export async function portabilityRoute(req: Request, ctx: Context): Promise<Response> {
@@ -223,13 +304,22 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
       names.add(name.toLowerCase())
       if (name !== s.name) renamed.push(name)
     }
+    const outline = s.outline?.length ? s.outline : s.topics.map(newObjective)
+    validateCourse(outline, s.materials ?? [])
+    ensure(
+      JSON.stringify(activeTopics(outline)) === JSON.stringify(s.topics),
+      400,
+      'The outline and active topics disagree.',
+    )
     subjects.push([
       key,
       s.id,
       name,
       s.goal,
       s.source,
-      JSON.stringify(s.topics),
+      JSON.stringify(s.topics.slice(0, 80)),
+      JSON.stringify(outline),
+      JSON.stringify(s.materials ?? []),
       s.colour,
       s.deadline,
       +s.archived,
@@ -238,12 +328,20 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
     ])
   }
   ensure(existing.results.length + subjects.length <= 100, 409, 'This import would exceed 100 subjects.')
+  const openTasks = new Map<string, { id: string; minutes: number; date: string }>()
+  const archived = new Set([
+    ...existing.results.filter((s) => s.archived).map((s) => s.id),
+    ...subjects.filter((row) => row[10]).map((row) => String(row[0])),
+  ])
   for (const c of data.commitments) {
     ensure(refs.has(c.subjectId), 400, 'Missing subject for a commitment.')
     if (dates.has(c.id)) continue
     dates.add(c.id)
+    const newId = id()
+    if (!c.done && !archived.has(refs.get(c.subjectId)!))
+      openTasks.set(c.id, { id: newId, minutes: c.minutes ?? 30, date: c.date })
     commitments.push([
-      id(),
+      newId,
       c.id,
       refs.get(c.subjectId),
       c.title,
@@ -305,14 +403,19 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
       Number(!!w.shownHint),
       w.purpose ?? 'practice',
       related,
+      w.details ? JSON.stringify(w.details) : null,
     ])
   }
+  const week =
+    data.week && !(await readSchedule(ctx)).version
+      ? restoreWeek(data.week, weekDates(ctx.now, ctx.user.timezone), openTasks)
+      : undefined
   if (input.confirm) {
     const statements = [
       ...inserts(
         ctx,
         'subjects',
-        'id,import_origin,name,goal,source,topics,colour,deadline,archived,created_at,updated_at',
+        'id,import_origin,name,goal,source,topics,outline,materials,colour,deadline,archived,created_at,updated_at',
         subjects,
       ),
       ...inserts(
@@ -324,15 +427,29 @@ export async function portabilityRoute(req: Request, ctx: Context): Promise<Resp
       ...inserts(
         ctx,
         'work',
-        'id,import_origin,subject_id,topic,title,kind,mode,host,created_at,updated_at,source,minutes,time_kind,help,status,marker,prompt,answer,feedback,choices,visual,next,key_origin,first_answer,correction,first_help,first_at,hint,hint_shown,purpose,related_id',
+        'id,import_origin,subject_id,topic,title,kind,mode,host,created_at,updated_at,source,minutes,time_kind,help,status,marker,prompt,answer,feedback,choices,visual,next,key_origin,first_answer,correction,first_help,first_at,hint,hint_shown,purpose,related_id,details',
         work,
       ),
     ]
+    // A competing edit aborts the whole batch instead of replacing an existing week.
+    if (week?.days.length)
+      statements.push(
+        ctx.db
+          .prepare('INSERT INTO study_schedule (owner,version,settings) VALUES (?,1,?)')
+          .bind(owner, JSON.stringify(week)),
+      )
     if (statements.length)
       await ctx.db.batch([...statements, studyUpdate(ctx, 'import', 'dashboard', 'import')])
   }
   return json({
     confirmed: input.confirm,
+    ...(data.week && {
+      week: {
+        days: week?.days.length ?? 0,
+        pins: week?.pins.length ?? 0,
+        ignored: data.week.pins.length - (week?.pins.length ?? 0),
+      },
+    }),
     subjects: subjects.length,
     commitments: commitments.length,
     notes: work.length,

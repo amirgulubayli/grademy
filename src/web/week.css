@@ -1,0 +1,43 @@
+.week-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.7rem, 1fr));
+  gap: 0.7rem;
+}
+.week-inputs input,
+.week-pin input,
+.week-pin select {
+  width: 100%;
+  min-width: 0;
+}
+.week-pin,
+.week-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(6rem, auto) 5.5rem auto;
+  align-items: end;
+  gap: 0.7rem;
+}
+.week-line {
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.week-pin label {
+  min-width: 0;
+}
+.week-review {
+  overflow-wrap: anywhere;
+}
+.week-review summary {
+  width: fit-content;
+  font-size: 0.86rem;
+  cursor: pointer;
+  margin-top: 0.4rem;
+}
+@media (max-width: 600px) {
+  .week-pin {
+    grid-template-columns: minmax(0, 1fr) 5rem auto;
+  }
+  .week-pin label:first-child {
+    grid-column: 1/-1;
+  }
+}

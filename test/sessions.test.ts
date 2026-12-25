@@ -3,7 +3,7 @@ import type { Profile } from '../src/domain/types'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Subject, Work, Commitment } from '../src/domain/types'
-import { sessions, studyBrief, calendarFile, calendarItems } from '../src/domain/sessions'
+import { handover, sessions, studyBrief, calendarFile, calendarItems } from '../src/domain/sessions'
 
 const base = Date.parse('2026-04-01T10:00:00Z')
 const subject: Subject = {
@@ -180,4 +180,35 @@ test('The private routine is scoped by course and objective with no inflated est
   assert.equal(studySummary({ ...input, work: input.work.slice(0, 3) }).medianReportedMinutes, null)
   assert.equal(studySummary({ ...input, work: [], topic: undefined, subjectId: undefined }).tasks.open, 5)
   assert.doesNotMatch(JSON.stringify(s), /private|Moments|Charges|Physics|desktop/i)
+})
+
+test('owner handover carries unanswered steps and visual state without identifiers, raw sources or background instructions', () => {
+  const w = record(0, {
+    kind: 'graph',
+    id: 'private-id',
+    status: 'open',
+    prompt: 'Which group changed?',
+    firstAnswer: 'first canary',
+    help: 'assisted',
+    shownHint: 'Compare with last month.',
+    source: 'private-source',
+    visual: {
+      kind: 'series',
+      axis: 'Group',
+      measure: 'Responses',
+      selected: 1,
+      points: [
+        { label: 'A', value: 5 },
+        { label: 'B', value: 8 },
+      ],
+    },
+    details: { steps: ['Count', 'Explain'], responses: ['Eight', ''], criteria: ['Explain the baseline'] },
+    next: 'Compare July. https://private.test/?id=12 gmy_abc123',
+  })
+  const copy = handover(w, 'Methods')
+  assert.match(copy, /Compare with last month/)
+  assert.match(copy, /Step 2.*Unanswered/)
+  assert.match(copy, /Responses/)
+  assert.match(copy, /assisted/)
+  assert.doesNotMatch(copy, /first canary|private-|private\.test|abc123/)
 })

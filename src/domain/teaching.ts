@@ -153,6 +153,11 @@ export function teach(
     if (report && !(item.kind === 'review' && report.signal === 'clearer')) return requests[report.signal]
     if (item.kind === 'review' && item.stage === 'practise')
       return ['retrieval', 'Revisit the lesson after a gap with a question you haven’t seen.']
+    if (last?.keyOrigin === 'computed' && last.correct === true)
+      return [
+        'self-explanation',
+        'Explain what the calculation establishes and what could change the conclusion.',
+      ]
     if (item.kind === 'new') return ['probe', 'Find your starting point with one short question.']
     if (item.kind === 'practice' && item.mode === 'teach-back' && !needsRepairLast)
       return ['self-explanation', 'See whether you can explain the key decision.']

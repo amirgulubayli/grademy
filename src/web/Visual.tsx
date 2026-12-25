@@ -155,10 +155,79 @@ function Slider({
   )
 }
 
+function Series({ item, move }: { item: Extract<Visual, { kind: 'series' }>; move: (v: Visual) => void }) {
+  const values = item.points.map((p) => p.value)
+  const low = Math.min(0, ...values),
+    high = Math.max(0, ...values)
+  const y = (n: number) => 140 - (124 * (n - low)) / (high - low || 1)
+  const x = (i: number) => 55 + (295 * i) / (values.length - 1)
+  const active = item.points[item.selected]
+  return (
+    <>
+      <strong>
+        {item.measure} by {item.axis}
+      </strong>
+      <svg
+        viewBox="0 0 370 168"
+        role="img"
+        aria-label={item.points.map((p) => p.label + ' ' + p.value).join(', ')}
+      >
+        <path className="vl-axis" d={'M55 16 V140 M55 ' + y(0) + ' H350'} />
+        <text x={49} y={21} textAnchor="end">
+          {fmt(high)}
+        </text>
+        <text x={49} y={141} textAnchor="end">
+          {fmt(low)}
+        </text>
+        <path
+          className="vl-normal"
+          d={item.points.map((p, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(p.value)).join(' ')}
+        />
+        {item.points.map((p, i) => (
+          <g key={i}>
+            <circle
+              cx={x(i)}
+              cy={y(p.value)}
+              r={i === item.selected ? 6 : 3}
+              fill={i === item.selected ? 'var(--coral)' : 'currentColor'}
+            />
+            {(values.length <= 10 || item.selected === i || !i || i === values.length - 1) && (
+              <text x={x(i)} y={161} textAnchor="middle">
+                {i + 1}
+              </text>
+            )}
+          </g>
+        ))}
+      </svg>
+      <figcaption aria-live="polite">
+        {item.selected + 1} · {active.label} · {active.value} {item.measure}
+      </figcaption>
+      <Slider
+        label="Selected point"
+        value={item.selected + 1}
+        min={1}
+        max={values.length}
+        step={1}
+        change={(n) => move({ ...item, selected: n - 1 })}
+      />
+      <details>
+        <summary>View data</summary>
+        <ol>
+          {item.points.map((p) => (
+            <li key={p.label}>
+              {p.label} · {p.value}
+            </li>
+          ))}
+        </ol>
+      </details>
+    </>
+  )
+}
+
 export function VisualLab({ visual, onChange }: Props) {
   const [start, setStart] = useState(visual)
   const [current, setCurrent] = useState(visual)
-  const [step, setStep] = useState(1)
+  const step = current.kind === 'curve' ? (current.step ?? 1) : 1
   // A parent can echo our edits back as props. Keep the initial snapshot for reset.
   const [previous, setPrevious] = useState(visual)
   if (JSON.stringify(previous) !== JSON.stringify(visual)) {
@@ -166,7 +235,6 @@ export function VisualLab({ visual, onChange }: Props) {
     if (JSON.stringify(visual) !== JSON.stringify(current)) {
       setStart(visual)
       setCurrent(visual)
-      setStep(1)
     }
   }
   function update(next: Visual) {
@@ -178,7 +246,9 @@ export function VisualLab({ visual, onChange }: Props) {
   const extent = start.kind === 'curve' ? Math.max(3, Math.abs(start.x)) : 3
   return (
     <figure className="visual-lab">
-      {current.kind === 'lever' ? (
+      {current.kind === 'series' ? (
+        <Series item={current} move={update} />
+      ) : current.kind === 'lever' ? (
         <>
           <LeverPlot {...current} maxDistance={maxDistance} maxForce={maxForce} />
           <Slider
@@ -220,7 +290,14 @@ export function VisualLab({ visual, onChange }: Props) {
             step={0.1}
             change={(x) => update({ ...current, x })}
           />
-          <Slider label="Step from P to Q" value={step} min={0.1} max={1} step={0.1} change={setStep} />
+          <Slider
+            label="Step from P to Q"
+            value={step}
+            min={0.1}
+            max={1}
+            step={0.1}
+            change={(step) => update({ ...current, step })}
+          />
         </>
       )}
       <div>
@@ -228,7 +305,6 @@ export function VisualLab({ visual, onChange }: Props) {
         <button
           type="button"
           onClick={() => {
-            setStep(1)
             update(start)
           }}
         >

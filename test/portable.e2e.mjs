@@ -21,13 +21,15 @@ test('An extracted laptop build keeps the same study record after a restart with
       await end
     }
   }
-  async function start() {
+  async function start(adaptive = true) {
     child = spawn(process.execPath, ['start.mjs'], {
       windowsHide: true,
       cwd: directory,
       stdio: 'inherit',
       env: {
         ...process.env,
+        GRADEMY_CATALOGUE: 'off',
+        GRADEMY_ADAPTIVE: adaptive ? 'on' : 'off',
         GRADEMY_DATABASE: join(directory, 'sample.sqlite'),
         GRADEMY_ORIGIN: origin,
         PORT: String(port),
@@ -64,13 +66,74 @@ test('An extracted laptop build keeps the same study record after a restart with
     assert.equal((await api('/api/health')).oauth, false)
     const home = await (await fetch(origin + '/app')).text()
     assert.ok(home.includes('/assets/'))
-    const { key } = await api('/api/auth/create', { name: 'Alex Sample', adult: true })
-    await api('/api/study/save_course', { name: 'Geography', operationId: crypto.randomUUID() })
-    await stop()
-    cookie = ''
-    await start()
-    await api('/api/auth/key', { key })
-    assert.equal((await api('/api/workspace')).subjects[0].name, 'Geography')
+    const { key } = await api('/api/auth/create', { name: 'Alex Sample', adult: true, timezone: 'UTC' })
+    const { id, version } = await api('/api/study/save_course', {
+      name: 'Geography',
+      topics: ['Measuring change'],
+      operationId: crypto.randomUUID(),
+    })
+    const topic = 'Compare two transects'
+    const original = (await api('/api/workspace')).subjects[0].outline[0]
+    const date = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10)
+    const proposal = {
+      subjectId: id,
+      version,
+      objectives: [{ id: original.id, label: topic }],
+      sources: [
+        {
+          title: 'Field notes',
+          origin: 'material',
+          location: 'Row 5',
+          excerpt: 'The starting markers differ.',
+          topics: [topic],
+        },
+      ],
+      tasks: [{ title: 'Evaluate the method', minutes: 25, date, topic }],
+    }
+    const { preview } = await api('/api/course/preview', { proposal })
+    const change = { operationId: crypto.randomUUID(), confirm: true, preview, proposal }
+    const receipt = await api('/api/course/apply', change)
+    const state = await api('/api/workspace')
+    const sourceId = state.subjects[0].materials[0].id
+    const { id: workId } = await api('/api/study/record_study', {
+      subjectId: id,
+      topic: 'Measuring change',
+      sourceId,
+      operationId: crypto.randomUUID(),
+      mode: 'practice',
+      kind: 'check',
+      title: 'Fair comparisons',
+      prompt: 'Can we compare these sections?',
+      answer: 'The markers describe different places.',
+      help: 'independent',
+    })
+    const pin = { date, minutes: 10, commitmentId: state.commitments[0].id }
+    await api('/api/schedule', {
+      version: 0,
+      confirm: true,
+      operationId: crypto.randomUUID(),
+      days: [{ date, minutes: 15 }],
+      pins: [pin],
+    })
+    for (const enabled of [false, true]) {
+      await stop()
+      cookie = ''
+      await start(enabled)
+      await api('/api/auth/key', { key })
+      assert.deepEqual(await api('/api/course/apply', change), receipt)
+      const reopened = await api('/api/workspace')
+      assert.equal(reopened.subjects[0].name, 'Geography')
+      assert.equal(reopened.subjects[0].outline[0].id, original.id)
+      assert.equal(reopened.subjects[0].materials[0].excerpt, 'The starting markers differ.')
+      assert.deepEqual(reopened.schedule.pins, [pin])
+      assert.equal(reopened.commitments.length, 1)
+      assert.equal(reopened.work.length, 1)
+      assert.equal(reopened.work[0].id, workId)
+      assert.equal(reopened.work[0].topic, topic)
+      assert.equal(reopened.work[0].details.sourceId, sourceId)
+      assert.equal(reopened.work[0].correct, null)
+      assert.equal(reopened.plan.reviews.length, enabled ? 1 : 0)
+    }
     await api('/api/auth/delete', { confirm: 'DELETE' })
   } finally {
     await stop()

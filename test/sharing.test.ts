@@ -26,7 +26,7 @@ async function setup() {
       db,
       origin,
       now,
-      user: { id: user, role: 'teacher' } as Profile,
+      user: { id: user, name: user === 'a' ? 'Alice' : 'Teacher', role: 'teacher' } as Profile,
     })
     assert.equal(response.headers.get('cache-control'), 'no-store')
     return (await response.json()) as T
@@ -138,10 +138,23 @@ test('class isolation, deliberate submissions, reviewed revisions, withdrawal an
   await assert.rejects(send('c', submit), ApiError)
   await send('b', submit)
   await assert.rejects(send('b', submit), ApiError)
-  const review = { action: 'feedback', id: (await view('a')).submissions[0].id, text: 'Try again' }
+  const review = {
+    action: 'feedback',
+    id: (await view('a')).submissions[0].id,
+    text: 'Try again',
+    criterion: 'Use the correct angle',
+    decision: 'revise',
+  }
   await assert.rejects(send('d', review), ApiError)
   await send('a', review)
   assert.equal((await view('b')).submissions[0].feedback, 'Try again')
+  assert.deepEqual((await view('b')).submissions[0].assessment, {
+    criterion: 'Use the correct angle',
+    decision: 'revise',
+    reviewer: 'Alice',
+    at: 1,
+  })
+  await assert.rejects(send('a', review), ApiError)
   await send('b', { ...submit, revision: 2, answer: '90' })
   assert.equal((await view('a')).submissions.length, 2)
   assert.deepEqual((await view('c')).submissions, [])

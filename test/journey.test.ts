@@ -521,3 +521,153 @@ test(
     assert.equal((await redeem(last)).status, 410)
   },
 )
+
+test('a real MCP transport carries a reviewed source, draft, week and scoped feedback across two connections', async (t) => {
+  const web = browser(),
+    stranger = browser()
+  await web.create()
+  t.after(() => web.remove().then(() => {}))
+  await stranger.create()
+  t.after(() => stranger.remove().then(() => {}))
+  const connect = async (account: ReturnType<typeof browser>, label: string) => {
+    const key = await account.request('/api/connections/key', { label, canWrite: true })
+    const client = await clientFor(String(key.key), label)
+    t.after(() => client.close())
+    return async <T = Record<string, unknown>>(
+      name: string,
+      input: Record<string, unknown>,
+      denied = false,
+    ) => {
+      const result = await client.callTool({ name, arguments: input })
+      assert.equal(
+        Boolean(result.isError),
+        denied,
+        name + (result.isError ? ' ' + JSON.stringify(result.content).slice(0, 200) : ''),
+      )
+      return result.structuredContent as T
+    }
+  }
+  const first = await connect(web, 'First tutor'),
+    second = await connect(web, 'Another tutor'),
+    other = await connect(stranger, 'Separate account')
+  const topic = 'Compare audiences'
+  const course = await first<{ id: string }>('save_course', {
+    operationId: op(),
+    name: 'Service design',
+    topics: [topic],
+  })
+  const subjectId = course.id
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/London' }).format(new Date())
+  const proposal = {
+    subjectId,
+    version: 1,
+    objectives: [{ label: topic, weight: 40, module: 'Experiments' }],
+    sources: [
+      {
+        origin: 'material',
+        title: 'Design studio',
+        location: 'Slide 6',
+        topics: [topic],
+        excerpt: 'Only returning visitors saw B.',
+      },
+    ],
+    tasks: [{ title: 'Write a critique', date, minutes: 40, topic }],
+  }
+  const review = await first('preview_course_update', { proposal })
+  assert.equal((await web.study()).commitments.length, 0)
+  const approved = { confirm: true, operationId: op(), proposal, preview: review.preview }
+  const receipt = await first('apply_course_update', approved)
+  assert.deepEqual(await second('apply_course_update', approved), receipt)
+  const current = await web.study()
+  assert.equal(current.commitments.length, 1)
+  const sourceId = current.subjects[0].materials![0].id
+  await other('read_course_section', { subjectId, sourceId }, true)
+  const page = await second('read_course_section', { subjectId, sourceId })
+  assert.match(JSON.stringify(page), /returning visitors/)
+  assert.doesNotMatch(JSON.stringify(await second('get_study_brief', { subjectId })), /returning visitors/)
+  const edit = {
+    operationId: op(),
+    version: 0,
+    confirm: true,
+    days: [{ date, minutes: 15 }],
+    pins: [{ commitmentId: current.commitments[0].id, date, minutes: 15 }],
+  }
+  const week = await first('save_week_plan', edit)
+  assert.deepEqual(await first('save_week_plan', edit), week)
+  assert.equal((await second('get_week_plan', {})).unscheduled, 25)
+  assert.doesNotMatch(JSON.stringify(await other('get_week_plan', {})), /critique/)
+  const focus = { subjectId, topic }
+  const lesson = await second('get_lesson_plan', { ...focus, task: 'critique', material: 'readable' })
+  assert.equal(lesson.task, 'critique')
+  const issued = await first<{ id: string }>('issue_activity', {
+    ...focus,
+    sourceId,
+    title: 'Compare groups',
+    prompt: 'Should we switch to B?',
+    mode: 'practice',
+    task: 'critique',
+    criteria: ['Identify the mismatch'],
+    operationId: op(),
+  })
+  const ref = { id: issued.id }
+  const checkpoint = await first('save_checkpoint', {
+    ...ref,
+    version: 1,
+    operationId: op(),
+    draft: 'The groups differ.',
+  })
+  await other('get_work', ref, true)
+  const resumed = await second<{ pending: Work }>('get_study_context', focus)
+  assert.equal(resumed.pending.answer, 'The groups differ.')
+  assert.equal(resumed.pending.details?.sourceId, sourceId)
+  const response = await second('submit_attempt', {
+    ...ref,
+    version: checkpoint.version,
+    operationId: op(),
+    answer: 'Returning visitors differ from new visitors.',
+    help: 'independent',
+  })
+  await first('propose_assessment', {
+    ...ref,
+    version: response.version,
+    operationId: op(),
+    correct: null,
+    feedback: 'Check the alternative.',
+    evaluation: [
+      { criterion: 'Identify the mismatch', result: 'met', evidence: 'Distinguishes returning visitors.' },
+    ],
+  })
+  const after = await web.study()
+  assert.equal(after.work[0].firstAnswer, 'The groups differ.')
+  assert.equal(after.work[0].correct, null)
+  assert.equal(after.plan.reviews.length, 1)
+  const check = await first<{ id: string }>('issue_calculation', {
+    ...focus,
+    title: 'Compare totals',
+    mode: 'practice',
+    operationId: op(),
+    calculation: {
+      operation: 'difference',
+      rows: [
+        { label: 'A', value: 20 },
+        { label: 'B', value: 30 },
+      ],
+    },
+  })
+  const scored = await second('submit_attempt', {
+    id: check.id,
+    version: 1,
+    operationId: op(),
+    answer: '10',
+    help: 'independent',
+  })
+  assert.equal(scored.verified, true)
+  assert.equal(scored.independent, true)
+  const backup = await web.request('/api/export')
+  assert.match(JSON.stringify(backup), /Design studio/)
+  assert.doesNotMatch(JSON.stringify(backup), /answer_key|token_hash|recovery_hash/)
+  await stranger.request('/api/import', { backup, confirm: false })
+  assert.equal((await stranger.study()).subjects.length, 0)
+  await stranger.request('/api/import', { backup, confirm: true })
+  assert.ok((await stranger.study()).work.every((w) => w.kind === 'note' && w.keyOrigin === 'imported'))
+})

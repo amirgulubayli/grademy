@@ -58,7 +58,10 @@ export async function api<T = unknown>(
       response.status,
       value?.error || 'That change could not be saved. Please try again.',
     )
-  if (method === 'POST' && /^\/api\/(study\/|profile$|papers|import$|sharing$)/.test(path)) {
+  if (
+    method === 'POST' &&
+    /^\/api\/(schedule$|course\/apply|study\/|profile$|papers|import$|sharing$)/.test(path)
+  ) {
     const input = data as { action?: string; confirm?: boolean } | undefined
     if (
       (path !== '/api/import' || input?.confirm) &&

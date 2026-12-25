@@ -1,3 +1,6 @@
+import { calculationItem } from './calculations'
+import { byName, canonicalTopic } from '../domain/course'
+import { flatEdit, newObjective, validateCourse } from './outline'
 import { studyUpdate } from './sync'
 import { ensure, id, ApiError, type Context } from './http'
 import { digest } from './identity'
@@ -19,6 +22,7 @@ type Receipt = {
   hint?: string
   status?: string
   keyOrigin?: Work['keyOrigin']
+  independent?: boolean
   verified?: boolean
   keyMatch?: boolean
 }
@@ -106,16 +110,24 @@ async function prepareChange(
         403,
         'Manage archived courses from Subjects.',
       )
+      ensure(
+        !p.topics || current.topics.length <= 80,
+        409,
+        'Use a reviewed course update to change a large outline.',
+      )
+      const outline = p.topics ? flatEdit(current.outline ?? [], p.topics) : (current.outline ?? [])
+      validateCourse(outline, current.materials ?? [])
       return build(
         db
           .prepare(
-            'UPDATE subjects SET name=?,goal=?,source=?,topics=?,colour=?,deadline=?,archived=?,updated_at=?,version=version+1 WHERE owner=? AND id=? AND version=?',
+            'UPDATE subjects SET name=?,goal=?,source=?,topics=?,outline=?,colour=?,deadline=?,archived=?,updated_at=?,version=version+1 WHERE owner=? AND id=? AND version=?',
           )
           .bind(
             p.name ?? current.name,
             p.goal ?? current.goal,
             p.source ?? current.source,
-            JSON.stringify(p.topics ?? current.topics),
+            JSON.stringify((p.topics ?? current.topics).slice(0, 80)),
+            JSON.stringify(outline),
             p.colour ?? current.colour,
             p.deadline ?? current.deadline,
             Number(p.archived ?? current.archived),
@@ -137,7 +149,7 @@ async function prepareChange(
     return build(
       db
         .prepare(
-          'INSERT INTO subjects (id,owner,name,goal,source,topics,colour,deadline,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+          'INSERT INTO subjects (id,owner,name,goal,source,topics,outline,colour,deadline,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
         )
         .bind(
           key,
@@ -146,6 +158,7 @@ async function prepareChange(
           p.goal ?? '',
           p.source ?? '',
           JSON.stringify(p.topics ?? []),
+          JSON.stringify((p.topics ?? []).map(newObjective)),
           p.colour ?? count % 7,
           p.deadline ?? '',
           now,
@@ -160,7 +173,9 @@ async function prepareChange(
     ensure(Boolean(p.id) === Boolean(p.version), 400, 'To edit a deadline, include its current version.')
     const subject = await getSubject(ctx, p.subjectId)
     ensure(!subject.archived, 409, 'Restore this subject first.')
-    const topic = p.topic ? subject.topics.find((t) => topicKey(t) === topicKey(p.topic!)) : p.topic
+    const topic = p.topic
+      ? subject.topics.find((t) => topicKey(t) === topicKey(canonicalTopic(subject, p.topic!)))
+      : p.topic
     ensure(!p.topic || topic, 400, 'Choose an existing topic for this assignment.')
     if (p.id)
       return build(
@@ -203,15 +218,23 @@ async function prepareChange(
       1,
     )
   }
-  if (action === 'issue_activity' || action === 'record_study' || action === 'start_practice') {
+  if (
+    action === 'issue_activity' ||
+    action === 'issue_calculation' ||
+    action === 'record_study' ||
+    action === 'start_practice'
+  ) {
     const detail = await newWork(ctx, action, body, actor)
     return build(
       db
         .prepare(
           `INSERT INTO work
       (id,owner,subject_id,topic,title,kind,mode,host,created_at,updated_at,source,minutes,time_kind,help,status,
-       correct,marker,prompt,answer,feedback,choices,visual,next,answer_key,explanation,hint,key_origin,purpose,related_id,teaching_method)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+       correct,marker,prompt,answer,feedback,choices,visual,next,answer_key,explanation,hint,key_origin,purpose,related_id,teaching_method,details)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,
+        CASE WHEN ? IN ('computed','built-in') AND EXISTS(
+          SELECT 1 FROM work WHERE owner=? AND subject_id=? AND prompt=? AND kind IN ('lesson','check','graph'))
+        THEN json_set(COALESCE(?, '{}'),'$.rehearsal',json('true')) ELSE ? END)`,
         )
         .bind(
           detail.id,
@@ -244,6 +267,12 @@ async function prepareChange(
           detail.purpose ?? 'practice',
           detail.relatedId ?? null,
           detail.teachingMethod ?? null,
+          detail.keyOrigin ?? 'none',
+          owner,
+          detail.subjectId,
+          detail.prompt,
+          detail.details ? JSON.stringify(detail.details) : null,
+          detail.details ? JSON.stringify(detail.details) : null,
         ),
       detail.id,
       1,
@@ -253,11 +282,12 @@ async function prepareChange(
   const { id: key, version } = body as { id: string; version: number }
   const old = await db
     .prepare(
-      'SELECT status,version,answer_key,explanation,hint,help,answer,choices,next,visual,marker,kind,key_origin,first_answer,first_help,first_at,reflection FROM work WHERE id=? AND owner=?',
+      'SELECT status,version,answer_key,explanation,hint,help,answer,choices,next,visual,marker,kind,key_origin,first_answer,first_help,first_at,reflection,details FROM work WHERE id=? AND owner=?',
     )
     .bind(key, owner)
     .first<{
       status: Work['status']
+      details: string | null
       reflection: string | null
       kind: Work['kind']
       key_origin: NonNullable<Work['keyOrigin']>
@@ -277,6 +307,7 @@ async function prepareChange(
     }>()
   ensure(old, 404, 'Activity not found.')
   ensure(old.version === version, 409, conflict)
+  const details: NonNullable<Work['details']> = old.details ? JSON.parse(old.details) : {}
   const where = ' WHERE owner=? AND id=? AND version=?'
   if (action === 'reflect_on_work') {
     ensure(
@@ -342,10 +373,21 @@ async function prepareChange(
       'Only unmarked written attempts can receive a review.',
     )
     const p = studySchemas.propose_assessment.parse(body)
+    if (p.evaluation || (details.criteria && actor.client === 'mcp')) {
+      const results = p.evaluation ?? []
+      ensure(
+        details.criteria &&
+          results.length === details.criteria.length &&
+          details.criteria.every((c) => results.some((r) => r.criterion === c)),
+        400,
+        'Review each named criterion exactly once.',
+      )
+      details.evaluation = results
+    }
     return build(
       db
         .prepare(
-          "UPDATE work SET correct=?,marker=?,feedback=?,next=?,status='completed',updated_at=?,version=version+1" +
+          "UPDATE work SET correct=?,marker=?,feedback=?,next=?,details=?,status='completed',updated_at=?,version=version+1" +
             where,
         )
         .bind(
@@ -353,6 +395,7 @@ async function prepareChange(
           actor.client === 'web' ? 'self' : 'model',
           p.feedback,
           p.next,
+          JSON.stringify(details),
           now,
           owner,
           key,
@@ -371,34 +414,46 @@ async function prepareChange(
     if (old.answer.trim()) return [old.answer, old.help, now] as const
     return draft.trim() ? ([draft, help, now] as const) : (['', 'unknown', null] as const)
   }
-  const firstFields = 'first_answer=?,first_help=?,first_at=?,'
+  const progress = body as { responses?: string[]; visual?: Work['visual'] }
+  if (progress.responses) {
+    ensure(
+      details.steps && details.steps.length === progress.responses.length,
+      400,
+      'Supply one response per step, using empty text for an unfinished part.',
+    )
+    details.responses = progress.responses
+  }
+  const visual = progress.visual
+  if (visual) {
+    ensure(old.visual, 400, 'This activity has no diagram.')
+    const before = JSON.parse(old.visual) as NonNullable<Work['visual']>
+    ensure(before.kind === visual.kind, 400, 'Diagram type changed.')
+    if (old.answer_key)
+      ensure(JSON.stringify(visual) === old.visual, 400, 'Keep the original diagram for a checked question.')
+    if (visual.kind === 'series')
+      ensure(
+        JSON.stringify({ ...visual, selected: 0 }) === JSON.stringify({ ...before, selected: 0 }),
+        400,
+        'Only the highlighted point can change.',
+      )
+    details.originalVisual ??= before
+  }
+  const stepDraft = progress.responses?.filter(Boolean).join('\n') ?? ''
+  const state = [JSON.stringify(details), visual ? JSON.stringify(visual) : old.visual] as const
+  const firstFields = 'details=?,visual=?,first_answer=?,first_help=?,first_at=?,'
   if (action === 'save_checkpoint') {
     const p = studySchemas.save_checkpoint.parse(body)
-    if (p.visual) {
-      ensure(old.visual, 400, 'This activity has no diagram.')
-      const before = JSON.parse(old.visual)
-      ensure(p.visual.kind === before.kind, 400, 'Diagram type changed.')
-      if (old.answer_key)
-        ensure(
-          JSON.stringify(p.visual) === old.visual,
-          400,
-          'Keep the original diagram for a checked question.',
-        )
-    }
     return build(
       db
         .prepare(
-          'UPDATE work SET ' +
-            firstFields +
-            'answer=?,help=?,next=?,visual=?,version=version+1,updated_at=?' +
-            where,
+          'UPDATE work SET ' + firstFields + 'answer=?,help=?,next=?,version=version+1,updated_at=?' + where,
         )
         .bind(
-          ...snapshot(p.draft ?? '', p.assisted ? 'assisted' : old.help),
+          ...state,
+          ...snapshot(p.draft || stepDraft, p.assisted ? 'assisted' : old.help),
           p.draft ?? old.answer,
           p.assisted ? 'assisted' : old.help,
           p.next ?? old.next,
-          p.visual ? JSON.stringify(p.visual) : old.visual,
           now,
           owner,
           key,
@@ -424,7 +479,8 @@ async function prepareChange(
             where,
         )
         .bind(
-          ...snapshot(draft, input.assisted ? 'assisted' : old.help),
+          ...state,
+          ...snapshot(draft || stepDraft, input.assisted ? 'assisted' : old.help),
           draft,
           hint,
           now,
@@ -448,7 +504,7 @@ async function prepareChange(
   const correct = old.answer_key ? matchesKey(p.answer, old.answer_key, !!old.choices) : null
   const help = old.help === 'assisted' ? 'assisted' : p.help
   const status = correct === null ? 'review' : 'completed'
-  const verified = correct !== null && old.key_origin === 'built-in'
+  const verified = correct !== null && (old.key_origin === 'built-in' || old.key_origin === 'computed')
   const feedback =
     correct === null
       ? old.answer_key
@@ -470,7 +526,8 @@ async function prepareChange(
           where,
       )
       .bind(
-        ...snapshot(p.answer, help),
+        ...state,
+        ...snapshot(stepDraft || p.answer, help),
         p.answer,
         help,
         p.minutes,
@@ -492,6 +549,7 @@ async function prepareChange(
       feedback,
       status,
       keyOrigin: old.key_origin,
+      independent: verified && help === 'independent' && !details.rehearsal,
       verified,
     },
   )
@@ -499,15 +557,69 @@ async function prepareChange(
 
 type NewWork = Work & { solution?: string; explanation?: string; hint?: string }
 type Activity = z.infer<typeof studySchemas.issue_activity>
+// The availability probe and issuance use the same seed and filter. Never return a key from a probe.
+export async function quickCheck(
+  ctx: Context,
+  request: z.infer<typeof studySchemas.start_practice>,
+  savedSubject?: import('../domain/types').Subject,
+  savedPrevious?: Work,
+) {
+  if (ctx.options?.catalogue === false) return null
+  const subject = savedSubject ?? (await getSubject(ctx, request.subjectId))
+  const previous = savedPrevious ?? (request.relatedId ? await getWork(ctx, request.relatedId) : undefined)
+  if (
+    subject.archived ||
+    (previous &&
+      (previous.status === 'open' ||
+        previous.subjectId !== subject.id ||
+        (request.topic && topicKey(previous.topic) !== topicKey(request.topic))))
+  )
+    return null
+  const topic = request.topic || previous?.topic || ''
+  const seed = [...request.operationId].reduce((i, c) => (i * 31 + c.charCodeAt(0)) & 65535, 0)
+  const recent = (
+    await ctx.db
+      .prepare(
+        "SELECT topic,prompt FROM work WHERE owner=? AND subject_id=? AND kind IN ('check','graph','lesson') ORDER BY updated_at DESC LIMIT 120",
+      )
+      .bind(ctx.user.id, subject.id)
+      .all<{ topic: string; prompt: string }>()
+  ).results
+  const seen = new Set(recent.map(itemKey))
+  if (previous) seen.add(itemKey(previous))
+  const transfer = request.purpose === 'transfer'
+  let generated: ReturnType<typeof makePractice> = null
+  for (let i = 0; i < 24; i++) {
+    const candidate = makePractice(subject, topic, seed + i, transfer)
+    if (!candidate) break
+    if (previous && topicKey(candidate.topic) !== topicKey(previous.topic)) continue
+    if (seen.has(itemKey(candidate))) continue
+    if (transfer && previous && familyKey(previous) === familyKey(candidate)) continue
+    generated = candidate
+    break
+  }
+
+  return generated
+}
+
 async function newWork(
   ctx: Context,
-  action: 'record_study' | 'issue_activity' | 'start_practice',
+  action: 'record_study' | 'issue_activity' | 'issue_calculation' | 'start_practice',
   body: unknown,
   actor: Agent,
 ): Promise<NewWork> {
   const subject = await getSubject(ctx, (body as { subjectId: string }).subjectId)
   ensure(!subject.archived, 409, 'Restore this subject before adding more work.')
-  const link = body as { relatedId?: string; purpose?: Work['purpose']; topic?: string }
+  const link = body as {
+    relatedId?: string
+    purpose?: Work['purpose']
+    topic?: string
+    sourceId?: string
+    task?: import('../domain/tutor').Task
+  }
+  const ref = link.sourceId ? subject.materials?.find((r) => r.id === link.sourceId) : undefined
+  ensure(!link.sourceId || ref, 400, 'Choose an approved source version in this subject.')
+  const reference = ref ? [ref.title, ref.edition, ref.location].filter(Boolean).join(' · ') : ''
   const previous = link.relatedId ? await getWork(ctx, link.relatedId) : undefined
   if (previous) {
     ensure(
@@ -516,12 +628,19 @@ async function newWork(
       'Choose a completed item from this subject.',
     )
     ensure(
-      !link.topic || topicKey(previous.topic) === topicKey(link.topic),
+      !link.topic || topicKey(previous.topic) === topicKey(canonicalTopic(subject, link.topic)),
       409,
       'Continue on the same topic or start a separate activity.',
     )
   }
+  const objective = byName(subject, link.topic || previous?.topic || '')
+  ensure(
+    !ref?.links.length || (objective && ref.links.includes(objective.id)),
+    409,
+    'This source version is linked to a different objective.',
+  )
   const base = {
+    details: { objectiveRef: objective?.id, sourceId: ref?.id, task: link.task },
     id: id(),
     relatedId: previous?.id,
     purpose: link.purpose ?? ('practice' as const),
@@ -538,12 +657,12 @@ async function newWork(
     ensure(!assessed || !!p.answer, 400, 'Include the answer being reviewed.')
     return {
       ...base,
-      topic: p.topic,
+      topic: objective?.label ?? p.topic,
       title: p.title,
       kind: p.kind,
       teachingMethod: p.teachingMethod,
       mode: p.mode,
-      source: p.source || subject.source,
+      source: reference || p.source || subject.source,
       minutes: p.minutes,
       timeKind: p.timeKind,
       help: p.help,
@@ -558,31 +677,14 @@ async function newWork(
     }
   }
   let p: Activity
-  if (action === 'start_practice') {
+  let calculation: import('../domain/types').Calculation | undefined
+  if (action === 'issue_calculation') {
+    const { calculation: data, ...input } = studySchemas.issue_calculation.parse(body)
+    calculation = data
+    p = { ...input, ...calculationItem(data) }
+  } else if (action === 'start_practice') {
     const request = studySchemas.start_practice.parse(body)
-    const topic = request.topic || previous?.topic || ''
-    const seed = crypto.getRandomValues(new Uint16Array(1))[0]
-    const recent = (
-      await ctx.db
-        .prepare(
-          "SELECT topic,prompt FROM work WHERE owner=? AND subject_id=? AND kind IN ('check','graph','lesson') ORDER BY updated_at DESC LIMIT 120",
-        )
-        .bind(ctx.user.id, subject.id)
-        .all<{ topic: string; prompt: string }>()
-    ).results
-    const seen = new Set(recent.map(itemKey))
-    if (previous) seen.add(itemKey(previous))
-    const transfer = request.purpose === 'transfer'
-    let generated: ReturnType<typeof makePractice> = null
-    for (let i = 0; i < 24; i++) {
-      const candidate = makePractice(subject, topic, seed + i, transfer)
-      if (!candidate) break
-      if (previous && topicKey(candidate.topic) !== topicKey(previous.topic)) continue
-      if (seen.has(itemKey(candidate))) continue
-      if (transfer && previous && familyKey(previous) === familyKey(candidate)) continue
-      generated = candidate
-      break
-    }
+    const generated = await quickCheck(ctx, request, subject, previous)
     ensure(
       generated,
       422,
@@ -595,6 +697,11 @@ async function newWork(
       source: 'grademy original practice',
     })
   } else p = studySchemas.issue_activity.parse(body)
+  ensure(
+    !p.criteria || (!p.solution && new Set(p.criteria.map(normalise)).size === p.criteria.length),
+    400,
+    'Use distinct criteria on a written item without an answer key.',
+  )
   if (p.choices) {
     ensure(
       new Set(p.choices.map(normalise)).size === p.choices.length,
@@ -605,11 +712,12 @@ async function newWork(
   }
   return {
     ...base,
-    topic: p.topic,
+    details: { ...base.details, calculation, steps: p.steps, criteria: p.criteria },
+    topic: objective?.label ?? p.topic,
     title: p.title,
     kind: p.visual ? 'graph' : 'check',
     mode: p.mode,
-    source: p.source || subject.source,
+    source: reference || p.source || subject.source,
     minutes: 0,
     timeKind: 'reported',
     help: 'unknown',
@@ -621,13 +729,15 @@ async function newWork(
     feedback: '',
     choices: p.choices,
     visual: p.visual,
-    keyOrigin: !p.solution
-      ? 'none'
-      : action === 'start_practice'
-        ? 'built-in'
-        : actor.client === 'web'
-          ? 'learner'
-          : 'assistant',
+    keyOrigin: calculation
+      ? 'computed'
+      : !p.solution
+        ? 'none'
+        : action === 'start_practice'
+          ? 'built-in'
+          : actor.client === 'web'
+            ? 'learner'
+            : 'assistant',
     solution: p.solution,
     hint: p.hint,
     explanation: p.explanation,

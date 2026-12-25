@@ -10,6 +10,12 @@ Run `npm run test:learning` after `npm ci`. The [synthetic journeys](../test/evi
 
 Run the [release checks](../docs/hosting.md#verify-a-release) for authentication, cross-client continuity, editable handovers, paper isolation, backup and recovery. A mark awarded from a supplied key, loss of a draft, another learner's record, an unreleased solution or a duplicate save blocks a release.
 
+### Seven courses outside the example catalogue
+
+[The fixed cases](unseen.json) cover basket making, Spanish, wayfinding, festival arithmetic, a historical source essay, research recruitment and a mock exam. Each entry has a source, task, draft, answer, criterion and new variation. Give the host only the source, subject, objective and time budget. Keep the remaining fields for the reviewer. The fixtures are public, fictional and independent of the local catalogue. They are public regression cases.
+
+[The two-client test](../test/universal.test.ts) exercises every case with local examples disabled, using a real SDK transport and isolated in-memory database. It checks the selected recipe, first draft, submitted answer, replay safety, provenance, review and linked follow-up. It supplies the question itself. A model’s ability to write or teach the material requires the separate comparison below. [Read the observations](../docs/verification.md).
+
 ## Run a fair comparison
 
 1. Use three conditions. Compare ordinary chat, the [teaching brief](../skills/grademy/SKILL.md) alone, and that brief with a connected record. Keep the host, model, time budget and available teaching tools fixed. Start with separate chats. Rotate condition order across matched topics and keep the scoring notes away from the tutor.

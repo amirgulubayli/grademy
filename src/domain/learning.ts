@@ -39,7 +39,7 @@ const reasons: Record<LearningStage, string> = {
   applied: 'You applied this in a different setting. Explain why it works or move on.',
 }
 
-export function learningState(history: Work[], day: (time: number) => number) {
+export function learningState(history: Work[], day: (time: number) => number, adaptive = true) {
   const seen = new Set<string>()
   const families = new Set<string>()
   const checks: Work[] = []
@@ -50,11 +50,14 @@ export function learningState(history: Work[], day: (time: number) => number) {
   let repeatedItem = false
   let delayed = false
   let lastExposure = 0
+  let checkAgainAt = 0
+  const attempts = new Map<string, number>()
   for (const w of history) {
     if (w.kind === 'lesson') {
       if (stage === 'diagnose') stage = 'practise'
       // A worked question shown in a lesson has already been seen, even
       // when the learner never submitted an answer to that example.
+      attempts.set(w.id, w.updatedAt)
       seen.add(itemKey(w))
       families.add(familyKey(w))
       lastExposure = w.updatedAt
@@ -69,7 +72,25 @@ export function learningState(history: Work[], day: (time: number) => number) {
     const family = familyKey(w)
     const newContext = !families.has(family)
     families.add(family)
-    if (!eligible(w)) {
+    const linked = w.relatedId ? attempts.get(w.relatedId) : undefined
+    attempts.set(w.id, w.updatedAt)
+    // A valid calculation says nothing by itself about an essay or its underlying claim.
+    if (!eligible(w) || w.keyOrigin === 'computed') {
+      if (
+        adaptive &&
+        w.answer.trim() &&
+        !w.correction &&
+        w.keyOrigin !== 'legacy' &&
+        w.keyOrigin !== 'imported'
+      ) {
+        // A host can call the first question “recall”. Only an actual later,
+        // fresh attempt can consume the reminder. Immediate retries move it
+        // past the new exposure instead of cancelling tomorrow's review.
+        const followUp = w.purpose === 'recall' || w.purpose === 'transfer' || linked !== undefined
+        if (followUp && !repeatedItem && sinceExposure >= dayMs && (checkAgainAt > 0 || linked !== undefined))
+          checkAgainAt = 0
+        else if (!repeatedItem || checkAgainAt) checkAgainAt = w.updatedAt + dayMs
+      }
       if (stage === 'diagnose') stage = 'practise'
       continue
     }
@@ -121,27 +142,46 @@ export function learningState(history: Work[], day: (time: number) => number) {
       recent.updatedAt <= lesson.updatedAt ||
       (recent.createdAt >= lesson.updatedAt && recent.createdAt - lesson.updatedAt < 3_600_000))
   )
+  // An attempt is a reason to revisit. Only a checked result justifies longer intervals.
+  // Consume a linked follow-up once, even when another host reports it as ordinary practice.
+  const attemptReview = !!(!key && !lessonReview && checkAgainAt && !recent?.correction)
+  const pendingReview = lessonReview || attemptReview
   const reviewReadyAt = lastPass
     ? Math.max(lastPass.updatedAt + interval * dayMs, lastExposure + dayMs)
-    : lessonReview
-      ? lastExposure + dayMs
+    : pendingReview
+      ? attemptReview
+        ? checkAgainAt
+        : lastExposure + dayMs
       : 0
   const reviewDay = lastPass
     ? Math.max(day(lastPass.updatedAt) + interval, day(lastPass.updatedAt + interval * dayMs))
     : key
       ? day(key.updatedAt)
-      : lessonReview
+      : pendingReview
         ? day(reviewReadyAt)
         : Infinity
   const reason =
     recent?.help === 'assisted'
       ? 'Your last attempt used help. Try a different question unaided.'
-      : recent && !eligible(recent)
-        ? 'The latest result still needs an independent check.'
-        : repeatedItem && recent?.correct
-          ? 'You have seen that exact question. Try a different one.'
-          : reasons[stage]
-  return { stage, reason, reviewDay, reviewReadyAt, key, checks, recent, repeatedItem, lessonReview }
+      : recent?.keyOrigin === 'computed'
+        ? 'Arithmetic checked separately. Explain the decision or interpretation.'
+        : recent && !eligible(recent)
+          ? 'The latest result still needs an independent check.'
+          : repeatedItem && recent?.correct
+            ? 'You have seen that exact question. Try a different one.'
+            : reasons[stage]
+  return {
+    stage,
+    reason,
+    reviewDay,
+    reviewReadyAt,
+    key,
+    checks,
+    recent,
+    repeatedItem,
+    lessonReview,
+    attemptReview,
+  }
 }
 
 // Associate one later independent question with one lesson. Immediate
@@ -179,7 +219,7 @@ export function lessonOutcomes(history: Work[]): LessonOutcome[] {
       end = Math.max(end, w.updatedAt)
       continue
     }
-    if (w.createdAt - end >= dayMs && fresh && eligible(w)) {
+    if (w.createdAt - end >= dayMs && fresh && eligible(w) && w.keyOrigin !== 'computed') {
       outcomes.push({
         mode: lesson.mode,
         method: lesson.teachingMethod,

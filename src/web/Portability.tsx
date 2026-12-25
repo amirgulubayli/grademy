@@ -8,6 +8,7 @@ type Report = {
   notes: number
   skipped: number
   renamed: string[]
+  week?: { days: number; pins: number; ignored: number }
   confirmed: boolean
 }
 
@@ -62,8 +63,8 @@ export function Portability({ workspace, refresh }: { workspace: Workspace; refr
     <section className="stack divided">
       <h3>Move your study record</h3>
       <p>
-        Save subjects, commitments, study work, next steps and submitted paper answers. Keep this file
-        private. It excludes active papers, account details and sharing permissions.
+        Save subjects, commitments, this week’s availability, study work, next steps and submitted paper
+        answers. Keep this file private. It excludes active papers, account details and sharing permissions.
       </p>
       <div className="row">
         <button type="button" className="textlink" disabled={busy} onClick={() => run(download)}>
@@ -100,12 +101,21 @@ export function Portability({ workspace, refresh }: { workspace: Workspace; refr
             {report.subjects} subjects, {report.commitments} commitments, {report.notes} notes.{' '}
             {report.skipped} duplicates skipped.
           </span>
+          {report.week && (
+            <p>
+              {report.week.days
+                ? report.week.days + ' days of availability and ' + report.week.pins + ' pins on new tasks.'
+                : 'Your existing week stays as it is.'}{' '}
+              {report.week.ignored > 0 && report.week.ignored + ' unavailable pins skipped.'} Review choices
+              stay with the original evidence.
+            </p>
+          )}
           {!!report.renamed.length && (
             <span>Separate subjects with new names include {report.renamed.join(', ')}.</span>
           )}
           {!report.confirmed && (
             <div className="row">
-              {!!(report.subjects + report.commitments + report.notes) && (
+              {!!(report.subjects + report.commitments + report.notes + (report.week?.days ?? 0)) && (
                 <button type="button" className="solid" disabled={busy} onClick={() => run(confirm)}>
                   Confirm import
                 </button>

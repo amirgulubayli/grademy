@@ -203,7 +203,8 @@ test('a plausible but wrong supplied key earns no credit, even when its source c
   assert.equal(pending.status, 'review')
   const result = await workspace(a)
   assert.equal(aggregate(result.work).independent, 0)
-  assert.deepEqual(result.plan.reviews, [])
+  assert.equal(result.plan.reviews.length, 1)
+  assert.equal(result.plan.objectives[0].stage, 'practise')
 })
 
 test('the first working survives revision, help, subsequent clients, export and an unverified import', async () => {
@@ -285,7 +286,7 @@ test('a hint can preserve unsaved working and a blank checkpoint never consumes 
   assert.equal(final.correct, true)
   assert.equal(final.help, 'assisted')
   assert.equal(eligible(final), false)
-  assert.equal((await workspace(a)).plan.reviews.length, 0)
+  assert.equal((await workspace(a)).plan.reviews.length, 1)
 })
 
 test('a learner can withdraw a disputed built-in mark without changing time or creating another session', async () => {
@@ -435,7 +436,7 @@ test('every built-in topic can progress from a hint through fresh recall to a di
       assert.equal(progress.objectives.length, 1)
       assert.equal(progress.objectives[0].stage, stage, name + ' · ' + topic + ' · ' + step)
       assert.equal(progress.objectives[0].evidenceId, id)
-      if (step === 0) assert.deepEqual(progress.reviews, [])
+      if (step === 0) assert.equal(progress.reviews.length, 1)
       previous = id
     }
   }

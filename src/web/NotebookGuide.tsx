@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
-import { notebookFormats, notebookPrompt, type NotebookFormat } from '../domain/notebook'
+import { notebookReturn, notebookFormats, notebookPrompt, type NotebookFormat } from '../domain/notebook'
 import { Copy, homes } from './ui'
 
 export function PromptControls({
@@ -94,6 +94,14 @@ export function NotebookSteps({ onCopied }: { onCopied?: () => void }) {
         </a>{' '}
         and add the guide as a source. In Studio, customise your chosen format with the second prompt.
       </p>
+      <details className="breakdown">
+        <summary>Bring a question back</summary>
+        <p>
+          Copy one question and your attempt into your tutor chat. Use this prompt to check it together. You
+          can also paste a recap in History → Sessions.
+        </p>
+        <Copy label="Copy return prompt" value={notebookReturn} variant="textlink" />
+      </details>
     </>
   )
 }

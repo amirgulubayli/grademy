@@ -1,3 +1,4 @@
+import { paperSections } from '../domain/papers'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Flag, Plus } from 'lucide-react'
 import type { Workspace } from '../domain/types'
@@ -106,12 +107,23 @@ function Library({ workspace, refresh, paperId }: Props) {
             </p>
             <h2>{paper.title}</h2>
             <p>
+              {paper.paperKind === 'provided'
+                ? 'Supplied paper · '
+                : paper.paperKind === 'extract'
+                  ? 'Extract · '
+                  : 'Original practice · '}
               {paper.source} · {paper.count} questions · {paper.marks} marks
             </p>
             {paper.started === null ? (
               <>
                 <h3>Topics</h3>
                 <p>{paper.topics.join(' · ')}</p>
+                {paperSections(paper).map((s) => (
+                  <p key={s.title}>
+                    {s.title} · Q{s.start + 1}–{s.end} · {s.marks} marks
+                    {s.minutes ? ' · ' + s.minutes + ' min' : ''}
+                  </p>
+                ))}
                 <p>
                   Self-directed practice. Starting freezes the conditions. A timer keeps running if you leave.
                   Only saved answers count when time runs out.
@@ -184,7 +196,7 @@ function Create({
   const [message, say] = useState('')
   const last = useRef({ content: '', operationId: '' })
   if (!subjects.length) return <p>Add a subject in Subjects before preparing a paper.</p>
-  const prompt = `Create an original ${+minutes ? minutes + ' minute' : 'untimed'} ${notesAllowed ? 'open' : 'closed'} book paper for ${subjects.find((s) => s.id === subjectId)?.name}. Ask for scope if needed. Return only plain JSON with title, source (label as AI-generated), questions (array of 1–30). Each item must have topic, prompt, marks (integer 1–30), explanation (worked solution or review criteria), kind ("choice", "number" or "written"). For choice add choices (2–6 distinct strings) and key (exact correct choice text). For number add key (exact decimal string, units specified in prompt). For written add no extra fields. Check keys and avoid duplicate questions. Keep all prompts self-contained, no markup or extra fields.`
+  const prompt = `Create an original ${+minutes ? minutes + ' minute' : 'untimed'} ${notesAllowed ? 'open' : 'closed'} book paper for ${subjects.find((s) => s.id === subjectId)?.name}. Ask for scope if needed. Return only plain JSON with title, source (label as AI-generated), questions (array of 1–90). Set paperKind to original. For more than 30 questions include sections, each with a distinct title, count (1–30), marks and minutes. Cover all questions in order. Check marks and total time. Each item must have topic, prompt, marks (integer 1–30), explanation (worked solution or review criteria), kind ("choice", "number" or "written"). For choice add choices (2–6 distinct strings) and key (exact correct choice text). For number add key (exact decimal string, units specified in prompt). For written add no extra fields. Check keys and avoid duplicate questions. Keep all prompts self-contained, no markup or extra fields.`
   async function create() {
     setBusy(true)
     say('')
@@ -362,6 +374,8 @@ function Runner({ initial, back, update }: { initial: Paper; back: () => void; u
   }, [closed, busy, error, dirty, expired, draft, saved, checkedExpiry])
   const i = draft.current
   const q = saved.questions[i]
+  const sections = paperSections(saved)
+  const activeSection = sections.find((s) => s.start <= i && s.end > i)
   const answer = (value: string) =>
     set({ ...draft, answers: draft.answers.map((a, n) => (i === n ? value : a)) })
   const blank = draft.answers.filter((a) => !a.trim()).length
@@ -416,23 +430,42 @@ function Runner({ initial, back, update }: { initial: Paper; back: () => void; u
         </>
       )}
       <fieldset disabled={expired || submitting}>
-        <div className="gp-nav">
-          {saved.questions.map((_, n) => (
-            <button
-              key={n}
-              aria-current={i === n ? 'step' : undefined}
-              aria-label={
-                'Question ' +
-                (n + 1) +
-                (draft.flags[n] ? ', flagged' : '') +
-                (draft.answers[n].trim() ? ', answered' : ', blank')
-              }
-              onClick={() => set({ ...draft, current: n })}
+        {activeSection && (
+          <label>
+            Section
+            <select
+              aria-label="Paper section"
+              value={activeSection.start}
+              onChange={(e) => set({ ...draft, current: Number(e.target.value) })}
             >
-              {n + 1}
-              {draft.flags[n] ? ' ⚑' : draft.answers[n].trim() ? ' ✓' : ''}
-            </button>
-          ))}
+              {sections.map((s) => (
+                <option value={s.start} key={s.title}>
+                  {s.title} · {s.marks} marks{s.minutes ? ' · ' + s.minutes + ' min' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <div className="gp-nav">
+          {saved.questions.map(
+            (_, n) =>
+              (!activeSection || (n >= activeSection.start && n < activeSection.end)) && (
+                <button
+                  key={n}
+                  aria-current={i === n ? 'step' : undefined}
+                  aria-label={
+                    'Question ' +
+                    (n + 1) +
+                    (draft.flags[n] ? ', flagged' : '') +
+                    (draft.answers[n].trim() ? ', answered' : ', blank')
+                  }
+                  onClick={() => set({ ...draft, current: n })}
+                >
+                  {n + 1}
+                  {draft.flags[n] ? ' ⚑' : draft.answers[n].trim() ? ' ✓' : ''}
+                </button>
+              ),
+          )}
         </div>
         <div className="gp-line">
           <strong>
@@ -540,7 +573,7 @@ function Review({ paper: p }: { paper: Paper }) {
         return (
           <article key={i}>
             <strong>
-              {i + 1}. {q.topic} ·{' '}
+              {p.sections && paperSections(p).find((s) => s.start === i)?.title} {i + 1}. {q.topic} ·{' '}
               {r.correct === null
                 ? 'Awaiting review'
                 : trusted

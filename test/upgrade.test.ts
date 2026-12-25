@@ -29,6 +29,12 @@ test('upgrading a populated 0.1.3 schema keeps work intact and assigns no retroa
       "INSERT INTO shares(id,owner,scope,claim_until,expires,subject,snapshot) VALUES('f','a','family',10,20,'s','old')",
     )
     db.exec(read('0008_study_sync.sql'))
+    db.exec(read('0009_courses.sql'))
+    const outline = JSON.parse(String(db.prepare("SELECT outline FROM subjects WHERE id='s'").get()?.outline))
+    assert.equal(outline.length, 1)
+    assert.match(outline[0].id, /^[0-9a-f]{32}$/)
+    assert.deepEqual(outline[0], { id: outline[0].id, label: 'Area', module: '', requires: [], aliases: [] })
+    db.exec("INSERT INTO study_schedule(owner) VALUES('a')")
     assert.equal(db.prepare("SELECT weekly FROM shares WHERE id='f'").get()?.weekly, 0)
     db.exec("INSERT INTO study_updates VALUES('a',1,100,'assistant','save_course')")
     db.exec('COMMIT')
@@ -53,6 +59,7 @@ test('upgrading a populated 0.1.3 schema keeps work intact and assigns no retroa
     assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok')
     db.exec("DELETE FROM users WHERE id='a'")
     for (const table of [
+      'study_schedule',
       'study_updates',
       'shares',
       'connection_status',

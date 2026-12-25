@@ -4,6 +4,8 @@
 
 **Documentation review · 22 December 2026.** These notes describe provider capabilities. The [study guide](guide.md) distinguishes live protocol tests from consumer app availability. Recheck each listing, account type, country, age and device on release. Publish the last verified date alongside each supported experience.
 
+See [the current verification notes](verification.md) for the specific routes exercised with fictional study records.
+
 ## A portable baseline
 
 1. **Text only.** Paste the teaching instructions. Use a compact, learner-reviewed handover at the end. No live sync, no credentials.

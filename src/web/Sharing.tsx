@@ -264,7 +264,19 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCoun
               </strong>
               <p className="sh-text">{r.answer}</p>
               {r.feedback ? (
-                <p className="sh-text">Teacher feedback · {r.feedback}</p>
+                <>
+                  <p className="sh-text">Teacher feedback · {r.feedback}</p>
+                  {r.assessment && (
+                    <p className="sh-text">
+                      {r.assessment.reviewer} · {r.assessment.criterion} ·{' '}
+                      {r.assessment.decision === 'met'
+                        ? 'Demonstrated'
+                        : r.assessment.decision === 'revise'
+                          ? 'Revise'
+                          : 'Needs evidence'}
+                    </p>
+                  )}
+                </>
               ) : membership ? (
                 <p>Awaiting review</p>
               ) : (
@@ -273,6 +285,25 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId, pendingCoun
                     Feedback for {r.name}
                     <textarea name="text" maxLength={8000} required />
                   </label>
+                  <details className="breakdown">
+                    <summary>Review a criterion</summary>
+                    <label>
+                      Criterion
+                      <input
+                        name="criterion"
+                        maxLength={180}
+                        placeholder="e.g. Supports the claim with evidence"
+                      />
+                    </label>
+                    <label>
+                      Judgement
+                      <select name="decision" defaultValue="unclear">
+                        <option value="unclear">Needs evidence</option>
+                        <option value="met">Demonstrated</option>
+                        <option value="revise">Revise</option>
+                      </select>
+                    </label>
+                  </details>
                   <button>Publish feedback</button>
                 </form>
               )}

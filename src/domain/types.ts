@@ -30,7 +30,7 @@ export type Teaching = {
 }
 export type Role = 'student' | 'parent' | 'tutor' | 'teacher'
 export type Help = 'independent' | 'assisted' | 'unknown'
-export type KeyOrigin = 'built-in' | 'assistant' | 'learner' | 'legacy' | 'imported' | 'none'
+export type KeyOrigin = 'computed' | 'built-in' | 'assistant' | 'learner' | 'legacy' | 'imported' | 'none'
 export type Purpose = 'practice' | 'recall' | 'transfer'
 export type LearningStage = 'diagnose' | 'explain' | 'practise' | 'independent' | 'remembered' | 'applied'
 export type Profile = {
@@ -50,7 +50,55 @@ export type Profile = {
   }
   version: number
 }
+export type CourseObjective = {
+  id: string
+  label: string
+  module: string
+  weight?: number
+  aliases: string[]
+  requires: string[]
+  retired?: boolean
+}
+export type CourseSource = {
+  id: string
+  title: string
+  edition: string
+  location: string
+  url: string
+  excerpt: string
+  origin: 'reported' | 'material' | 'publication' | 'inference'
+  issuer: string
+  observedAt: string
+  revision: number
+  replaces?: string
+  links: string[]
+}
+export type Calculation = {
+  operation: 'sum' | 'difference' | 'ratio' | 'mean' | 'percent-change'
+  rows: { label: string; value: number }[]
+  unit: string
+}
+export type CriterionResult = {
+  criterion: string
+  result: 'met' | 'revise' | 'unclear'
+  evidence: string
+  next?: string
+}
+export type WorkDetails = {
+  rehearsal?: boolean
+  calculation?: Calculation
+  criteria?: string[]
+  evaluation?: CriterionResult[]
+  steps?: string[]
+  responses?: string[]
+  originalVisual?: Visual
+  sourceId?: string
+  objectiveRef?: string
+  task?: import('./tutor').Task
+}
 export type Subject = {
+  outline?: CourseObjective[]
+  materials?: CourseSource[]
   id: string
   name: string
   goal: string
@@ -74,6 +122,8 @@ export type Commitment = {
   version: number
 }
 export type Work = {
+  details?: WorkDetails
+  originalTopic?: string
   id: string
   subjectId: string
   topic: string
@@ -114,9 +164,18 @@ export type Work = {
   next?: string
 }
 export type Visual =
-  | { kind: 'curve'; a: number; b: number; c: number; x: number }
+  | {
+      kind: 'series'
+      axis: string
+      measure: string
+      points: { label: string; value: number }[]
+      selected: number
+    }
+  | { kind: 'curve'; step?: number; a: number; b: number; c: number; x: number }
   | { kind: 'lever'; force: number; distance: number; angle: number }
 export type PlanInput = {
+  schedule?: import('./week').Schedule
+  adaptive?: boolean
   now: number
   profile: Profile
   subjects: Subject[]
@@ -158,9 +217,19 @@ export type Plan = {
     evidenceId?: string
   }[]
   insights: { title: string; detail: string; subjectId?: string }[]
-  reviews: { subjectId: string; topic: string; date: string; reason: string }[]
+  reviews: {
+    workId?: string
+    readyAt?: number
+    deferred?: boolean
+    subjectId: string
+    topic: string
+    date: string
+    reason: string
+  }[]
 }
 export type Workspace = {
+  schedule?: import('./week').Schedule
+  adaptive?: boolean
   sync?: import('./sync').SyncStatus
   profile: Profile
   subjects: Subject[]

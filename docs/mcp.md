@@ -42,17 +42,34 @@ One pass is active per learner for up to ten minutes. Redeeming it consumes it a
 | Request | Calls |
 | --- | --- |
 | Start or resume | `get_study_context` returns current subjects, deadlines, the most recent save, a recommendation and any pending step. Pass `subjectId` to narrow the scope, and optionally `topic` and `minutes`. An active paper has a separate return link. |
+| Choose an original task | `get_lesson_plan` accepts a known focus or provisional `objective`, plus `task`, `material` and `voice` |
 | Inspect a course or choose practice | `get_course`, `get_next_action` |
 | Find a question and retrieve the exact draft | `find_work`, `get_work` |
 | Prepare a notebook source | `get_study_brief` takes one `subjectId` and returns reviewable Markdown. It does not send anything to Google. |
 | Save a confirmed course or deadline | `save_course`, `save_commitment` |
-| Begin a built-in or custom question | `start_practice`, `issue_activity` |
+| Examine the outline and selected materials | `read_course_section` pages through objectives and source versions. Include `sourceId` to read one agreed passage. |
+| Review a change to a course | `preview_course_update`, then `apply_course_update` after approval |
+| Plan and reserve time | `get_week_plan`, then `save_week_plan` on confirmation |
+| Check a worked example without awarding credit | `check_worked_example` accepts one calculation or two count and total pairs |
+| Begin an original activity | `issue_activity` or `issue_calculation`. Use `start_practice` only for an available local example. |
 | Save a draft, get help or finish | `save_checkpoint`, `request_hint`, `submit_attempt` |
 | Record feedback or a lesson | `propose_assessment`, `record_study` with optional `teachingMethod` for lessons |
 | Remember volunteered learner feedback | `reflect_on_work` with `id`, `version`, `operationId`, `signal` and optional `step` |
 | Prepare a timed or untimed paper | `prepare_paper` returns a link to History. The timer starts when the learner starts the paper. |
 
 Use one new `operationId` for each change and reuse it only when retrying the same change. Refresh an item before editing a stale version. The [connected tutor reference](../skills/grademy/references/connected.md) explains the handover and the [automated journey](../test/journey.test.ts) exercises different clients.
+
+### Course updates
+
+On a first visit use `save_course` for the agreed name and optional starting topics. With `get_course`, check `moreTopics` before treating the first 80 labels as the whole course. In `read_course_section`, use `nextOffset` and `nextSourceOffset` independently until each is null. Each page returns up to 40 rows of either type. An outline can hold 500 objectives and 240 source versions, subject to the encoded size limit.
+
+Send `preview_course_update` a `proposal` for the current subject ID and version. To rename, supply the existing objective ID. Specify prerequisites by their current labels. A source can link several topics and can name the previous edition with `replaces`. A task edit requires its current ID and version. Review each difference. Omit or adjust unwanted changes and preview again. Only apply the exact approved proposal with the matching `preview`, `confirm: true` and a new operation ID. On a conflict read again. Do not silently accept another client's dates. The [connected instructions](../skills/grademy/references/connected.md) include an example.
+
+### Time and practice
+
+`get_week_plan` returns available minutes and task blocks for seven local dates. To change a week, send the current version, approval and the entire changed list of days or pins. Omit lists to preserve them. A review change targets one current work ID. Choose `defer` with a date, `dismiss` or `restore`. Reading a plan never logs study time.
+
+For a first turn, pass `start` as `choose`, `go`, `direct`, `after-class`, `material` or `research` to `get_study_context`. Respect the `opening` decision and any active timer. The host reads the selected source and authors the task. A draft may include ordered `responses` and a valid `visual` state. Use the same item ID when switching devices. An answer checked against an assistant key is provisional. `issue_calculation` generates a question and key together from supplied integers. Its result covers one operation. Look at `independent` separately from `verified` on a submission.
 
 ## Staying in sync
 
@@ -80,7 +97,7 @@ Refresh the same subject and topic after a receipt. The private step is availabl
 
 **NotebookLM / Gemini Notebook.** A client with both grademy and [Google’s Notebook MCP server](https://developers.google.com/notebook/docs/mcp) can use `get_study_brief`, show the exact Markdown and ask the learner to choose a destination. With approval, use Google’s `create_source`. This adds a snapshot. Google has separate authentication and project requirements. The grademy server holds no Google credentials.
 
-**Without both connections**, open **Subjects → a subject → Study summary** and copy or download the Markdown. Add it to the notebook as a source. Bring the next recap back through **History → Sessions → Paste a recap**. [Notebook source types](https://support.google.com/gemininotebook/answer/16215270?hl=en)
+**Without both connections**, use the guide prompt in your usual assistant, review the full learning guide and add it as a notebook source. Paste the separate instructions into Studio. Bring back one question, your answer and help through **History → Sessions → Paste a recap**. [Notebook source types](https://support.google.com/gemininotebook/answer/16215270?hl=en)
 
 **Calendar.** Under **Subjects → a subject → Export to calendar**, download an iCalendar file or choose **Copy for Gemini**. Import the file once or review Gemini’s suggested changes before confirming. This is a snapshot of dated tasks. It never grants grademy access to a personal calendar. [Calendar in Gemini](https://support.google.com/gemini/answer/15305236?hl=en)
 

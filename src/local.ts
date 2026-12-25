@@ -71,6 +71,10 @@ const server = createServer(async (req, res) => {
       body: size ? new Uint8Array(Buffer.concat(blocks)) : undefined,
     })
     const response = await handle(request, {
+      options: {
+        catalogue: process.env.GRADEMY_CATALOGUE !== 'off',
+        adaptive: process.env.GRADEMY_ADAPTIVE !== 'off',
+      },
       db,
       origin,
       ip: req.socket.remoteAddress || 'local',

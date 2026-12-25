@@ -56,6 +56,7 @@ export type Submission = {
   revision: number
   answer: string
   feedback: string | null
+  assessment?: { criterion: string; decision: string; reviewer: string; at: number }
   name: string
 }
 export type SharingData = {

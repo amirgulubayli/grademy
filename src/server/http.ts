@@ -1,5 +1,6 @@
 import type { Profile } from '../domain/types'
-export type Context = { db: D1Database; user: Profile; now: number; origin: string }
+export type StudyOptions = { catalogue?: boolean; adaptive?: boolean }
+export type Context = { options?: StudyOptions; db: D1Database; user: Profile; now: number; origin: string }
 export class ApiError extends Error {
   constructor(
     public status: number,

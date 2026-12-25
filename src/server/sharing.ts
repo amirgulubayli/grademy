@@ -43,7 +43,13 @@ const command = z.discriminatedUnion('action', [
     answer: content,
     revision: z.number().int().positive(),
   }),
-  z.object({ action: z.literal('feedback'), id: key, text: content }),
+  z.object({
+    action: z.literal('feedback'),
+    id: key,
+    text: content,
+    criterion: z.string().trim().max(180).optional(),
+    decision: z.enum(['met', 'revise', 'unclear']).optional(),
+  }),
 ])
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
@@ -52,7 +58,7 @@ const digest = async (token: string) =>
 const day = 86400000
 const checks = "w.kind IN ('check','graph') AND w.status='completed' AND length(trim(w.answer))>0"
 const independent =
-  "w.help='independent' AND w.marker='key' AND w.key_origin='built-in' AND w.correct IS NOT NULL AND w.correction=''"
+  "w.help='independent' AND w.marker='key' AND w.key_origin IN ('built-in','computed') AND w.correct IS NOT NULL AND w.correction='' AND COALESCE(json_extract(w.details,'$.rehearsal'),0)=0"
 const family = `(SELECT s.name || char(10) || total || CASE WHEN total=1 THEN ' completed check' ELSE ' completed checks' END ||
   CASE WHEN unaided>0 THEN ' · ' || right_count || ' of ' || unaided || ' correct without help' ELSE '' END ||
   CASE WHEN assisted>0 THEN ' · ' || assisted || ' with help' ELSE '' END ||
@@ -107,7 +113,7 @@ function projection(scope: Scope, weekly: boolean, now: number) {
   if (scope === 'tutor')
     return `SELECT s.name || char(10) || w.topic || char(10) || w.prompt ||
     char(10) || 'Answer · ' || w.answer || char(10) || w.help || ' · ' || w.marker || ' · ' ||
-    CASE WHEN w.marker='key' AND w.key_origin='built-in' AND w.correction='' THEN CASE w.correct WHEN 1 THEN 'correct' WHEN 0 THEN 'incorrect' ELSE 'ungraded' END ELSE 'unverified' END detail,
+    CASE WHEN w.marker='key' AND w.key_origin IN ('built-in','computed') AND w.correction='' THEN CASE w.correct WHEN 1 THEN 'correct' WHEN 0 THEN 'incorrect' ELSE 'ungraded' END ELSE 'unverified' END detail,
     NULL week,s.id subject,w.id attempt,NULL room FROM work w JOIN subjects s ON s.owner=w.owner AND s.id=w.subject_id
     WHERE w.owner=? AND w.id=? AND s.archived=0 AND ${checks}`
   const friend = `s.name || char(10) || (SELECT count(*) || CASE WHEN count(*)=1 THEN ' completed check' ELSE ' completed checks' END
@@ -172,7 +178,10 @@ async function overview({ db, user, now }: Context) {
     links: projected,
     rooms: rooms.results,
     tasks: tasks.results,
-    submissions: submissions.results,
+    submissions: (submissions.results as Record<string, unknown>[]).map((row) => ({
+      ...row,
+      assessment: row.assessment ? JSON.parse(String(row.assessment)) : undefined,
+    })),
   })
 }
 
@@ -307,9 +316,17 @@ export async function sharingRoute(request: Request, ctx: Context): Promise<Resp
       )
     case 'feedback':
       return change(
-        `UPDATE submissions SET feedback=? WHERE id=? AND feedback IS NULL AND membership IN
+        `UPDATE submissions SET feedback=?,assessment=NULLIF(?,'') WHERE id=? AND feedback IS NULL AND membership IN
         (SELECT id FROM shares WHERE owner=? AND approved AND expires>? AND room IS NOT NULL)`,
         data.text,
+        data.criterion
+          ? JSON.stringify({
+              criterion: data.criterion,
+              decision: data.decision ?? 'unclear',
+              reviewer: ctx.user.name,
+              at: now,
+            })
+          : '',
         data.id,
         me,
         now,

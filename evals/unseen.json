@@ -1,0 +1,86 @@
+[
+  {
+    "family": "Informal skill",
+    "subject": "Basket making",
+    "topic": "Edge tension",
+    "task": "repair",
+    "source": "Workshop note, line 2. The mat narrows at each edge. The maker pulls each new row tight before turning.",
+    "question": "Where would you change the process, and what would you look for next?",
+    "draft": "I would pause at the turn.",
+    "answer": "Leave a small arc before pressing each row down. Check whether the edges stay parallel.",
+    "criterion": "A testable change to the turn",
+    "followUp": "A wider strip starts to buckle. Which feature of the edge would you check?"
+  },
+  {
+    "family": "Language",
+    "subject": "Spanish for a community garden",
+    "topic": "Address and register",
+    "task": "distinguish",
+    "source": "Garden note, line 1. Greet one guest you are meeting formally. Choose between ¿Quieres pasar? and ¿Quiere pasar?",
+    "question": "Which invitation fits your guest, and what changed?",
+    "draft": "I want to use usted.",
+    "answer": "¿Quiere pasar? It uses the third-person singular form with usted.",
+    "criterion": "Explains the choice of address",
+    "followUp": "How might you invite a close friend to sit down?"
+  },
+  {
+    "family": "Creative",
+    "subject": "Wayfinding",
+    "topic": "Low-vision signage",
+    "task": "create",
+    "source": "Design brief, p. 2. A ferry terminal needs a monochrome symbol and a two-word label for a quiet waiting area.",
+    "question": "Describe a first sketch and how you would check that the label works.",
+    "draft": "I would draw a seat.",
+    "answer": "I would pair a bold seat outline and a muted speaker with “Quiet area”, then test recognition at the actual viewing distance.",
+    "criterion": "An observable test of the label",
+    "followUp": "A passenger reads the sign as a phone ban. What would you change first?"
+  },
+  {
+    "family": "Numerical",
+    "subject": "Festival operations",
+    "topic": "Queue throughput",
+    "task": "calculate",
+    "source": "Gate log, row 3. In the same ten minutes, East admitted 18 visitors and West admitted 27.",
+    "question": "How many additional visitors did West admit in this interval? Explain the operation.",
+    "draft": "Compare in the same interval.",
+    "answer": "27 − 18 gives 9 more visitors in those ten minutes.",
+    "criterion": "Interprets the size and direction of the difference",
+    "followUp": "A third gate admitted 24 people in eight minutes. What changes in the comparison?"
+  },
+  {
+    "family": "Source essay",
+    "subject": "Local history",
+    "topic": "Author perspective",
+    "task": "link",
+    "source": "Fictional council minutes, line 5. “Our new arcade brought everyone back.” Diary, line 3. “I went once because the opening was free.”",
+    "question": "Write a defensible claim linking the two accounts without overstating the evidence.",
+    "draft": "One resident came back.",
+    "answer": "The diarist records one visit prompted by the free opening. That supports some attendance but does not establish sustained demand.",
+    "criterion": "Separates observation from inference",
+    "followUp": "What evidence from the next month could challenge your claim?"
+  },
+  {
+    "family": "Research critique",
+    "subject": "Urban sound studies",
+    "topic": "Recruitment bias",
+    "task": "critique",
+    "source": "Fictional methods, paragraph 4. A survey available only to concert subscribers concluded that all residents preferred later events.",
+    "question": "Which feature of recruitment limits this claim, and why?",
+    "draft": "Who could see the survey?",
+    "answer": "Subscribers can have different preferences from other residents. Non-subscribers had no chance to be sampled.",
+    "criterion": "Connects a sampling choice to the conclusion",
+    "followUp": "Would a larger sample from the same mailing list solve this? Explain."
+  },
+  {
+    "family": "Exam course",
+    "subject": "Coastal geography mock",
+    "topic": "Reading change in a transect",
+    "task": "transfer",
+    "source": "Original mock, item 4. Two beach surveys used different starting markers. The second profile appears steeper. Two marks are available.",
+    "question": "Explain why this evidence alone cannot establish that the same section steepened.",
+    "draft": "The starting points differ.",
+    "answer": "The profiles may describe different stretches of beach. I would repeat the surveys at a common fixed marker.",
+    "criterion": "Connects the measurement location to comparability",
+    "followUp": "Two river surveys used different tide stages. How would you make a fair comparison?"
+  }
+]

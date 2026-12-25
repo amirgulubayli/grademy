@@ -47,7 +47,7 @@ A format describes how the material is presented. A method describes the teachin
 1. Read the chosen objective. The [decision rules](../src/domain/teaching.ts) return one first move and separate follow-ups for a difficulty, a sound response and a later visit. The AI writes the actual question using the learner’s materials. Wait after the first move.
 2. Act on feedback now. A student who says “I can calculate 20%, but which amount counts as 100%?” needs practice choosing the base. Compare £60 before a discount with £60 after a discount. Ask which quantity is known in each. If that is hard, align two labelled bars and ask them to mark the whole. If it is clear, remove the bars and change the setting.
 3. Save only with agreement. Store the actual lesson method separately from the student’s report. A private step is optional. One report can guide the next action on the same course topic. A newer completed lesson or attempt supersedes it. After 30 days the planner ignores it. Removing feedback changes neither the underlying answer nor the review clock.
-4. Revisit the idea. Even without a built-in answer key, a lesson with a recorded method gets a follow-up after 24 hours if it has no independent result. Exercises in the first hour can push this check later. A subsequent check outside the lesson consumes this reminder. Neither the reminder nor the learner’s confidence awards credit.
+4. Revisit the idea. An answer awaiting judgement can schedule a fresh question after 24 hours, even without a separate lesson. A lesson with a recorded method can schedule the same check. There is one reminder per objective. Exercises in the first hour can push this check later. A subsequent check outside the lesson consumes this reminder. Neither the reminder nor the learner’s confidence awards credit.
 5. Keep the evidence visible. A single later outcome describes that check only. If a delayed question goes wrong, try a different example. Repeated clear differences can suggest a method to try during a repair. The learner can always request another approach.
 
 See the [portable tutor guide](../skills/grademy/references/teaching.md) for examples across six fields.
@@ -70,6 +70,8 @@ The [learning rules](../src/domain/learning.ts) use a subject and normalised top
 | Fresh independent success | Revisit it on a later day. A gap of less than 24 hours or a recent explanation cannot establish delayed recall. |
 | Successful delayed check | Use a different situation and ask which method applies. |
 | Application in a new setting | Invite a teach-back or move on. Revisit a later miss. |
+
+A server-generated calculation verifies the chosen operation on the supplied rows. Check the source of the values, units and inference separately. Ask a learner who gets the right number for the wrong reason to test one changed case. For written work, use named criteria and quote the relevant step with a specific revision. Keep a teacher’s judgement on an assigned submission separate from automated accuracy.
 
 A built-in key establishes whether the final answer matches. A correct result can still conceal faulty reasoning. Compare the first working with the revision and ask for a discriminating example. Numeric checks use exact fractions and decimals with matching units. Unsupported expressions require review. AI-supplied and imported keys cannot establish unaided success.
 

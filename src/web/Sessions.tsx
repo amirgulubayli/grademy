@@ -196,6 +196,7 @@ export function Recap({ subjectId }: { subjectId?: string }) {
   const { data, open, refresh } = useStudy()
   const courses = data.subjects.filter((s) => !s.archived)
   const [operation] = useState(() => crypto.randomUUID())
+  const [attempt, setAttempt] = useState(false)
   const { run, busy, error } = useTask()
   return (
     <Modal title="Paste a recap" close={() => open(null)}>
@@ -211,12 +212,13 @@ export function Recap({ subjectId }: { subjectId?: string }) {
             const r = await save(
               'record_study',
               {
-                kind: 'lesson',
+                kind: attempt ? 'check' : 'lesson',
+                answer: attempt ? read('answer') : '',
                 subjectId: subject.id,
-                mode: 'explain',
+                mode: attempt ? 'practice' : 'explain',
                 ...(read('teachingMethod') && { teachingMethod: read('teachingMethod') }),
                 topic: read('topic') || subject.name,
-                title: read('source') + ' · Recap',
+                title: read('source') + (attempt ? ' · Practice' : ' · Recap'),
                 prompt: read('recap'),
                 next: read('next'),
                 minutes: Number(read('minutes')),
@@ -251,7 +253,7 @@ export function Recap({ subjectId }: { subjectId?: string }) {
           <label>
             From
             <select name="source" defaultValue={data.profile.preferences.host}>
-              {[...Object.keys(homes), 'Other'].map((h) => (
+              {[...Object.keys(homes), 'Voice memo', 'Other'].map((h) => (
                 <option key={h}>{h}</option>
               ))}
             </select>
@@ -262,7 +264,7 @@ export function Recap({ subjectId }: { subjectId?: string }) {
           <input name="topic" maxLength={130} placeholder="Optional" />
         </label>
         <label>
-          Session recap
+          {attempt ? 'Original question' : 'Session recap'}
           <textarea
             name="recap"
             required
@@ -271,7 +273,18 @@ export function Recap({ subjectId }: { subjectId?: string }) {
             placeholder="What did you try? What made sense?"
           />
         </label>
-        <LessonMethod />
+        <label className="tick">
+          <input type="checkbox" checked={attempt} onChange={(e) => setAttempt(e.target.checked)} />
+          Bring back a question and my attempt
+        </label>
+        {attempt ? (
+          <label>
+            My answer
+            <textarea name="answer" required rows={3} maxLength={5000} />
+          </label>
+        ) : (
+          <LessonMethod />
+        )}
         <label>
           Next step
           <input name="next" maxLength={1500} placeholder="An unanswered question or a topic to revisit" />
@@ -290,7 +303,10 @@ export function Recap({ subjectId }: { subjectId?: string }) {
             <input type="number" name="minutes" min={0} max={720} defaultValue={0} />
           </label>
         </div>
-        <small>Saved as a lesson. This won’t add a verified mark.</small>
+        <small>
+          {attempt ? 'This keeps your attempt for a fresh follow-up.' : 'Saved as a lesson.'} This won’t add a
+          verified mark.
+        </small>
         <ErrorLine message={error} />
         <button className="solid" disabled={busy || !courses.length}>
           Save recap

@@ -126,6 +126,56 @@ test('An SDK host opens the served widget and records a draft, help and an answe
     assert.equal(work.answer, '6')
     assert.equal(work.keyOrigin, 'built-in')
     assert.equal(work.keyMatch, work.correct)
+    // Mount an original item using the same served widget. The bridge can
+    // save approved state, but has no direct access to the owner's cookies.
+    const custom = await client.callTool({
+      name: 'issue_activity',
+      arguments: {
+        operationId: crypto.randomUUID(),
+        subjectId,
+        topic: 'Differentiation',
+        mode: 'visual',
+        title: 'Compare slopes',
+        prompt: 'Which interval changed more?',
+        steps: ['Predict the next slope', 'Explain your choice'],
+        criteria: ['Compare rates'],
+        visual: {
+          kind: 'series',
+          axis: 'Interval',
+          measure: 'Slope',
+          points: [
+            { label: 'Early', value: -4 },
+            { label: 'Late', value: 3 },
+          ],
+          selected: 0,
+        },
+      },
+    })
+    assert.ok(!custom.isError)
+    await page.reload()
+    await page.addScriptTag({ content: host.outputFiles[0].text })
+    await page.evaluate((props) => window.mount(props), { html, result: custom })
+    const part = page.frameLocator('iframe')
+    await part.getByRole('slider', { name: 'Selected point' }).press('End')
+    await part.getByLabel(/Predict the next slope/).fill('Positive')
+    await part.getByText('Save draft').click()
+    await expect(part.getByText(/Draft saved/)).toBeVisible()
+    const current = (await api('/api/workspace')).work.find(
+      (w) => w.id === custom.structuredContent.activity.id,
+    )
+    assert.equal(current.visual.selected, 1)
+    assert.equal(current.firstAnswer, 'Positive')
+    assert.deepEqual(current.details.responses, ['Positive', ''])
+    assert.equal(current.status, 'open')
+    await expect(part.getByText('Submit answer')).toBeDisabled()
+    await part.getByLabel(/Explain your choice/).fill('The later slope is above zero.')
+    await part.getByText('Submit answer').click()
+    await expect(part.getByText('Waiting for feedback.')).toBeVisible()
+    const finished = (await api('/api/workspace')).work.find((w) => w.id === current.id)
+    assert.equal(finished.answer, 'Positive\nThe later slope is above zero.')
+    assert.equal(finished.firstAnswer, 'Positive')
+    assert.equal(finished.status, 'review')
+    assert.equal(finished.correct, null)
     assert.deepEqual(errors, [])
   } catch (e) {
     if (errors.length) t.diagnostic(errors.join(', '))

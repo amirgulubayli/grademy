@@ -2,12 +2,13 @@ import { App } from '@modelcontextprotocol/ext-apps'
 import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
 import type { Work } from './domain/types'
-import { VisualLab } from './web/Visual'
+import { useWorking } from './web/Parts'
 
-const app = new App({ name: 'grademy', version: '0.4.0' })
+const app = new App({ name: 'grademy', version: '0.5.0' })
 const root = createRoot(document.getElementById('root')!)
 const fallback = 'Continue in the chat. Ask your tutor to reopen the latest saved question before submitting.'
 function Activity({ item }: { item: Work }) {
+  const working = useWorking(item)
   const [answer, set] = useState(item.answer)
   const [version, revise] = useState(item.version)
   const [notice, say] = useState('')
@@ -22,14 +23,23 @@ function Activity({ item }: { item: Work }) {
     try {
       const hint = action === 'request_hint',
         draft = action === 'save_checkpoint'
-      const args = { id: item.id, version, operationId: operation + '-' + version + '-' + action }
+      const args = {
+        id: item.id,
+        version,
+        ...working.payload,
+        operationId: operation + '-' + version + '-' + action,
+      }
       const result = await app.callServerTool({
         name: action,
         arguments: hint
           ? { ...args, draft: answer, assisted: helped }
           : draft
             ? { ...args, draft: answer, assisted: helped }
-            : { ...args, answer, help: helped ? 'assisted' : 'independent' },
+            : {
+                ...args,
+                answer: answer.trim() || working.combined,
+                help: helped ? 'assisted' : 'independent',
+              },
       })
       const data = result.structuredContent as {
         version: number
@@ -78,7 +88,7 @@ function Activity({ item }: { item: Work }) {
     <article>
       <small>grademy · {item.topic}</small>
       <h2>{item.prompt}</h2>
-      {item.visual && <VisualLab visual={item.visual} />}
+      {working.view(busy || done)}
       {item.choices ? (
         <fieldset disabled={busy || done}>
           <legend>Choose one</legend>
@@ -95,7 +105,7 @@ function Activity({ item }: { item: Work }) {
           aria-label="Your answer"
           maxLength={5000}
           value={answer}
-          placeholder="Your answer"
+          placeholder={working.written ? 'Optional if you finish every step' : 'Your answer'}
           disabled={busy || done}
           onChange={(e) => set(e.target.value)}
         />
@@ -117,10 +127,16 @@ function Activity({ item }: { item: Work }) {
             I used help
           </label>
           <footer>
-            <button disabled={busy || !answer.trim()} onClick={() => send('submit_attempt')}>
+            <button
+              disabled={busy || !(answer.trim() || working.combined)}
+              onClick={() => send('submit_attempt')}
+            >
               Submit answer
             </button>
-            <button disabled={busy || !answer.trim()} onClick={() => send('save_checkpoint')}>
+            <button
+              disabled={busy || (!answer.trim() && !working.pending)}
+              onClick={() => send('save_checkpoint')}
+            >
               Save draft
             </button>
             {!shownHint && (

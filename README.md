@@ -48,6 +48,14 @@ Choose **Streamable HTTP** with OAuth and dynamic client registration. Ask the a
 
 **No connector available?** Copy a subject summary, or [create a one-time pass](https://grademy.io/app#study-pass) for a client that can send an HTTPS POST. The pass shares only the reviewed summary, once, within ten minutes. Bring the recap back to **History → Sessions**. A recap is saved as a lesson and never counts as a verified mark.
 
+## Start with what you learned today
+
+Give your tutor a page, a photo of your notes, a voice recap or a question. If you want help choosing, it gives you a recommendation and up to two alternatives that fit your time. Say **“Go”** to try the first one. A specific request goes straight to the task.
+
+> I’ve got 12 minutes. Use the slide I attached. Let me defend a claim, then give me one new case to try without help.
+
+The [teaching instructions](skills/grademy/SKILL.md) work with any course your assistant can handle. You can practise a language, critique a study or build a mock exam from an approved outline. The assistant reads the material in your chat. Review the proposed topics, references and dates before saving. Original files stay with the service you chose.
+
 ## What carries over between chats
 
 Connected assistants read the same account when you ask to continue. They can save selected work with permission. The **cloud icon** shows when the dashboard checked and when a study action last succeeded. It checks every 15 seconds while visible. [How to sync a session](docs/guide.md) covers read-only access, pausing saves and using a recap.
@@ -60,7 +68,9 @@ Connected assistants read the same account when you ask to continue. They can sa
 
 Say “I can do it, but I don’t know why.” Your tutor can change one detail in a familiar example and ask you to predict the effect. Save that request in **History → Tell my tutor** or ask your connected tutor to remember it. [How a lesson changes the next one](docs/teaching.md#how-a-lesson-changes-the-next-one) explains the teaching methods, privacy controls and evidence limits.
 
-The [built-in question bank](src/server/practice.ts) covers 32 topics in 11 subjects. After an unaided answer, a fresh check on a later day tests recall. A different setting then checks whether the learner can apply the idea. Your AI can create other questions and full practice papers. Its marking stays provisional. [Run the teaching checks](evals/README.md).
+Your assistant writes questions from your material using [ten reusable question formats](src/domain/tutor.ts). The [local examples](src/server/practice.ts) are optional. A written attempt can earn a follow-up tomorrow even when the answer needs human judgement. A server-checked calculation proves only the arithmetic. AI feedback stays provisional.
+
+In **Progress → Plan my week**, enter available minutes and pin time for an assignment. See which deadlines and reviews fit. Only actual work goes into study time. [Read the guide](docs/guide.md) or [try the seven test courses](evals/unseen.json).
 
 ![Progress showing suggested practice, time available and reasons for each suggestion](docs/images/progress.png)
 
@@ -97,6 +107,10 @@ npm start
 ```
 
 The source build stores records in `data/grademy.sqlite`. Desktop clients can use a revocable connection key at `http://127.0.0.1:4173/mcp`. Store it in the client’s credential settings. A cloud assistant needs a reachable HTTPS server. [Host your own instance](docs/hosting.md) or [move your work](docs/guide.md#moving-your-record).
+
+## Testing and compatibility
+
+Read the [verification notes](docs/verification.md) for the connected, prompt-only and notebook paths. To test locally, run `npm run test:learning` after installing dependencies. See [how to compare two tutors](evals/README.md) and [the full release checks](docs/hosting.md#verify-a-release).
 
 ## Privacy and development
 

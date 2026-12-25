@@ -4,6 +4,7 @@ import { edgeRequest, gatewayError, publicAssetRequest, type TrustedEdge } from 
 
 declare const __GRADEMY_EDGE__: TrustedEdge | undefined
 
+declare const __GRADEMY_STUDY__: import('./server/http').StudyOptions
 type Env = { DB: D1Database; ASSETS: Fetcher }
 
 export default {
@@ -16,6 +17,7 @@ export default {
     const origin = new URL(req.url).origin
     return handle(req, {
       db: env.DB,
+      options: __GRADEMY_STUDY__,
       origin,
       ip: edge.ip,
       oauth: oauth(origin, env.DB, execution),

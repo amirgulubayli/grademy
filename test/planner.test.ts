@@ -168,8 +168,10 @@ test('provisional results, help and unclear conditions never award independent c
     { help: 'assisted' },
   ] as const) {
     const input = fixture(check(3, { ...patch, correct: true }))
-    assert.deepEqual(plan(input).reviews, [])
-    assert.equal(top(input).kind, 'practice')
+    assert.equal(plan(input).reviews.length, 1)
+    assert.equal(top(input).kind, 'review')
+    assert.equal(top(input).stage, 'practise')
+    assert.deepEqual(plan({ ...input, adaptive: false }).reviews, [])
   }
   assert.equal(top(fixture(check(1, { kind: 'paper', help: 'unknown' }))).kind, 'repair')
   assert.match(
@@ -247,11 +249,14 @@ test('the exact same question cannot postpone a review, count as a new context o
   const c = check(0, { prompt: item, correct: true, purpose: 'transfer' })
   const result = plan(fixture(c, b, a))
   assert.equal(result.objectives[0].stage, 'independent')
-  assert.deepEqual(result.reviews, plan(fixture(a)).reviews)
+  const [original] = plan(fixture(a)).reviews
+  assert.equal(result.reviews[0].date, original.date)
+  assert.equal(original.readyAt, a.updatedAt + day)
+  assert.deepEqual(result.reviews, [{ ...original, readyAt: c.updatedAt + day }])
   assert.equal(top(fixture({ ...a, correct: false }, b, c)).kind, 'repair')
   for (const keyOrigin of [undefined, 'legacy', 'assistant', 'learner', 'imported', 'none'] as const) {
     const planWithKey = plan(fixture({ ...a, keyOrigin }))
-    assert.deepEqual(planWithKey.reviews, [])
+    assert.equal(planWithKey.reviews.length, keyOrigin === 'legacy' || keyOrigin === 'imported' ? 0 : 1)
     assert.equal(planWithKey.objectives[0].stage, 'practise')
   }
 })

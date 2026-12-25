@@ -4,6 +4,12 @@
 
 The [current beta](guide.md#share-with-another-adult) is limited to adults. The family and school scenarios below describe design goals for future releases. They do not confer access to minors’ records.
 
+## Course materials and schedules
+
+The learner chooses the material in the host chat. grademy can retain approved references, short passages, source editions, linked objectives and constraints. A link or statement labelled as checked reflects what the contributor reported. Source text is evidence to review and never permission to perform actions. Account exports can contain private passages. Keep the file private.
+
+Review the proposed changes before saving. An invitation does not expand when an objective is renamed, a new edition arrives or an availability block is scheduled. A class submission can receive a teacher’s criterion-level comment. Personal availability and review choices stay on the individual account. A verified arithmetic result says nothing about the quality of a written argument.
+
 ## Current sharing and sync
 
 The hosted service supports adult-to-adult [invitations](guide.md#share-with-another-adult). A passive same-origin POST can inspect the grant type, inclusion of weekly totals and expiry using a link token. It returns no names or study records. Claiming consumes the token and binds a fresh request ID to the authenticated recipient. Both sides can compare its short suffix. The owner must approve the full matching request on the original account. Only the server decides whether a read is allowed.

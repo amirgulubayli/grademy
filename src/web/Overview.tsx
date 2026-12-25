@@ -244,7 +244,7 @@ export function Overview({ data, openSubject, add, choose, range, setRange }: Pr
     [
       row.accuracy === null ? '—' : row.accuracy + '%',
       row.right + ' of ' + row.independent,
-      'Unaided answers checked against a built-in key',
+      'Unaided answers checked against a built-in key or calculation',
     ],
     [
       <>
@@ -401,8 +401,9 @@ export function Overview({ data, openSubject, add, choose, range, setRange }: Pr
             {minutes(row.estimated)} estimated. These are logged durations. Chat length alone adds no time.
           </p>
           <p>
-            Accuracy uses unaided answers checked against built-in keys. It excludes {row.assisted} assisted
-            and {row.unverified} unverified or unknown-help answers. Review or correct a result in History.
+            Accuracy uses unaided answers checked against built-in keys or server calculations. Arithmetic
+            checks cover the calculation only. It excludes {row.assisted} assisted and {row.unverified}{' '}
+            unverified or unknown-help answers. Review or correct a result in History.
           </p>
           <table>
             <caption>Daily totals</caption>

@@ -1,3 +1,4 @@
+import { taskNames } from '../domain/tutor'
 import { z } from 'zod'
 import { MODES, METHODS, SIGNALS } from '../domain/types'
 import { topicKey } from '../domain/evidence'
@@ -8,7 +9,7 @@ export const operationId = z
   .regex(/^[A-Za-z0-9_.:-]{8,128}$/)
   .describe('Unique per change. Reuse exactly for a network retry only.')
 export const subjectId = z.string().uuid()
-const calendar = z
+export const calendar = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine(
@@ -26,10 +27,24 @@ const help = z
 const minutes = z.number().int().min(0).max(720)
 const timeKind = z.enum(['reported', 'estimated'])
 const mode = z.enum(MODES)
+const seriesPoint = z.strictObject({ label: string(64), value: z.number().finite().min(-1e9).max(1e9) })
 export const visual = z.discriminatedUnion('kind', [
+  z
+    .strictObject({
+      kind: z.literal('series'),
+      axis: string(64),
+      measure: string(64),
+      points: z.array(seriesPoint).min(2).max(24),
+      selected: z.int().nonnegative().default(0),
+    })
+    .refine(
+      (v) => v.selected < v.points.length && new Set(v.points.map((p) => p.label)).size === v.points.length,
+      'Select an existing point and keep labels distinct.',
+    ),
   z
     .object({
       kind: z.literal('curve'),
+      step: z.number().min(0.1).max(1).optional(),
       a: z.number().min(-100).max(100),
       b: z.number().min(-100).max(100),
       c: z.number().min(-100).max(100),
@@ -86,7 +101,7 @@ export const commitment = z
 export const itemRef = z
   .string()
   .refine(
-    (s) => subjectId.safeParse(s.slice(0, 36)).success && /^(?:-[0-9]|-[12][0-9])?$/.test(s.slice(36)),
+    (s) => subjectId.safeParse(s.slice(0, 36)).success && /^(?:-[0-9]|-[1-8][0-9])?$/.test(s.slice(36)),
     'Use a work ID or a submitted paper question ID.',
   )
 const followup = {
@@ -97,6 +112,8 @@ const followup = {
 }
 const base = {
   ...followup,
+  sourceId: z.string().min(1).max(64).optional().describe('ID of an approved source version in this course.'),
+  task: z.enum(taskNames).optional(),
   operationId,
   subjectId,
   topic: string(130),
@@ -104,10 +121,47 @@ const base = {
   source: text(1200).default(''),
   mode,
 }
+export const diagramState = { visual: visual.optional(), responses: z.array(text(700)).max(6).optional() }
+export const calculation = z.strictObject({
+  operation: z.enum(['difference', 'ratio', 'sum', 'mean', 'percent-change']),
+  rows: z
+    .array(z.strictObject({ label: string(54), value: z.int().min(-1000000).max(1000000) }))
+    .min(2)
+    .max(12),
+  unit: text(30).default(''),
+})
+const rate = z.strictObject({
+  label: string(54),
+  count: z.int().min(0).max(1000000),
+  total: z.int().min(1).max(1000000),
+})
+export const exampleSchema = z.strictObject({
+  calculation: calculation.optional(),
+  compareRates: z
+    .array(rate)
+    .length(2)
+    .optional()
+    .describe('Two labelled count/total pairs. Clearly label any hypothetical totals in the lesson.'),
+})
+export const criteria = z.array(string(200)).min(1).max(6)
+export const evaluation = z
+  .array(
+    z.strictObject({
+      criterion: string(200),
+      result: z.enum(['met', 'revise', 'unclear']),
+      evidence: string(500),
+      next: text(300).optional(),
+    }),
+  )
+  .min(1)
+  .max(6)
+export const steps = z.array(string(260)).min(1).max(6)
 export const activity = z
   .object({
     ...base,
     prompt: string(5000),
+    steps: steps.optional(),
+    criteria: criteria.optional(),
     choices: z.array(string(300)).min(2).max(8).optional(),
     visual: visual.optional(),
     solution: string(300)
@@ -142,19 +196,25 @@ export const checkpoint = revise
     draft: text(5000).optional(),
     assisted: z.boolean().optional(),
     next: text(1500).optional(),
-    visual: visual.optional(),
+    ...diagramState,
   })
   .strict()
 export const submission = revise
   .extend({
     answer: string(5000),
+    ...diagramState,
     help: help.default('unknown'),
     minutes: minutes.default(0),
     timeKind: timeKind.default('estimated'),
   })
   .strict()
 export const feedback = revise
-  .extend({ feedback: string(2400), correct: z.boolean().nullable(), next: text(1500).default('') })
+  .extend({
+    evaluation: evaluation.optional(),
+    feedback: string(2400),
+    correct: z.boolean().nullable(),
+    next: text(1500).default(''),
+  })
   .strict()
 export const practice = z.object({ operationId, subjectId, topic: text(130).default('') }).strict()
 export const filter = z
@@ -169,10 +229,12 @@ export const studySchemas = {
   save_course: course.partial({ name: true }),
   save_commitment: commitment.partial({ title: true, date: true }),
   issue_activity: activity,
+  issue_calculation: z.strictObject({ ...base, calculation }),
   save_checkpoint: checkpoint,
   submit_attempt: submission,
   request_hint: revise
     .extend({
+      ...diagramState,
       assisted: z.boolean().optional(),
       draft: text(5000).optional().describe('Learner’s current working before this hint, if shared.'),
     })

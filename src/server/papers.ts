@@ -1,3 +1,4 @@
+import { paperBase } from '../domain/papers'
 import { studyUpdate } from './sync'
 import { z } from 'zod'
 import { matchesKey } from './marking'
@@ -108,7 +109,8 @@ type Row = {
 const read = (row: Row): Blueprint => JSON.parse(row.blueprint)
 function summary(row: Row): Summary {
   const { id, created, started, deadline, sealed, version } = row
-  const { subjectId, title, source, minutes, notesAllowed, questions } = read(row)
+  const { subjectId, title, source, minutes, notesAllowed, questions, sections, paperKind, sourceId } =
+    read(row)
   return {
     id,
     keyOrigin: row.key_origin,
@@ -122,6 +124,9 @@ function summary(row: Row): Summary {
     source,
     minutes,
     notesAllowed,
+    sections,
+    paperKind,
+    sourceId,
     count: questions.length,
     marks: questions.reduce((n, q) => n + q.marks, 0),
     topics: [...new Set(questions.map((q) => q.topic))],
@@ -162,7 +167,22 @@ export async function preparePaper(
 ): Promise<Summary> {
   const spec = paperSchema.parse(input)
   const { db, user, now } = ctx
+  if (spec.sourceId) {
+    const reference = await db
+      .prepare(
+        `SELECT 1 AS present FROM subjects s,json_each(s.materials) m
+     WHERE s.id=? AND s.owner=? AND json_extract(m.value,'$.id')=?`,
+      )
+      .bind(spec.subjectId, user.id, spec.sourceId)
+      .first()
+    ensure(reference, 400, 'Choose an approved source version for this subject.')
+  }
   const blueprint = JSON.stringify(spec)
+  ensure(
+    new TextEncoder().encode(blueprint).length <= 140000,
+    400,
+    'Keep the paper under 140 kB. Preview each section before trying again.',
+  )
   const draft = JSON.stringify({
     answers: spec.questions.map(() => ''),
     flags: spec.questions.map(() => false),
@@ -251,6 +271,7 @@ function released(p: Paper, minutes: number) {
     const correct = q.result!.correct
     return {
       id: p.id + '-' + i,
+      ...(p.sourceId && { details: { sourceId: p.sourceId } }),
       keyOrigin: q.kind === 'written' ? 'none' : p.keyOrigin,
       paperId: p.id,
       subjectId: p.subjectId,
@@ -300,13 +321,13 @@ export async function releasedQuestion(ctx: Context, id: string): Promise<Work> 
   return { ...question, feedback: question.feedback + ' · ' + paper.questions[index].result!.explanation }
 }
 
-const starterSchema = paperSchema
+const starterSchema = paperBase
   .pick({ operationId: true, subjectId: true, minutes: true, notesAllowed: true })
   .extend({ starter: z.enum(['moments', 'rates', 'sources']) })
 const mutation = z.strictObject({
   version: z.int().positive(),
-  answers: z.array(z.string().max(4000)).max(30),
-  flags: z.array(z.boolean()).max(30),
+  answers: z.array(z.string().max(4000)).max(90),
+  flags: z.array(z.boolean()).max(90),
   current: z.int().nonnegative(),
 })
 export async function papersRoute(request: Request, ctx: Context): Promise<Response> {
@@ -365,6 +386,11 @@ export async function papersRoute(request: Request, ctx: Context): Promise<Respo
     ensure(row.started !== null, 409, 'Start the paper first.')
     if (row.sealed === null) {
       const { version, ...draft } = mutation.parse(await request.json())
+      ensure(
+        new TextEncoder().encode(JSON.stringify(draft)).length <= 1450000,
+        400,
+        'Shorten the paper answers before saving.',
+      )
       const qs = read(row).questions
       ensure(
         draft.answers.length === qs.length &&

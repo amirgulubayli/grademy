@@ -1,4 +1,7 @@
-import { useMemo, useState } from 'react'
+import { WeekPlan, ReviewList } from './WeekPlan'
+import { api } from './api'
+import { openLesson, sourceRules } from '../domain/tutor'
+import { useMemo, useState, useEffect } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Clock3, Plus } from 'lucide-react'
 import { methodLabels } from '../domain/teaching'
 import { stageLabel } from '../domain/learning'
@@ -107,7 +110,7 @@ export function Progress({ subjectId }: { subjectId?: string }) {
         </div>
         {selected.suggestions.length > 0 ? (
           <div className="list">
-            {selected.suggestions.map((p, i) => {
+            {selected.suggestions.slice(0, 3).map((p, i) => {
               const subject = data.subjects.find((s) => s.id === p.subjectId)!
               const linked = data.commitments.find((c) => c.id === p.commitmentId)
               return (
@@ -145,6 +148,16 @@ export function Progress({ subjectId }: { subjectId?: string }) {
               )
             })}
           </div>
+        ) : courses.length ? (
+          <div className="stack divided">
+            <p className="dim">
+              No practice due here. Choose a subject to start something else, or bring today’s notes to your
+              tutor.
+            </p>
+            <a href="#subjects" className="textlink">
+              Choose a subject
+            </a>
+          </div>
         ) : (
           <div className="stack divided">
             <p className="dim">
@@ -165,29 +178,45 @@ export function Progress({ subjectId }: { subjectId?: string }) {
             worked example or quick test.
           </p>
         </div>
-        <button className="textlink" onClick={() => open({ kind: 'tutorial' })}>
-          How it works <ArrowRight size={15} />
-        </button>
+        <div className="row">
+          {!activeTimer && (
+            <button
+              className="textlink"
+              onClick={() =>
+                open({
+                  kind: 'prompt',
+                  title: 'What did you cover today?',
+                  value: [
+                    'I have ' + budget + ' minutes. Help me revisit today’s class. ' + openLesson,
+                    sourceRules,
+                    prefs.pauseSaves
+                      ? 'Keep this lesson private.'
+                      : 'If connected, check my saved subject first and ask before updating it. Otherwise finish with a short recap I can save.',
+                  ].join('\n'),
+                })
+              }
+            >
+              Review today’s class <ArrowRight size={15} />
+            </button>
+          )}
+          <button className="textlink" onClick={() => open({ kind: 'tutorial' })}>
+            How it works <ArrowRight size={15} />
+          </button>
+        </div>
       </section>
-      {(selected.insights.length > 0 || selected.reviews.length > 0 || total > 0) && (
+      {!activeTimer && courses.length > 0 && (
         <section className="stack divided">
-          <h2>Looking ahead</h2>
+          <WeekPlan />
           {total > 0 && (
             <p className="dim">
-              {minutes(total)} planned over the next seven days across {commitments.length}{' '}
-              {commitments.length === 1 ? 'task' : 'tasks'}. That’s about {Math.ceil(total / budget)} sessions
-              at {budget} minutes.
+              {minutes(total)} of work due over the next seven days across {commitments.length}{' '}
+              {commitments.length === 1 ? 'task' : 'tasks'}.{' '}
+              {total <= budget
+                ? 'It fits into one session.'
+                : 'Allow ' + Math.ceil(total / budget) + ' sessions of up to ' + budget + ' minutes.'}
             </p>
           )}
-          {selected.reviews.slice(0, 5).map((r) => (
-            <div className="apart" key={r.subjectId + r.topic}>
-              <div>
-                <b>{r.topic}</b>
-                <small>{r.reason}</small>
-              </div>
-              <span className="due">{r.date === today ? 'Today' : formatDate(r.date)}</span>
-            </div>
-          ))}
+          <ReviewList subjectId={subjectId} reviews={selected.reviews} today={today} />
           {selected.insights.slice(0, 5).map((r, i) => (
             <div key={i}>
               <h3>{r.title}</h3>
@@ -270,7 +299,33 @@ export function Tutorial() {
 export function Practice({ item: p }: { item: Recommendation }) {
   const { data, open, refresh, view } = useStudy()
   const { error, run, busy } = useTask()
-  const [op] = useState(() => crypto.randomUUID())
+  const op = useMemo(() => crypto.randomUUID(), [p])
+  const [available, setAvailable] = useState('')
+  useEffect(() => {
+    if (
+      p.kind === 'resume' ||
+      p.needsTaskTopic ||
+      data.work.some((w) => w.paperDeadline && w.status === 'open')
+    )
+      return
+    let current = true
+    api<{ available: boolean }>('/api/practice-option', {
+      subjectId: p.subjectId,
+      topic: p.topic,
+      purpose: p.purpose,
+      relatedId: p.workId,
+      operationId: op,
+    })
+      .then((r) => {
+        if (current) setAvailable(r.available ? op : '')
+      })
+      .catch(() => {
+        if (current) setAvailable('')
+      })
+    return () => {
+      current = false
+    }
+  }, [op, p, data.work])
   const subject = data.subjects.find((s) => s.id === p.subjectId)!
   const old = data.work.find((w) => w.id === p.workId)
   const task = data.commitments.find((c) => c.id === p.commitmentId)
@@ -324,7 +379,7 @@ export function Practice({ item: p }: { item: Recommendation }) {
               </button>
             ) : (
               <>
-                {!p.needsTaskTopic && (
+                {available === op && !p.needsTaskTopic && (
                   <button
                     className="outline"
                     disabled={busy}
@@ -353,7 +408,7 @@ export function Practice({ item: p }: { item: Recommendation }) {
           </div>
         )}
         <ErrorLine message={error} />
-        {error && (
+        {(error || (!available && p.kind !== 'resume' && !p.needsTaskTopic)) && (
           <button
             className="textlink start"
             onClick={() => {

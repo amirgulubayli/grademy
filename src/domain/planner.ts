@@ -1,3 +1,4 @@
+import { byName } from './course'
 import { MODES } from './types'
 import {
   eligible as marked,
@@ -111,14 +112,25 @@ export function plan(input: PlanInput): Plan {
         checks,
         key,
         recent,
-        reviewDay,
+        reviewDay: initialDay,
         reviewReadyAt,
         stage,
         reason: stageReason,
         repeatedItem,
         lessonReview,
-      } = learningState(history, day)
-      const identity = objectiveId(subjectId, topic)
+        attemptReview,
+      } = learningState(history, day, input.adaptive)
+      const node = byName(subject, topic)
+      const prerequisite = node?.requires
+        .map((id) => subject.outline?.find((o) => o.id === id && !o.retired))
+        .find(
+          (o) =>
+            o &&
+            !finished.some(
+              (w) => topicKey(w.topic) === topicKey(o.label) && w.answer.trim() && w.correct !== false,
+            ),
+        )
+      const identity = objectiveId(subjectId, topic, node?.id)
       const syntheticTopic = topic === subject.name && !topicsForTasks.includes(topic)
       const livePaperOnly =
         open.length > 0 &&
@@ -159,18 +171,31 @@ export function plan(input: PlanInput): Plan {
       }
       if (trend && !prefs.preferredMode && !prefs.avoidModes.includes(trend.mode))
         result.insights.push({ subjectId, title: `Try ${trend.mode} for ${topic}`, detail: trend.detail })
+      const workId = key?.id ?? history.at(-1)?.id
+      const edit = workId ? input.schedule?.reviews.find((r) => r.workId === workId) : undefined
+      const reviewDay =
+        edit?.action === 'defer' && edit.until
+          ? Math.max(initialDay, Date.parse(edit.until) / dayMs)
+          : initialDay
+      const dismissed = edit?.action === 'dismiss'
+      const deferred = edit?.action === 'defer' && reviewDay > today
       const overdue = today - reviewDay
       const waitingForRecall = overdue >= 0 && now < reviewReadyAt && stage === 'independent' && !pressure
-      if (key || lessonReview)
+      if (!dismissed && (key || lessonReview || attemptReview))
         result.reviews.push({
           subjectId,
           topic,
           date: iso(reviewDay),
-          reason: lessonReview
-            ? 'Follow up on your lesson with a new question. No independent result yet.'
-            : key?.correct
-              ? 'Try a fresh question after a gap.'
-              : 'Revisit the missed step.',
+          workId,
+          ...(reviewReadyAt > 0 && { readyAt: reviewReadyAt }),
+          ...(deferred && { deferred }),
+          reason: attemptReview
+            ? 'Try a fresh question after a gap. This practice is separate from verified accuracy.'
+            : lessonReview
+              ? 'Follow up on your lesson with a new question. No independent result yet.'
+              : key?.correct
+                ? 'Try a fresh question after a gap.'
+                : 'Revisit the missed step.',
         })
       const repeated = distinctMisses(checks, now)
       if (repeated)
@@ -197,7 +222,17 @@ export function plan(input: PlanInput): Plan {
                 (m) => m && !prefs.avoidModes.includes(m),
               )
         if (!format) return
+        const pin =
+          assignment &&
+          input.schedule?.pins.find(
+            (p) =>
+              p.commitmentId === assignment.id &&
+              p.date === iso(today) &&
+              p.date <= assignment.date &&
+              p.minutes <= assignment.minutes,
+          )
         const minutes = Math.min(
+          pin?.minutes ?? budget,
           budget,
           assignment
             ? assignment.minutes || 1
@@ -228,7 +263,7 @@ export function plan(input: PlanInput): Plan {
           minutes,
           mode: format,
           reason: assignment
-            ? `${deadlineLabel(assignment.date, today)}. ${reason}`
+            ? `${pin ? 'Pinned for today. ' : ''}${deadlineLabel(assignment.date, today)}. ${reason}`
             : pressure && due
               ? `${reason} ${deadlineLabel(due, today)}.`
               : reason,
@@ -243,6 +278,16 @@ export function plan(input: PlanInput): Plan {
           ...(date && { due: date }),
         }
         const teaching = teach(base, history, now, prefs, outcomes, repeated)
+        if (teaching && input.adaptive !== false && prerequisite && kind === 'new') {
+          teaching.first =
+            'Check the prerequisite “' +
+            prerequisite.label +
+            '” with one short question. If it is familiar, move straight to “' +
+            topic +
+            '”.'
+          teaching.reason = 'Your course links this topic to “' + prerequisite.label + '”.'
+          base.reason = teaching.reason
+        }
         if (teaching) {
           base.teaching = teaching
           const latest = history.at(-1)
@@ -266,7 +311,9 @@ export function plan(input: PlanInput): Plan {
           item,
           score:
             (requestedHelp && !assignment && kind !== 'resume' ? Math.max(45, priority) : priority) +
+            (pin ? 200 : 0) +
             importance +
+            (input.adaptive !== false ? Math.min(10, (node?.weight ?? 0) / 10) : 0) +
             neglect,
           age: assignment ? -days : Number.isFinite(overdue) ? overdue : -Infinity,
         })
@@ -312,8 +359,21 @@ export function plan(input: PlanInput): Plan {
           running ? 500 : 72,
           pending,
         )
-      if (pending) continue
-      if (key?.correct === false) {
+      if (pending || (!focus && (dismissed || deferred))) continue
+      const criterion = recent?.details?.evaluation?.find((c) => c.result === 'revise')
+      if (criterion && recent && !recent.correction && overdue < 0 && input.adaptive !== false) {
+        add(
+          'repair',
+          'Revise one part of “' + topic + '”',
+          'Feedback to check · ' +
+            criterion.criterion +
+            '. ' +
+            (criterion.next ?? 'Try a revision using your own words.'),
+          'practice',
+          55,
+          recent,
+        )
+      } else if (key?.correct === false) {
         add(
           'repair',
           repeated ? `Check the basics of ${topic}` : `Revisit ${topic}`,
@@ -338,16 +398,22 @@ export function plan(input: PlanInput): Plan {
       } else if (overdue >= 0 && now >= reviewReadyAt) {
         add(
           'review',
-          stage === 'remembered' ? `Apply ${topic} without notes` : `Recall ${topic} without notes`,
-          overdue
-            ? 'It’s been a while. See what you can still do from memory.'
-            : 'Your next recall check is due today.',
+          attemptReview
+            ? `Check ${topic} on a new example`
+            : stage === 'remembered'
+              ? `Apply ${topic} without notes`
+              : `Recall ${topic} without notes`,
+          attemptReview
+            ? 'Your last attempt needs a fresh check. Try it without hints.'
+            : overdue
+              ? 'It’s been a while. See what you can still do from memory.'
+              : 'Your next recall check is due today.',
           'recall',
           42 + Math.min(24, overdue),
           key ?? history.at(-1),
         )
       } else if (recent && (!marked(recent) || repeatedItem)) {
-        add('practice', `Try ${topic} unaided`, stageReason, 'practice', 38, recent)
+        add('practice', `Try a fresh question on “${topic}”`, stageReason, 'practice', 38, recent)
       } else if (waitingForRecall) {
         const wait = Math.max(1, Math.ceil((reviewReadyAt - now) / 3_600_000))
         add(
@@ -395,7 +461,7 @@ export function plan(input: PlanInput): Plan {
       ) {
         add(
           'practice',
-          `Explain ${topic} aloud`,
+          `Talk through “${topic}”`,
           'Use your own example to spot gaps in the reasoning.',
           'teach-back',
           -15,
@@ -421,7 +487,18 @@ export function plan(input: PlanInput): Plan {
       result.suggestions.push(item)
     }
   }
-  result.suggestions = result.suggestions.concat(rest).slice(0, 4)
+  const unique = new Set<string>()
+  result.suggestions = result.suggestions
+    .concat(rest)
+    .filter((item) => {
+      // Prefer genuinely different alternatives. Keep separate deadlines and drafts.
+      if (item.commitmentId || item.kind === 'resume') return true
+      const identity = item.objectiveId + '/' + item.mode
+      if (unique.has(identity)) return false
+      unique.add(identity)
+      return true
+    })
+    .slice(0, 3)
   result.reviews.sort(
     (a, b) => compare(a.date, b.date) || compare(a.subjectId, b.subjectId) || compare(a.topic, b.topic),
   )

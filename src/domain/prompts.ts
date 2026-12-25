@@ -1,3 +1,4 @@
+import { guidedResponse, openLesson, voicePolicy, sourceRules, connectedLesson } from './tutor'
 import type { Mode, Profile, Recommendation, Subject, Work } from './types'
 
 export const studyMethods =
@@ -52,8 +53,13 @@ function start(profile: Profile, subjects: Subject[]) {
   return [
     `Be my grademy tutor for about ${profile.preferences.minutes} minutes. ${list.length ? 'Course labels and topics: ' + list.join(' • ') : 'Ask what I want to learn.'}`,
     'Check my saved work first. Lead with the next useful step and a brief reason drawn from my attempts, syllabus and deadlines. Pick the teaching method yourself and adapt to my working. Use later unaided answers to check what helped. For a new course, confirm my goal, course version and dates, then propose a short outline with prerequisites.',
+    openLesson,
+    voicePolicy,
+    sourceRules,
+    connectedLesson,
     preferences(profile),
     teaching,
+    guidedResponse,
     studyMethods,
     research,
     organise,
@@ -141,6 +147,9 @@ export function practicePrompt(
       ? 'Ask just one thing at a time. Wait for my response. Keep help separate from independent work and label AI marking provisional.'
       : teaching,
     item.mode === 'research' ? research : '',
+    item.kind === 'resume'
+      ? ''
+      : 'Use the relevant source or my notes. Write an original task on this objective. If connected and I agree, use issue_activity and wait for my own answer.',
     continuity,
   ]
     .filter(Boolean)

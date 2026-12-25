@@ -61,7 +61,10 @@ export function StudyStory() {
             Start with a topic, a syllabus or a reading list. Your tutor maps out the course with you and
             checks what you already know before picking a first lesson.
           </p>
-          <p>Once you confirm the outline, use a ready-made prompt to organise a chat for each subject.</p>
+          <p>
+            Add a new handout after class. Review the changes, keep the parts you need and pick up where you
+            left off.
+          </p>
         </div>
         <figure>
           <CourseSketch />
@@ -98,10 +101,11 @@ export function StudyStory() {
           <h2 id="dates-title">
             Plan around exams and homework<span>.</span>
           </h2>
-          <p>Add deadlines across your subjects and export them to your calendar.</p>
           <p>
-            Choose how much time you have. Each suggested task comes with a reason and a prompt for your chat.
+            Tell your tutor how much time you have each day. Pin a task to Friday and see what still needs a
+            slot.
           </p>
+          <p>Move a review, export deadlines to your calendar or start a suggested task in your chat.</p>
         </section>
         <section id="exams" tabIndex={-1} aria-labelledby="paper-title">
           <figure>
@@ -114,7 +118,10 @@ export function StudyStory() {
             Bring a past paper you can share. Your AI can explain the marking, write fresh exam-style
             questions or build a full practice paper for your course.
           </p>
-          <p>Start a timer or go at your own pace. Your paper, answers and feedback stay in History.</p>
+          <p>
+            Work through timed sections or go at your own pace. Reopen each answer in History to practise the
+            step you missed.
+          </p>
         </section>
       </div>
       <section className="chapter pair reverse" id="sources" tabIndex={-1} aria-labelledby="sources-title">
@@ -126,7 +133,10 @@ export function StudyStory() {
             Bring your own readings. Your tutor can find the passage behind a claim, explain the argument and
             flag where two authors disagree.
           </p>
-          <p>With web access, it can also check your syllabus against the exam board’s latest guidance.</p>
+          <p>
+            With web access, check the latest syllabus. Save a page reference or a short passage so your next
+            chat can use the same edition.
+          </p>
         </div>
         <figure>
           <SourcesSketch />

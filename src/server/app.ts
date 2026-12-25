@@ -1,7 +1,9 @@
+import { saveWeek, scheduleSchema } from './schedule'
+import { previewSchema, applySchema, previewCourse, applyCourse } from './courses'
 import { syncStatus } from './sync'
 import { z } from 'zod'
 import { authRoute } from './auth'
-import { change } from './actions'
+import { change, quickCheck } from './actions'
 import { studySchemas, type StudyAction, focus, filter, workRef } from './contracts'
 import { getSession, throttle, updateProfile, clearExpired } from './identity'
 import { workspace, getWork, findWork } from './records'
@@ -14,6 +16,7 @@ import { portabilityRoute } from './portability'
 import { claimPass } from './study-pass'
 
 export interface Runtime {
+  options?: import('./http').StudyOptions
   db: D1Database
   origin: string
   ip: string
@@ -72,23 +75,34 @@ async function route(req: Request, env: Runtime) {
     const ok = await db
       .prepare(
         `SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table'
-           AND name IN ('users','work','subjects','papers','shares','connection_status','study_updates')) +
+           AND name IN ('users','work','subjects','papers','shares','connection_status','study_updates','study_schedule')) +
            (SELECT COUNT(*) FROM pragma_table_info('shares') WHERE name IN ('weekly','request_id')) +
-           (SELECT COUNT(*) FROM pragma_table_info('work') WHERE name IN ('reflection','teaching_method')) AS n`,
+           (SELECT COUNT(*) FROM pragma_table_info('work') WHERE name IN ('reflection','teaching_method','details')) +
+           (SELECT COUNT(*) FROM pragma_table_info('subjects') WHERE name IN ('outline','materials')) +
+           (SELECT COUNT(*) FROM pragma_table_info('submissions') WHERE name='assessment') AS n`,
       )
       .first<number>('n')
     return json(
-      { service: 'grademy', version: '0.4.0', ready: ok === 11, oauth: !!oauth },
-      ok === 11 ? 200 : 503,
+      { service: 'grademy', version: '0.5.0', ready: ok === 16, oauth: !!oauth },
+      ok === 16 ? 200 : 503,
     )
   }
   if (isPost)
-    req = await limited(req, path === '/api/import' ? 3_000_000 : path === '/api/study-pass' ? 512 : maxBody)
+    req = await limited(
+      req,
+      path === '/api/import'
+        ? 3_000_000
+        : /^\/api\/papers\/[a-f0-9-]{36}\/(draft|submit)$/.test(path)
+          ? 1_500_000
+          : path === '/api/study-pass'
+            ? 512
+            : maxBody,
+    )
   if (path === '/api/study-pass') return claimPass(req, db, origin, ip, now)
   if (path === '/mcp' || path === '/mcp/') {
     ensure(!from || from === origin, 403, 'Connect from an MCP client.')
     if (isPost) await throttle(db, 'mcp:' + ip, now, 360, 60)
-    return mcp(req, db, origin, now, oauth)
+    return mcp(req, db, origin, now, oauth, env.options)
   }
   if (metadata || path.startsWith('/oauth/')) {
     if (!oauth) return json({ error: 'This instance uses connection keys.' }, 404)
@@ -140,7 +154,7 @@ async function route(req: Request, env: Runtime) {
     )
   if (path.startsWith('/api/auth/')) return authRoute(req, db, origin, now, session, ip)
   ensure(session, 401, 'Sign in to open this study record.')
-  const ctx = { db, user: session.user, now, origin }
+  const ctx = { db, user: session.user, now, origin, options: env.options }
   if (isPost) await throttle(db, 'web:' + ctx.user.id, now, 180, 60)
   if (path === '/api/connections' || path.startsWith('/api/connections/'))
     return connections(req, ctx, session, oauth)
@@ -163,6 +177,14 @@ async function route(req: Request, env: Runtime) {
     throw new ApiError(404, 'Unknown page.')
   }
   const body = await req.json()
+  if (path === '/api/schedule') return json(await saveWeek(ctx, scheduleSchema.parse(body), 'dashboard'))
+  if (path === '/api/course/preview') return json(await previewCourse(ctx, previewSchema.parse(body)))
+  if (path === '/api/course/apply') return json(await applyCourse(ctx, applySchema.parse(body), 'dashboard'))
+  if (path === '/api/practice-option') {
+    const request = studySchemas.start_practice.parse(body)
+    const candidate = await quickCheck(ctx, request)
+    return json({ available: !!candidate })
+  }
   if (path === '/api/profile') return json(await updateProfile(ctx, body))
   if (path === '/api/plan') {
     const data = await workspace(ctx, focus.parse(body))

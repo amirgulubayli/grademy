@@ -104,9 +104,12 @@ export function useWorkspace(account: string) {
 }
 
 const actions: Record<string, string> = {
+  save_week_plan: 'Weekly plan',
   save_course: 'Subject',
+  apply_course_update: 'Course update',
   save_commitment: 'Task',
   issue_activity: 'New question',
+  issue_calculation: 'Calculation',
   start_practice: 'Practice',
   record_study: 'Study record',
   save_checkpoint: 'Working',

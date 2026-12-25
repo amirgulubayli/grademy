@@ -74,6 +74,10 @@ npm run test:worker
 git diff --check
 ```
 
+For **0.5.0**, take a recovery point and apply [0009_courses.sql](../migrations/0009_courses.sql) after all earlier migrations. It backfills permanent objective IDs, adds optional work and submission details, and creates a per-account schedule. It retains the flat topic list for existing clients. Test the migration on an isolated instance first. Run `node scripts/verify-worker.mjs` with the intended environment before deploying any prebuilt output. The build command also runs this check to catch a stale Worker or D1 target.
+
+To disable local examples set `GRADEMY_CATALOGUE=off`. To switch off new provisional follow-ups and adaptive ranking changes independently, set `GRADEMY_ADAPTIVE=off`. Restart a local server or rebuild and deploy the Worker. These switches leave saved courses and work intact. Prefer the flags for a teaching rollback. Older Workers do not know about stable labels, sections or newer schedules. Avoid editing migrated courses on an older build. Retain the additive schema when reverting the Worker.
+
 Apply the [study sync migration](../migrations/0008_study_sync.sql) before deploying 0.4.0. It adds one last-update row per active account on the first new study save and two fields for sharing. Existing family links default to counts only. The health check requires the table and both columns. The preceding Worker tolerates these additions. A rollback to 0.3.0 hides weekly views and will not advance the study cursor. Reload the dashboard after restoring the newer Worker.
 
 The [teaching feedback migration](../migrations/0007_teaching_feedback.sql) adds two nullable fields to work. Existing lessons stay unlabelled. Apply it before updating the service. Health checks require both fields. Rolling back the Worker leaves these optional fields in place.

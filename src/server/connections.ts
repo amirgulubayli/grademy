@@ -138,7 +138,14 @@ export function resource(origin: string) {
     resource_documentation: origin + '/setup',
   }
 }
-export async function mcp(req: Request, db: D1Database, origin: string, now: number, auth?: OAuth) {
+export async function mcp(
+  req: Request,
+  db: D1Database,
+  origin: string,
+  now: number,
+  auth?: OAuth,
+  options?: Context['options'],
+) {
   const key = /^Bearer ([^\s]{1,4096})$/i.exec(req.headers.get('Authorization') || '')?.[1]
   let account: { owner: string; host: string; canWrite: boolean; connection?: string } | null = null
   if (key?.startsWith('gmy_')) {
@@ -179,5 +186,5 @@ export async function mcp(req: Request, db: D1Database, origin: string, now: num
     return res
   }
   if (req.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } })
-  return serveMcp(req, { db, user, now, origin }, account.host, account.canWrite, account.connection)
+  return serveMcp(req, { db, user, now, origin, options }, account.host, account.canWrite, account.connection)
 }

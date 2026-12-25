@@ -1,8 +1,7 @@
+import { CourseOutline } from './CourseOutline'
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Plus } from 'lucide-react'
-import { topicKey, objectiveId } from '../domain/evidence'
-import { stageLabel } from '../domain/learning'
-import { plan } from '../domain/planner'
+import { topicKey } from '../domain/evidence'
 import { subjectPrompt } from '../domain/prompts'
 import { CalendarExport, Summary } from './Sessions'
 import type { Commitment, Subject } from '../domain/types'
@@ -10,8 +9,8 @@ import { Entry, ErrorLine, Modal, Square, dayOf, formatDate, minutes, useTask } 
 import { save, useStudy } from './study'
 
 function fields(s: Subject) {
-  const { id, name, goal, source, deadline, colour, version, topics, archived } = s
-  return { id, name, goal, source, deadline, colour, version, topics, archived }
+  const { id, name, goal, source, deadline, colour, version, archived } = s
+  return { id, name, goal, source, deadline, colour, version, archived }
 }
 export function EditSubject({ subject }: { subject?: Subject }) {
   const { data, refresh, open } = useStudy()
@@ -40,7 +39,10 @@ export function EditSubject({ subject }: { subject?: Subject }) {
               {
                 ...(subject ? fields(subject) : {}),
                 name,
-                topics: outline,
+                topics:
+                  subject && (subject.topics.length > 80 || topics === subject.topics.join('\n'))
+                    ? undefined
+                    : outline,
                 goal: f.get('goal'),
                 deadline: f.get('deadline'),
                 source: f.get('source'),
@@ -90,6 +92,7 @@ export function EditSubject({ subject }: { subject?: Subject }) {
           Topics
           <textarea
             rows={3}
+            readOnly={!!subject && subject.topics.length > 80}
             name="topics"
             placeholder="One topic per line, or separate with commas"
             value={topics}
@@ -105,6 +108,12 @@ export function EditSubject({ subject }: { subject?: Subject }) {
             placeholder="Syllabus link, edition, page or section"
           />
         </label>
+        {subject && (
+          <small>
+            Use Update course to rename a topic without separating earlier work.
+            {subject.topics.length > 80 ? ' This large outline is read-only here.' : ''}
+          </small>
+        )}
         {(removed.length > 0 || clearingDate) && (
           <label className="tick" key={JSON.stringify([removed, clearingDate])}>
             <input required type="checkbox" />
@@ -339,34 +348,7 @@ export function Subjects({ id }: { id?: string }) {
         )}
       </div>
       <Summary subject={s} items={items} />
-      <section className="stack divided">
-        <h2>Course outline</h2>
-        {s.source && <small>Course reference · {s.source}</small>}
-        {s.topics.length ? (
-          <div className="list">
-            {s.topics.map((t) => (
-              <Entry
-                key={t}
-                title={t}
-                index={s.colour}
-                end={
-                  stageLabel[
-                    data.plan.objectives.find((o) => o.objectiveId === objectiveId(s.id, t))?.stage ??
-                      'diagnose'
-                  ]
-                }
-                run={() => {
-                  const item = plan({ ...data, subjectId: s.id, topic: t }).suggestions[0]
-                  if (item) open({ kind: 'suggestion', item })
-                  else open({ kind: 'prompt', title: 'Study ' + t, value: subjectPrompt(data.profile, s) })
-                }}
-              />
-            ))}
-          </div>
-        ) : (
-          <p className="dim">Use the workspace prompt to research a course outline or add topics in Edit.</p>
-        )}
-      </section>
+      <CourseOutline key={s.id} subject={s} />
       {!s.archived && (
         <section className="stack divided">
           <div className="apart">
