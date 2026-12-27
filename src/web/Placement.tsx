@@ -24,14 +24,17 @@ type Props = { workspace: Workspace; refresh: Refresh; subjectId?: string; minut
 const hasExam = (data: Workspace) => data.work.some((w) => w.status === 'open' && w.paperDeadline)
 const counts = (r: ReturnType<typeof competence>) =>
   r.total === null
-    ? 'Scope not confirmed'
+    ? 'No topics confirmed yet'
     : r.unchecked === r.total
       ? 'No topics checked yet'
-      : r.independent +
-        ' of ' +
-        r.total +
-        ' topics shown independently' +
-        (r.recalled ? ' · ' + r.recalled + ' recalled later' : '')
+      : r.total === 1
+        ? r.recalled
+          ? 'Recalled without help later'
+          : r.independent
+            ? 'Answered without help'
+            : 'Still practising'
+        : `Answered without help in ${r.independent} of ${r.total} topics` +
+          (r.recalled ? ' · ' + r.recalled + ' recalled later' : '')
 
 export function PlacementSummary({ workspace: data }: { workspace: Workspace }) {
   const courses = data.subjects.filter((s) => !s.archived)
@@ -39,9 +42,14 @@ export function PlacementSummary({ workspace: data }: { workspace: Workspace }) 
   return (
     <details className="placement-summary">
       <summary>Skills by subject</summary>
-      <p className="dim">Each topic counts once. A later recall is included in the independent total.</p>
+      <p className="dim">
+        Each topic counts once, even if you answer correctly without help on several different days.
+      </p>
       {data.partialHistory && (
-        <small>Recent records only. Ask your connected tutor for the full evidence for a topic.</small>
+        <small>
+          These totals use your recent work. Ask your connected tutor to look further back for a specific
+          topic.
+        </small>
       )}
       <div className="list">
         {courses.map((s) => {
@@ -123,10 +131,10 @@ export function WorkSignal({
       value === 'resume'
         ? 'Ready to resume.'
         : value === 'disputed'
-          ? 'Excluded from progress. Your original answer is still here.'
+          ? 'This result won’t count towards progress, but we’ve kept your original answer.'
           : open
-            ? 'Saved without a mark. You can return from History.'
-            : 'Saved. A new example can check this step.',
+            ? 'Saved without a mark so you can pick it up later in History.'
+            : 'Your response is saved. Try another example to check this step.',
       async () => onSaved?.(await api<Work>('/api/work?id=' + w.id)),
     )
   }
@@ -143,7 +151,7 @@ export function WorkSignal({
       {open ? (
         signal ? (
           <>
-            <p>Return whenever you like. No failure was recorded.</p>
+            <p>You can return to this question without it counting as a wrong answer.</p>
             {button('resume', 'Resume this question')}
           </>
         ) : (
@@ -243,10 +251,10 @@ function Evidence({ data, subject }: { data: Workspace; subject: Subject }) {
       ) : assessment ? (
         <p>Confirm the assessment topics in Progress to check your coverage.</p>
       ) : (
-        <p>Add a course outline when you know it. You can study from your goal now.</p>
+        <p>You can start with your goal and add a course outline later.</p>
       )}
       {data.partialHistory && (
-        <small>Recent records only. Ask your connected tutor for a full topic review.</small>
+        <small>These results cover recent work. Ask your connected tutor to review earlier attempts.</small>
       )}
       {calculation && (
         <button className="textlink" onClick={() => inspect(calculation.id)}>
@@ -449,7 +457,7 @@ function CoursePlacement({ workspace: data, refresh, subject: s, minutes }: Prop
                 save(
                   'class',
                   { position: { label: f.get('label'), date: f.get('day') } },
-                  'Class updated. Your lesson and evidence are unchanged.',
+                  'Your class position is up to date. Your lesson and previous answers haven’t changed.',
                 )
               }}
             >
@@ -522,7 +530,9 @@ function CoursePlacement({ workspace: data, refresh, subject: s, minutes }: Prop
               <small>{criterion}</small>
               {sameTopic && session.prior && <small>Earlier report · {session.prior}. Unverified.</small>}
               {stored?.imported && (
-                <small>Imported starting point. Only fresh attempts can add evidence here.</small>
+                <small>
+                  You imported this starting point. Only new attempts will count towards your progress.
+                </small>
               )}
               <p className="placement-why">{move.reason}</p>
               {status === 'active' && !outdated && move.kind !== 'stop' && (
@@ -543,11 +553,12 @@ function CoursePlacement({ workspace: data, refresh, subject: s, minutes }: Prop
                   )}
                   {!current && canAsk && (
                     <small>
-                      Written responses wait for review. Available short checks use grademy’s answer key.
+                      Grademy marks short answers when it has an answer key. Written responses need a separate
+                      review.
                     </small>
                   )}
                   {!remaining && !current && (
-                    <small>The agreed sample is complete. Use the next step in your chat.</small>
+                    <small>You’ve finished the sample. Take the next step back to your tutor chat.</small>
                   )}
                   {session.question && !current && <p>{session.question}</p>}
                   {!current && (
@@ -567,7 +578,11 @@ function CoursePlacement({ workspace: data, refresh, subject: s, minutes }: Prop
                             className="textlink"
                             disabled={task.busy}
                             onClick={() =>
-                              save('adjust', { adjustment }, 'Teaching step updated. No mark changed.')
+                              save(
+                                'adjust',
+                                { adjustment },
+                                'Your next step has changed, and your mark stays the same.',
+                              )
                             }
                           >
                             {label}
@@ -591,7 +606,7 @@ function CoursePlacement({ workspace: data, refresh, subject: s, minutes }: Prop
                     onClick={() => {
                       if (task.busy) return
                       if (resume) save('resume', {}, 'Ready to continue.')
-                      else save('pause', {}, 'Paused. Your current step is saved.')
+                      else save('pause', {}, 'We’ve saved your place for when you’re ready to continue.')
                     }}
                   >
                     {outdated ? 'Confirm topic and resume' : resume ? 'Resume lesson' : 'Pause lesson'}
@@ -602,7 +617,9 @@ function CoursePlacement({ workspace: data, refresh, subject: s, minutes }: Prop
                     type="button"
                     className="textlink"
                     disabled={task.busy}
-                    onClick={() => save('finish', {}, 'Placement closed. Your work stays in History.')}
+                    onClick={() =>
+                      save('finish', {}, 'You’ve finished this check. Your answers are in History.')
+                    }
                   >
                     Finish check
                   </button>
@@ -634,7 +651,7 @@ function CoursePlacement({ workspace: data, refresh, subject: s, minutes }: Prop
                       ...(route === 'survey' && { minutes: Number(f.get('minutes')) }),
                     },
                   },
-                  'Starting point saved. Continue in your chat or open a question here.',
+                  'Now that you’ve saved your starting point, you can continue in your chat or try a question here.',
                 )
               }}
             >
@@ -659,15 +676,18 @@ function CoursePlacement({ workspace: data, refresh, subject: s, minutes }: Prop
                   </select>
                 </label>
               ) : (
-                <small>Use your goal until you have an outline. No course grade will be inferred.</small>
+                <small>
+                  Your goal guides the lesson until you add an outline. It won’t be used to estimate a course
+                  grade.
+                </small>
               )}
               {route === 'work' && (
                 <label>
                   What should your tutor look at?
                   <input name="prior" maxLength={500} placeholder="e.g. Feedback on my last essay" />
                   <small>
-                    Connected tutors can read this reference for this subject. Give the file directly to your
-                    tutor.
+                    Connected tutors can see the reference you save here. Share the file itself in your tutor
+                    chat.
                   </small>
                 </label>
               )}

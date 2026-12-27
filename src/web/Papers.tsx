@@ -133,8 +133,8 @@ function Library({ workspace, refresh, paperId, mockId }: Props) {
                   </p>
                 ))}
                 <p>
-                  Self-directed practice. Starting freezes the conditions. A timer keeps running if you leave.
-                  Only saved answers count when time runs out.
+                  Once you start, you can’t change the conditions. If you choose a timed attempt, the clock
+                  keeps running when you leave and only saved answers count when time runs out.
                 </p>
                 <div className="gp-line">
                   {paper.minutes > 0 && (
@@ -179,7 +179,10 @@ function Library({ workspace, refresh, paperId, mockId }: Props) {
             mockId={mockId}
           />
           {list?.length === 0 && (
-            <p>No papers yet. Prepare one here or ask your connected assistant to prepare one.</p>
+            <p>
+              You can create your first paper here or ask your connected tutor to write one from your
+              syllabus.
+            </p>
           )}
           {list?.map((p) => (
             <button className="gp-row" key={p.id} onClick={() => select(p.id)}>
@@ -300,7 +303,7 @@ function Create({
             type="button"
             onClick={() =>
               (navigator.clipboard?.writeText(prompt) ?? Promise.reject())
-                .then(() => say('Prompt copied. Paste it in your assistant.'))
+                .then(() => say('Paste the copied prompt into your tutor chat.'))
                 .catch(() => say('Select and copy the prompt below.'))
             }
           >
@@ -379,7 +382,9 @@ function Runner({ initial, back, update }: { initial: Paper; back: () => void; u
       if (next.sealed !== null) update()
     } catch (e) {
       fail(
-        e instanceof RequestError ? e.message : 'Connection lost. Your changes may be unsaved. Retry here.',
+        e instanceof RequestError
+          ? e.message
+          : 'Your connection dropped before we could confirm the save. Try again here to keep your changes.',
       )
     } finally {
       lock(false)

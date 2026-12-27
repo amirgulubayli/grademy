@@ -1,5 +1,5 @@
 import { portableTutor } from '../domain/tutor'
-import { notebookPrompt } from '../domain/notebook'
+import { notebookFormats, notebookPrompt, type NotebookFormat } from '../domain/notebook'
 
 export const repo = 'https://github.com/amirgulubayli/grademy'
 
@@ -19,6 +19,43 @@ export type LessonStart = keyof typeof lessonStarts
 
 export function lessonStart(value?: string | null): LessonStart | undefined {
   return value && Object.hasOwn(lessonStarts, value) ? (value as LessonStart) : undefined
+}
+
+export const assistants = ['ChatGPT', 'Claude', 'Gemini', 'NotebookLM'] as const
+export type SetupChoice = {
+  host: (typeof assistants)[number]
+  method?: LessonStart
+  format: NotebookFormat
+  plain: boolean
+}
+
+// Keep the same starting point through sign-in. Never forward a return URL,
+// a pasted answer, the clipboard state or a claim that access was granted.
+export function readSetup(search: string, preferred?: string): SetupChoice {
+  const params = new URLSearchParams(search)
+  const host =
+    assistants.find((a) => a === params.get('ai')) ?? assistants.find((a) => a === preferred) ?? 'ChatGPT'
+  const format = params.get('format')
+  return {
+    host,
+    method: lessonStart(params.get('method')),
+    format: format && Object.hasOwn(notebookFormats, format) ? (format as NotebookFormat) : 'Quiz',
+    plain: host !== 'NotebookLM' && params.get('mode') === 'chat',
+  }
+}
+
+export function setupLink(choice: SetupChoice, route: 'setup' | 'login' | 'signup' = 'setup') {
+  const params = new URLSearchParams()
+  if (route === 'signup') params.set('intent', 'create')
+  if (route !== 'setup') params.set('setup', '1')
+  params.set('ai', choice.host)
+  if (choice.host === 'NotebookLM') {
+    if (choice.format !== 'Quiz') params.set('format', choice.format)
+  } else {
+    if (choice.method) params.set('method', choice.method)
+    if (choice.plain) params.set('mode', 'chat')
+  }
+  return (route === 'setup' ? '/setup?' : '/app?') + params.toString()
 }
 
 type SetupOptions = {

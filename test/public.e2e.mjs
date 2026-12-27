@@ -17,7 +17,13 @@ test('A first visit and setup still work when the optional session check fails',
       )
     await Promise.all([failedSession(), page.goto('/')])
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Studying with AI, optimized for free.')
-    await expect(page.locator('.hero .lede')).toHaveText('Your tutor learns what works for you.')
+    await expect(page.locator('.hero .lede')).toHaveText(
+      'Grademy helps your AI tutor pick up where you left off, explain a tricky idea another way and plan around your next exam.',
+    )
+    await expect(page.locator('meta[name=description]')).toHaveAttribute(
+      'content',
+      await page.locator('.hero .lede').innerText(),
+    )
     await expect(link('Sign in')).toBeVisible()
     await Promise.all([failedSession(), link('Get Started').click()])
     assert.equal(new URL(page.url()).pathname, '/setup')
@@ -26,6 +32,11 @@ test('A first visit and setup still work when the optional session check fails',
     await expect(button('Claude')).toHaveAttribute('aria-pressed', 'true')
     await button('View prompt').click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/get_study_context/)
+    await button('Setup help').focus()
+    await page.keyboard.press('Enter')
+    await expect(button('Back to setup')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(button('Setup help')).toBeFocused()
     await button('Setup help').click()
     await button('Use without connecting').click()
     await button('View prompt').click()
@@ -164,6 +175,7 @@ test('Landing, interactive teaching, sample progress, recall and notebook setup'
     await page.reload()
     await expect(button('NotebookLM')).toHaveAttribute('aria-pressed', 'true')
     await expect(format).toHaveValue('Slide Deck')
+    await expect(link('Sign in')).toHaveAttribute('href', '/app?setup=1&ai=NotebookLM&format=Slide+Deck')
     await expect(page.getByText('Start in ChatGPT or Claude')).toBeVisible()
     await page.goto('/privacy')
     await expect(page.locator('main')).toContainText('18 and over')
@@ -195,6 +207,7 @@ test('Landing, interactive teaching, sample progress, recall and notebook setup'
       await expect(custom).toHaveValue(/plausible mistake/)
       await expect(custom).not.toHaveValue(/Added the discount|£80/)
       await button('Claude').click()
+      await expect(link('Sign in')).toHaveAttribute('href', '/app?setup=1&ai=Claude&method=diagnose')
       await button('View prompt').click()
       await expect(custom).toHaveValue(/plausible mistake/)
       await button('Copy this prompt').click()

@@ -1,12 +1,13 @@
 import { createContext, useContext } from 'react'
 import type { Recommendation, Subject, Commitment, Workspace, Work } from '../domain/types'
 import { api } from './api'
+import type { SetupChoice } from './setup'
 
 export type Panel =
   | {
       kind: 'account' | 'sync' | 'connections' | 'preferences' | 'data' | 'access' | 'delete'
     }
-  | { kind: 'setup'; host?: string }
+  | { kind: 'setup'; choice?: SetupChoice }
   | { kind: 'subject'; subject?: Subject }
   | {
       kind: 'commitment'

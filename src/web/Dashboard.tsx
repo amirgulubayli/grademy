@@ -8,7 +8,7 @@ import { useWorkspace, SyncButton, SyncPanel } from './Sync'
 import { Account, Connections, Preferences, PersonalData, Security, SetupModal, Delete } from './Account'
 import { Subjects, EditSubject, EditCommitment } from './Subjects'
 import { Overview } from './Overview'
-import { selectedAssistant } from './Site'
+import { readSetup } from './setup'
 import { Progress, Practice } from './Progress'
 import { History, WorkDialog, AddWork } from './History'
 import { Sharing } from './Sharing'
@@ -59,7 +59,7 @@ function Panels({ panel }: { panel: Panel }) {
     case 'data':
       return <PersonalData />
     case 'setup':
-      return <SetupModal initial={panel.host} />
+      return <SetupModal initial={panel.choice} />
     case 'subject':
       return <EditSubject subject={panel.subject} />
     case 'commitment':
@@ -91,7 +91,7 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
     // Never interrupt an invitation, a paper, or a link to a specific piece of work.
     if (hash || profile.role !== 'student') return null
     return fresh || new URLSearchParams(location.search).get('setup') === '1'
-      ? { kind: 'setup', host: selectedAssistant() }
+      ? { kind: 'setup', choice: readSetup(location.search, profile.preferences.host) }
       : null
   })
   // A save can outlive the dialog that started it. Refresh the record, but
@@ -100,6 +100,13 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
     (next: Panel | null) => open((current) => (current === panel ? next : current)),
     [panel],
   )
+  // Opening practice is a one-time action. Keep the subject filter in the URL
+  // so a second link to the same subject can open the disclosure again.
+  const practiceOpened = useCallback(() => {
+    if (location.hash !== hash || !hash.endsWith('/practice')) return
+    history.replaceState(history.state, '', hash.slice(0, -'/practice'.length))
+    setHash(location.hash)
+  }, [hash])
   const [range, setRange] = useState(14)
   const main = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -210,7 +217,12 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
                   />
                 )}
                 {page === 'subjects' && <Subjects id={id} />}
-                {page === 'progress' && <Progress subjectId={id} />}
+                {page === 'progress' && (
+                  <Progress
+                    subjectId={id}
+                    onPracticeLink={target === 'practice' ? practiceOpened : undefined}
+                  />
+                )}
                 {page === 'history' && (
                   <History
                     subjectId={raw === 'history' ? id : undefined}

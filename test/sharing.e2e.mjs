@@ -41,7 +41,7 @@ test('Role-specific tabs, private invitations, a class, feedback and withdrawal'
       await chooseKey(recipient.page, false)
       await recipient.button('New account').click()
       await chooseKey(recipient.page)
-      await expect(recipient.page.getByLabel('How will you use grademy?')).toHaveValue('parent')
+      await expect(recipient.page.getByLabel('How will you use Grademy?')).toHaveValue('parent')
       assert.equal(await recipient.page.getByText(/Physics|perpendicular/).count(), 0)
       await recipient.page.locator('[name=name]').fill('Alex Sample')
       await recipient.page.locator('[name=terms]').check()

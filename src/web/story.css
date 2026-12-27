@@ -43,6 +43,10 @@
   line-height: 1.24;
   text-wrap: balance;
 }
+.marketing .hero .lede {
+  max-width: min(54ch, 88%);
+  text-wrap: balance;
+}
 .marketing .cost {
   margin-top: 1.4em;
   font-size: 0.95em;
@@ -733,6 +737,10 @@
   .marketing .last-action .row {
     gap: 8px;
   }
+  .marketing .hero .lede {
+    max-width: min(44ch, 100%);
+    padding-inline: 4px;
+  }
   .marketing .cost {
     font-size: 14px;
     text-wrap: balance;
@@ -813,6 +821,7 @@
   .illustration .pen:not([fill]) {
     fill: var(--sketch);
   }
+  .guide-illustration .ink path[stroke='var(--ink)'],
   .illustration .ink > path:first-child[opacity] {
     stroke: var(--dim);
   }

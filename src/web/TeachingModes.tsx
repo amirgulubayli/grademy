@@ -42,10 +42,10 @@ function recall(round: number): Example {
     support: 'worked',
     icon: Brain,
     sketch: `${rate}% of ${amount}`,
-    question: 'Can you work it out from memory?',
+    question: 'Can you work this out in your head?',
     key: String(answer),
-    hint: `Divide ${amount} by ${divisor}${parts === 1 ? '.' : ', then multiply by ' + parts + '.'}`,
-    reason: `${rate}% of ${amount} is ${answer}. Divide ${amount} by ${divisor}${parts === 1 ? '.' : ', then multiply by ' + parts + '.'}`,
+    hint: `Think of ${rate}% as ${parts}/${divisor}. If you split ${amount} into ${divisor} equal parts, how much is one part?`,
+    reason: `${rate}% is ${parts}/${divisor} of the whole. So ${amount} ÷ ${divisor}${parts === 1 ? '' : ' × ' + parts} = ${answer}.`,
   }
 }
 
@@ -57,11 +57,11 @@ const examples: Example[] = [
     support: 'draw',
     icon: GitFork,
     sketch: '¾  =  0.75  =  ?',
-    question: 'Three quarters of the seats are taken. What percentage is that?',
+    question: 'A theatre is three quarters full. What percentage of the seats are taken?',
     choices: ['25%', '34%', '75%'],
     key: '75%',
     hint: 'One quarter is 25 out of 100.',
-    reason: 'Three lots of 25 make 75, so ¾, 0.75 and 75% all describe the same share.',
+    reason: 'Picture 100 seats in four equal blocks. If three blocks are full, that’s 3 × 25 seats, or 75%.',
   },
   {
     method: 'draw',
@@ -69,7 +69,7 @@ const examples: Example[] = [
     support: 'worked',
     icon: ChartNoAxesCombined,
     sketch: '',
-    question: 'Each strip is the same size. What percentage is shaded?',
+    question: 'The five strips are equal. What percentage of the whole is shaded?',
     choices: ['30%', '60%', '75%'],
     key: '60%',
     hint: 'Divide 100% into five equal parts.',
@@ -81,11 +81,11 @@ const examples: Example[] = [
     support: 'draw',
     icon: Sigma,
     sketch: '10% of £80 = £8',
-    question: 'Double £8 to get 20% of £80. Now add another 10%. How much is 30% of £80?',
+    question: 'You need to pay a 30% deposit on an £80 ticket. How much is the deposit?',
     choices: ['£16', '£24', '£30'],
     key: '£24',
     hint: '30% is three lots of 10%.',
-    reason: '£8 + £8 + £8 = £24. A smaller percentage can help you build a larger one.',
+    reason: 'Each 10% is worth £8. The deposit is three lots of £8, which comes to £24.',
   },
   {
     method: 'diagnose',
@@ -93,11 +93,11 @@ const examples: Example[] = [
     support: 'worked',
     icon: SearchCheck,
     sketch: '£80 − 25% = £55 ?',
-    question: 'A shop takes 25% off an £80 jacket. What went wrong here?',
+    question: 'A shop takes 25% off an £80 jacket. Sam says it now costs £55. What did Sam do?',
     choices: ['Took off £25', 'Added the discount', 'Nothing'],
     key: 'Took off £25',
     hint: 'The discount is one quarter of the original price.',
-    reason: '25% of £80 is £20. Subtract £20 from £80 to get £60.',
+    reason: 'Sam treated 25% as £25. A quarter of £80 is £20, so the jacket costs £60.',
   },
   {
     method: 'explain',
@@ -106,9 +106,10 @@ const examples: Example[] = [
     icon: AudioLines,
     sketch: '100 → 150 → 75',
     question:
-      'Explain why a 50% rise followed by a 50% fall leaves you below the start. Say it in your own words first.',
+      'A price goes up by 50%, then down by 50%. How would you explain to a friend why the two changes don’t cancel out?',
     hint: 'Which number is the second 50% taken from?',
-    reason: 'The base changes. Half of 100 adds 50, but half of 150 takes away 75. You end up at 75.',
+    reason:
+      'The base changes. You add half of 100, which is 50. Then you take away half of 150, which is 75. That leaves you with 75.',
   },
   {
     method: 'apply',
@@ -132,7 +133,7 @@ const examples: Example[] = [
       'After a 20% discount, a bike costs £72. Find the original price and show your working. (2 marks)',
     hint: '£72 represents 80% of the original price.',
     reason:
-      'One mark for dividing £72 by 0.8, one for the original price of £90. Check by taking £18 off £90.',
+      'The sale price is 80% of the original. Give one mark for £72 ÷ 0.8 and one for £90. To check, take 20% off £90.',
   },
 ]
 export function TeachingModes() {
@@ -153,6 +154,10 @@ export function TeachingModes() {
       <h2 id="modes-title">
         One topic, infinite ways to learn it<span>.</span>
       </h2>
+      <p>
+        See how percentages work in a diagram, explain them in your own words or try an exam question about
+        finding the original price after a discount.
+      </p>
       <div className="lesson-demo">
         <div role="group" aria-label="Explore teaching examples" className="mode-choices">
           {examples.map(({ method, icon: Icon }, i) => (
@@ -172,7 +177,9 @@ export function TeachingModes() {
           </div>
           <div aria-live="polite">
             {example.sketch ? (
-              <div className="pen-line">{example.sketch}</div>
+              <div className="pen-line" id="lesson-expression">
+                {example.sketch}
+              </div>
             ) : (
               <svg
                 viewBox="0 0 260 58"
@@ -192,7 +199,7 @@ export function TeachingModes() {
                 ))}
               </svg>
             )}
-            <h3>{example.question}</h3>
+            <h3 id="lesson-question">{example.question}</h3>
           </div>
           {example.method === 'recall' ? (
             <form
@@ -208,6 +215,7 @@ export function TeachingModes() {
               <input
                 name="answer"
                 aria-label="Your answer"
+                aria-describedby="lesson-expression lesson-question"
                 placeholder="Your answer"
                 required
                 inputMode="numeric"

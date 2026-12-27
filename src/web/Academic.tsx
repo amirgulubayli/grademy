@@ -217,7 +217,8 @@ function Review({
         </div>
       )}
       <p>
-        {minutes(p.plannedMinutes)} planned across courses. Booking time leaves your study totals unchanged.
+        {minutes(p.plannedMinutes)} planned across your courses. Your study total only changes when you log
+        the work.
       </p>
       {stale && <ErrorLine message="The record changed. Reopen the timetable and review the latest plan." />}
       <div className="row">
@@ -430,7 +431,7 @@ function Overview({
       </div>
       {!state.rules.length && !state.assessments.length && (
         <p>
-          Tell us when you can study and what is due. Review the dates and any gaps before reserving time.
+          Add your deadlines and the times you can study, then check how the sessions fit before booking them.
         </p>
       )}
       {list.length > 0 && (

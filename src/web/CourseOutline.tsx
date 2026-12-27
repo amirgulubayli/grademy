@@ -169,8 +169,8 @@ function EditOutline({ subject, close }: { subject: Subject; close: () => void }
           <summary>Source or revised edition</summary>
           <div className="stack">
             <small>
-              Keep the original in your AI. Save only a reference and a short passage you want available
-              across chats.
+              Keep the original document in your chat and save just the reference and a short passage to use
+              with your other tutors.
             </small>
             {sources.length > 0 && (
               <label>
@@ -262,7 +262,10 @@ function EditOutline({ subject, close }: { subject: Subject; close: () => void }
       </form>
       {preview && (
         <div className="stack">
-          <p>Only the changes shown below will be saved. Earlier answers and references stay in History.</p>
+          <p>
+            You’re saving only the changes below. You can still find your earlier answers and references in
+            History.
+          </p>
           {preview.differences.map((entry, i) => (
             <div className="stack divided" key={i}>
               <b>{entry.label}</b>

@@ -39,9 +39,12 @@ export function Goals() {
     <section id="progress" tabIndex={-1} className="chapter pair goals" aria-labelledby="track">
       <div>
         <h2 id="track">
-          Track your
-          <br className="desktop" /> study goals<span>.</span>
+          Track your study goals<span>.</span>
         </h2>
+        <p>
+          Progress shows how much you’ve practised and how often you got the answer right on your own. If you
+          needed a hint, the question still counts as practice.
+        </p>
         <div className="sample-label">
           Example study record · {day} {day === 1 ? 'day' : 'days'}
         </div>
@@ -51,7 +54,7 @@ export function Goals() {
             <dd>{minutes(time)}</dd>
           </div>
           <div>
-            <dt>Questions</dt>
+            <dt>Answered</dt>
             <dd>{questions}</dd>
           </div>
           <div>
@@ -142,21 +145,21 @@ const outcomes = [
   {
     name: 'Recalled it',
     label: '9 days',
-    note: 'After three correct checks, try again in nine days.',
+    note: 'After three correct answers without hints, you’ll revisit this in nine days.',
     tint: '#b6e6d5',
     mark: 'm205 63 7 6 11-13',
   },
   {
     name: 'With a hint',
     label: 'Retry',
-    note: 'This review is still due. Try again without the hint.',
+    note: 'The review is still due, so try a fresh question without a hint.',
     tint: '#ffdc7f',
     mark: 'M210 67q0-3-3-5-5-8 5-10 9-2 10 6 0 5-5 8v2h-7Zm1 5h5',
   },
   {
     name: 'Missed it',
     label: 'Now',
-    note: 'Revisit the missed step now. Then try a fresh question.',
+    note: 'Revisit the step that tripped you up, then try a different example.',
     tint: '#ffc2af',
     mark: 'm207 56 14 14m0-14-14 14',
   },
@@ -171,7 +174,10 @@ export function Recall() {
         <h2 id="memory-title">
           Active recall without making flashcards<span>.</span>
         </h2>
-        <p>Miss a step and your tutor brings it back sooner.</p>
+        <p>
+          A few days after a lesson, your tutor can ask a fresh question to see what stuck. Your answers help
+          it choose when to revisit the topic and which explanation to try next.
+        </p>
       </div>
       <figure className="schedule">
         <figcaption>Example review schedule</figcaption>

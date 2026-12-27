@@ -54,7 +54,8 @@ export function EditSubject({ subject }: { subject?: Subject }) {
               operation,
             )
             await refresh()
-            location.hash = !subject && data.subjects.length === 0 ? 'progress' : 'subjects/' + result.id
+            if (!subject && location.hash.startsWith('#history')) location.hash = 'history/' + result.id
+            else location.hash = !subject && data.subjects.length === 0 ? 'progress' : 'subjects/' + result.id
             open(null)
           })
         }}
@@ -63,7 +64,7 @@ export function EditSubject({ subject }: { subject?: Subject }) {
           Subject name
           <input
             name="name"
-            placeholder="e.g. A level Maths"
+            placeholder="A level Maths"
             autoComplete="off"
             required
             maxLength={96}
@@ -106,8 +107,8 @@ export function EditSubject({ subject }: { subject?: Subject }) {
         </label>
         {subject && (
           <small>
-            Use Update course to rename a topic without separating earlier work.
-            {subject.topics.length > 80 ? ' This large outline is read-only here.' : ''}
+            To rename a topic and keep its earlier work, choose “Update course”.
+            {subject.topics.length > 80 ? ' This outline is read-only here.' : ''}
           </small>
         )}
         {(removed.length > 0 || clearingDate) && (
@@ -242,14 +243,13 @@ export function Subjects({ id }: { id?: string }) {
   const { data, open, refresh, view } = useStudy()
   const { error, run, busy } = useTask()
   const today = dayOf(data.now, data.profile.timezone)
-  const [q, query] = useState('')
-  const filtered = data.subjects.filter((s) => s.name.toLowerCase().includes(q.toLowerCase().trim()))
+  const [q, search] = useState('')
+  const query = q.trim().toLowerCase()
+  const filtered = data.subjects.filter((s) => s.name.toLowerCase().includes(query))
   const found = filtered.filter((s) => !s.archived)
   const archived = filtered.filter((s) => s.archived)
   const current = data.subjects.find((s) => s.id === id)
-  const upcoming = data.commitments.filter(
-    (c) => !c.done && data.subjects.some((s) => s.id === c.subjectId && !s.archived),
-  )
+  const upcoming = data.commitments.filter((c) => !c.done && found.some((s) => s.id === c.subjectId))
   function show(s: Subject) {
     location.hash = 'subjects/' + s.id
   }
@@ -273,7 +273,7 @@ export function Subjects({ id }: { id?: string }) {
           <input
             type="search"
             value={q}
-            onChange={(e) => query(e.target.value)}
+            onChange={(e) => search(e.target.value)}
             aria-label="Search subjects"
             placeholder="Search subjects"
           />
@@ -285,19 +285,30 @@ export function Subjects({ id }: { id?: string }) {
                 key={s.id}
                 index={s.colour}
                 title={s.name}
-                detail={s.goal || s.topics.slice(0, 3).join(' · ') || 'Outline not added yet'}
-                end={s.deadline ? formatDate(s.deadline) : s.topics.length + ' topics'}
+                detail={s.goal || s.topics.slice(0, 3).join(' · ')}
+                end={
+                  s.deadline
+                    ? formatDate(s.deadline)
+                    : s.topics.length
+                      ? s.topics.length + (s.topics.length === 1 ? ' topic' : ' topics')
+                      : ''
+                }
                 run={() => show(s)}
               />
             ))}
           </div>
-        ) : (
+        ) : query && !archived.length ? (
+          <div className="row" role="status">
+            <p className="dim">No matching subjects.</p>
+            <button className="textlink" onClick={() => search('')}>
+              Clear search
+            </button>
+          </div>
+        ) : !data.subjects.length ? (
           <p className="dim">
-            {q
-              ? 'No subjects match your search.'
-              : 'Start with one subject. You can add a course outline and a target date later.'}
+            All you need to start is the subject name. You can add topics and deadlines when you have them.
           </p>
-        )}
+        ) : null}
         {upcoming.length > 0 && (
           <section className="stack">
             <h2>Upcoming work</h2>
@@ -308,7 +319,7 @@ export function Subjects({ id }: { id?: string }) {
                   <Entry
                     key={c.id}
                     title={c.title}
-                    detail={s.name + ' · ' + minutes(c.minutes)}
+                    detail={s.name + (c.minutes ? ' · ' + minutes(c.minutes) + ' left' : '')}
                     index={s.colour}
                     end={(c.date < today ? 'Overdue · ' : '') + formatDate(c.date)}
                     run={() => open({ kind: 'commitment', subjectId: s.id, item: c })}
@@ -326,14 +337,19 @@ export function Subjects({ id }: { id?: string }) {
             ))}
           </details>
         )}
-        <button className="textlink start" onClick={() => open({ kind: 'setup' })}>
-          Set up subjects with your AI <ArrowRight size={15} />
-        </button>
+        {!query && (
+          <div className="row">
+            <button className="textlink" onClick={() => open({ kind: 'setup' })}>
+              {data.subjects.length ? 'AI setup' : 'Connect your AI'} <ArrowRight size={15} />
+            </button>
+          </div>
+        )}
         <ErrorLine message={error} />
       </>
     )
   const s = current,
     items = data.work.filter((w) => w.subjectId === s.id)
+  const papersOnly = items.length > 0 && items.every((w) => w.paperId)
   const deadlines = data.commitments.filter((c) => c.subjectId === s.id)
   const setup = () =>
     open({ kind: 'prompt', title: 'Set up ' + s.name, value: subjectPrompt(data.profile, s) })
@@ -345,10 +361,9 @@ export function Subjects({ id }: { id?: string }) {
       <header className="apart pagehead">
         <div>
           <h1>{s.name}</h1>
-          <p>
-            {s.goal || 'No goal set'}
-            {s.deadline ? ' · ' + formatDate(s.deadline) : ''}
-          </p>
+          {(s.goal || s.deadline) && (
+            <p>{[s.goal, s.deadline && 'Target ' + formatDate(s.deadline)].filter(Boolean).join(' · ')}</p>
+          )}
         </div>
         <button className="textlink" onClick={() => open({ kind: 'subject', subject: s })}>
           Edit
@@ -356,7 +371,7 @@ export function Subjects({ id }: { id?: string }) {
       </header>
       <div className="row">
         {!s.archived && (
-          <a className="solid" href={'#progress/' + s.id}>
+          <a className="solid" href={'#progress/' + s.id + '/practice'}>
             Suggested practice <ArrowRight size={16} />
           </a>
         )}
@@ -390,8 +405,8 @@ export function Subjects({ id }: { id?: string }) {
                   {c.done && <Check size={15} />} {c.title}
                 </>
               }
-              detail={formatDate(c.date)}
-              end={minutes(c.minutes)}
+              detail={(!c.done && c.date < today ? 'Overdue · ' : '') + formatDate(c.date)}
+              end={c.done ? 'Completed' : c.minutes ? minutes(c.minutes) + ' left' : ''}
               run={() => open({ kind: 'commitment', subjectId: s.id, item: c })}
             />
           ))}
@@ -401,22 +416,41 @@ export function Subjects({ id }: { id?: string }) {
       <section className="divided">
         <div className="apart">
           <h2>Recent work</h2>
-          <a href={'#history/' + s.id} className="textlink">
-            View all <ArrowRight size={15} />
-          </a>
+          {items.length > 0 && (
+            <a href={papersOnly ? '#papers' : '#history/' + s.id} className="textlink">
+              {papersOnly ? 'View papers' : 'View all'} <ArrowRight size={15} />
+            </a>
+          )}
         </div>
         {items.slice(0, 4).map((w) => (
-          <Entry key={w.id} title={w.title} detail={w.topic} end={w.host} run={() => view(w)} />
+          <Entry
+            key={w.id}
+            title={w.title}
+            detail={w.topic === w.title || w.topic === s.name ? undefined : w.topic}
+            end={w.status === 'open' ? 'Draft' : w.host}
+            run={() => view(w)}
+          />
         ))}
         {!s.archived && (
-          <button className="textlink" onClick={() => open({ kind: 'add', subjectId: s.id })}>
-            Add work <Plus size={16} />
-          </button>
+          <div className="row">
+            <button className="textlink" onClick={() => open({ kind: 'add', subjectId: s.id })}>
+              <Plus size={16} /> Add work
+            </button>
+            {!items.length && (
+              <button className="textlink" onClick={() => open({ kind: 'recap', subjectId: s.id })}>
+                Paste a recap
+              </button>
+            )}
+          </div>
         )}
       </section>
       <details>
         <summary>Manage subject</summary>
-        <p className="dim">Archived subjects stay in History and leave your study plan.</p>
+        <p className="dim">
+          {s.archived
+            ? 'Restore this subject to include it in your plan again.'
+            : 'Archiving removes this subject from your plan. Its work stays in History.'}
+        </p>
         <button disabled={busy} onClick={() => toggle(s)}>
           {s.archived ? 'Restore subject' : 'Archive subject'}
         </button>

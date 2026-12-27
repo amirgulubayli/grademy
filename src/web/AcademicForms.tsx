@@ -102,7 +102,7 @@ export function RuleForm({ data, busy, preview, rule }: { rule?: TimetableRule }
       <h3>{rule ? 'Edit this timetable rule' : 'Add a time window'}</h3>
       <Kind id={kind} set={setKind} />
       {kind === 'class' && <CourseSelect courses={courses} id={subject} set={setSubject} />}
-      {kind === 'busy' && <small>We only need the time. Keep event names and locations private.</small>}
+      {kind === 'busy' && <small>Only enter the time so that event names and locations stay private.</small>}
       <label>
         First date
         <input type="date" required name="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -127,8 +127,8 @@ export function RuleForm({ data, busy, preview, rule }: { rule?: TimetableRule }
       </div>
       {repeat === 'fortnightly' && (
         <small>
-          For an A/B timetable, start on the first day this class actually meets. Enter the other week
-          separately.
+          If your timetable alternates between two weeks, start on the first day this class meets and enter
+          the other week separately.
         </small>
       )}
       <details>
@@ -265,8 +265,8 @@ export function ImportForm({ data, busy, preview }: Props) {
     >
       <h3>Import a calendar snapshot</h3>
       <p>
-        Choose one calendar with the same use for every event. The file goes to your grademy server for this
-        preview. Saved events omit names, descriptions and locations.
+        Choose a calendar whose events all serve the same purpose, such as classes. The preview sends the file
+        to your Grademy server, which leaves names, descriptions and locations out of saved events.
       </p>
       <label>
         Calendar file (.ics)
@@ -277,8 +277,8 @@ export function ImportForm({ data, busy, preview }: Props) {
         <input name="calendar" maxLength={80} required defaultValue="School" />
       </label>
       <small>
-        Use the same label for the same source next time. Reimport after changes. There is no live calendar
-        connection.
+        To update this snapshot, import the calendar again with the same label. Later changes won’t appear
+        automatically.
       </small>
       <Kind id={kind} set={setKind} />
       {kind === 'class' && <CourseSelect courses={courses} id={subject} set={setSubject} />}

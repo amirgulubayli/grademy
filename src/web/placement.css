@@ -2,7 +2,7 @@
 .placement-summary {
   border-block-start: 1px solid var(--fine);
 }
-#study > :is(.checkin-setup, .recent-work, .week-stats) + .placement-panel {
+#study > :is(.checkin-setup, .recent-work, .week-stats, .practice-options) + .placement-panel {
   border-block-start: 0;
 }
 .placement-panel summary,

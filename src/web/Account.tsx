@@ -8,6 +8,7 @@ import { startGoogle } from './google'
 import { useStudy } from './study'
 import { addPasskey, SignInKey, supportsPasskeys } from './Access'
 import { SetupGuide } from './Site'
+import { readSetup, type SetupChoice } from './setup'
 import { Portability } from './Portability'
 import type { ConnectionStatus, ConnectionsData } from './ConnectionStatus'
 
@@ -153,7 +154,9 @@ export function Preferences() {
             </select>
           </label>
         </div>
-        <small>Your role changes your workspace and its tabs. Sharing needs separate permission.</small>
+        <small>
+          Your role determines which tabs you see. Changing it never gives you access to someone else’s work.
+        </small>
         <div className="fields">
           <label>
             Preferred AI
@@ -235,23 +238,24 @@ export function Preferences() {
           connected assistants
         </label>
         <small>
-          Assistants can still read your study record. You can save from the dashboard. To stop all access,
-          revoke the connection.
+          While saves are paused, your assistants can still read your record and you can edit it here. To stop
+          an assistant reading it, revoke its access in AI connections.
         </small>
         <label className="tick">
-          <input type="checkbox" name="infer" defaultChecked={prefs.inferModes} /> Compare later independent
-          answers to suggest teaching methods.
+          <input type="checkbox" name="infer" defaultChecked={prefs.inferModes} /> Use later answers to
+          suggest how to teach me
         </label>
         <small>
-          Turning this off stops comparisons. Your own feedback still guides the next lesson. Edit or remove
-          it under History → Tell my tutor.
+          Grademy compares what you remember without hints after different kinds of lessons. You can always
+          tell your tutor what helped in History, even if you turn this off.
         </small>
         <label className="tick">
-          <input type="checkbox" name="analytics" defaultChecked={prefs.analytics} /> Contribute optional
-          weekly counts of setup and practice actions.
+          <input type="checkbox" name="analytics" defaultChecked={prefs.analytics} /> Share usage counts each
+          week
         </label>
         <small>
-          These counters exclude your name, subject text, answers and account ID.{' '}
+          We count how often people set up a tutor or practise. These totals leave out your name, account ID,
+          subjects and answers.{' '}
           <a href="/privacy" target="_blank" rel="noreferrer">
             Privacy notice
           </a>
@@ -295,9 +299,20 @@ export function Connections() {
                 <RefreshCw size={17} />
               </button>
             </div>
+            {!links.providers.length && !links.keys.length && (
+              <p className="dim">
+                Connect the AI you study with to give your tutor access to your saved work. You can review or
+                remove that access here.
+              </p>
+            )}
             {[...links.providers, ...links.keys].some(
               (g) => g.hasStatus !== false && !g.readAt && !g.savedAt,
-            ) && <small>Ask your AI to check your subjects, then refresh.</small>}
+            ) && (
+              <small>
+                Ask your tutor which subjects it can see in Grademy, then refresh this list to check the
+                connection.
+              </small>
+            )}
             {links.providers.map((g) => (
               <div className="apart divided" key={g.id}>
                 <div>
@@ -319,7 +334,10 @@ export function Connections() {
                 </div>
                 {rotating === g.id ? (
                   <div>
-                    <small>The old key will stop working immediately. Keep the same permissions?</small>
+                    <small>
+                      The new key will keep the same permissions and the old one will stop working
+                      immediately.
+                    </small>
                     <div className="row">
                       <button
                         className="textlink"
@@ -384,8 +402,8 @@ export function Connections() {
                   }}
                 >
                   <small>
-                    For a trusted MCP client with bearer token support. Expires in 30 days. Never share this
-                    key in a chat or a URL.
+                    Create a key only for a trusted MCP client that accepts bearer tokens. It expires after 30
+                    days. Never share it in a chat or a URL.
                   </small>
                   <label>
                     Client name
@@ -400,7 +418,10 @@ export function Connections() {
                 </form>
               ) : (
                 <div className="stack">
-                  <small>Shown once. Paste into the client’s private bearer token field.</small>
+                  <small>
+                    Copy this key into your client’s private bearer token field now. You won’t be able to see
+                    it again.
+                  </small>
                   <code className="auth-key">{secret}</code>
                   <Copy value={secret} label="Copy connection key" />
                   <button onClick={() => set('')}>Done</button>
@@ -462,7 +483,10 @@ export function Security() {
               {firstKey && <small>Save a sign-in key before removing Google.</small>}
               {removing && (
                 <>
-                  <p>Remove Google and sign out other devices? Keep your sign-in key handy.</p>
+                  <p>
+                    Removing Google signs you out on other devices. Make sure you have your sign-in key before
+                    you continue.
+                  </p>
                   <div className="row">
                     <button
                       className="outline"
@@ -590,21 +614,26 @@ export function Delete() {
     </Modal>
   )
 }
-export function SetupModal({ initial }: { initial?: string }) {
+export function SetupModal({ initial }: { initial?: SetupChoice }) {
   const { data, open, refresh } = useStudy()
+  const [choice, select] = useState(() => initial ?? readSetup('', data.profile.preferences.host))
   return (
-    <Modal title="Connect your AI" close={() => open(null)} wide>
-      <SetupGuide compact profile={data.profile} initial={initial} />
-      <button
-        className="textlink setup-done"
-        onClick={() => {
+    <Modal
+      title={choice.host === 'NotebookLM' ? 'Set up NotebookLM' : 'Connect your AI'}
+      close={() => open(null)}
+      wide
+    >
+      <SetupGuide
+        compact
+        profile={data.profile}
+        choice={choice}
+        onSelect={select}
+        onDone={() => {
           open(null)
           location.hash = 'progress'
           void refresh().catch(() => {})
         }}
-      >
-        View progress <ArrowRight size={15} />
-      </button>
+      />
     </Modal>
   )
 }

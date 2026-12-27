@@ -3,7 +3,7 @@ import { ArrowRight, Check, ChevronRight, Copy as CopyIcon, X } from 'lucide-rea
 import { api } from './api'
 import type { Mode, Profile } from '../domain/types'
 
-export const assistants = ['ChatGPT', 'Claude', 'Gemini', 'NotebookLM'] as const
+export { assistants } from './setup'
 export const homes: Record<string, string> = {
   ChatGPT: 'https://chatgpt.com/',
   Claude: 'https://claude.ai/new',
@@ -253,7 +253,7 @@ export function Prompt({
           </a>
         )}
       </div>
-      <small>Paste into a chat you choose. Only a connected assistant can save back to grademy.</small>
+      <small>Paste this into your chat. Your tutor needs permission to save work to Grademy.</small>
     </div>
   )
 }

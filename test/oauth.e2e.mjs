@@ -180,7 +180,9 @@ test('Hosted prompt and permission states at phone and desktop widths', { skip: 
   const site = 'https://grademy.test'
   const grant = { id: 'fixture', host: 'Claude', createdAt: 10, scope: ['study:read', 'study:write'] }
   let providers = [],
-    paused = false
+    paused = false,
+    offline = false
+  const advice = page.locator('.setup-intro')
   const line = page.locator('.connection-line [role=status]')
   const refresh = () => page.evaluate(() => window.dispatchEvent(new Event('focus')))
   const capture = async (name) => {
@@ -194,6 +196,8 @@ test('Hosted prompt and permission states at phone and desktop widths', { skip: 
       const request = route.request()
       const url = new URL(request.url())
       if (url.origin !== site || request.method() !== 'GET') return route.abort()
+      if (url.pathname === '/api/connections' && offline)
+        return route.fulfill({ status: 503, json: { error: 'No status' } })
       if (url.pathname === '/api/connections')
         return route.fulfill({ json: { oauth: true, keys: [], passkeys: [], pass: null, providers } })
       if (url.pathname === '/api/auth/session') {
@@ -209,6 +213,7 @@ test('Hosted prompt and permission states at phone and desktop widths', { skip: 
     await page.goto(site + '/setup?ai=Claude&code=never-copy')
     await expect(button('Claude')).toHaveAttribute('aria-pressed', 'true')
     await expect(link('Open Claude')).toHaveAttribute('href', 'https://claude.ai/new')
+    await expect(advice).toContainText('Paste this prompt into Claude')
     await capture('setup-390')
     await button('Copy this prompt').click()
     await button('Copied').waitFor()
@@ -225,18 +230,27 @@ test('Hosted prompt and permission states at phone and desktop widths', { skip: 
     providers = [grant]
     await refresh()
     await expect(line).toHaveText('Claude · Access approved')
+    await expect(advice).toContainText('Which subjects can you see')
     providers = [{ ...grant, readAt: 20, scope: ['study:read'] }]
     await refresh()
     await expect(line).toHaveText('Claude · Connected · Read only')
+    await expect(advice).toContainText('paste it into History')
     providers = [{ ...grant, readAt: 20, savedAt: Date.now() }]
     paused = true
     await refresh()
     await expect(line).toContainText('AI saves paused')
+    await expect(advice).toContainText('Teaching preferences')
     paused = false
     await refresh()
     await expect(line).toHaveText(/^Claude · Saved [^·]+$/)
     await expect(link('View progress')).toHaveAttribute('href', '/app#progress')
+    await expect(advice).toContainText('what to practise next')
     await capture('saved-390')
+    offline = true
+    await refresh()
+    await expect(line).toHaveText('Couldn’t check access')
+    await expect(advice).toContainText('Check your connection again')
+    offline = false
     providers = [...providers, { ...grant, id: 'second', createdAt: 40 }]
     await refresh()
     await expect(line).toHaveText('Claude · Access approved')
@@ -259,7 +273,7 @@ test('Hosted prompt and permission states at phone and desktop widths', { skip: 
     await button('Setup help').click()
     await button('Use without connecting').click()
     await expect(line).toHaveCount(0)
-    await expect(page.getByText(/Chat only/)).toBeVisible()
+    await expect(page.getByText(/study without connecting/)).toBeVisible()
 
     // The same account can return through login-first setup. An unrelated
     // Google connection must not count as a ChatGPT connection.
@@ -276,6 +290,7 @@ test('Hosted prompt and permission states at phone and desktop widths', { skip: 
     providers = [{ ...grant, host: 'ChatGPT', readAt: 40 }]
     await refresh()
     await expect(line).toHaveText('ChatGPT · Connected')
+    await expect(advice).toContainText('what you’re studying')
     await capture('connected-390')
     await button('View progress').click()
     await expect(setup).toHaveCount(0)

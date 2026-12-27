@@ -68,7 +68,11 @@ export function useWorkspace(account: string) {
           location.reload()
           return
         }
-        say(snapshot.current ? 'Couldn’t check for updates. Showing the last saved view.' : errorText(e))
+        say(
+          snapshot.current
+            ? 'We couldn’t check for updates, so you’re seeing the last saved version.'
+            : errorText(e),
+        )
         throw e
       } finally {
         if (n === generation.current) {
@@ -234,17 +238,16 @@ export function SyncPanel({ status, error }: Props) {
                 (save.source === 'assistant' ? 'Connected assistant' : 'Grademy') +
                 ' · ' +
                 stamp(save.at, timezone)
-              : 'New study saves will appear here. Earlier work stays in History.'}
+              : 'You’ll see your next saved update here. You can still find earlier work in History.'}
           </p>
         </div>
         <p className="dim">
-          This page checks every 15 seconds while visible and when you return. In your next chat, ask your
-          tutor to check Grademy.
+          Grademy checks for updates every 15 seconds while this page is visible, and again when you return.
         </p>
         <p>
           {preferences.pauseSaves
-            ? 'Assistant saves are paused. You can still save work here.'
-            : 'Only confirmed saves reach your record. Your assistant needs write access. Chats stay with your AI provider.'}
+            ? 'You’ve paused saves from your AI assistants, but you can still update your work here.'
+            : 'If a lesson is missing, ask your tutor to confirm what it saved. Your assistant needs permission to save work, and the conversation itself stays in your chat.'}
         </p>
         {!preferences.pauseSaves && (
           <Copy

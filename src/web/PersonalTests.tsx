@@ -68,7 +68,7 @@ export function PersonalTests({ workspace, open, refresh, mockId }: Props) {
         }
         if (!Array.isArray(questions))
           throw new Error(
-            'Paste the questions as JSON. Include the topic, criterion, marks and explanation for each item.',
+            'Paste the questions as JSON, including the topic, marking criterion, marks and explanation for each one.',
           )
       }
       const paper = custom
@@ -268,8 +268,8 @@ export function PersonalTests({ workspace, open, refresh, mockId }: Props) {
               <textarea rows={4} value={input} onChange={(e) => setInput(e.target.value)} />
             </label>
             <p>
-              The person preparing the paper can see the key. For a blind attempt ask your connected tutor to
-              prepare the paper directly.
+              If you want to attempt the paper without seeing the answer key, ask your connected tutor to
+              prepare it for you.
             </p>
             <button
               className="gp-action"

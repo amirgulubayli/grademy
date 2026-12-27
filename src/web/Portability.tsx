@@ -54,7 +54,7 @@ export function Portability({ workspace, refresh }: { workspace: Workspace; refr
     try {
       backup = JSON.parse(await file.text())
     } catch {
-      throw new Error('Choose a valid grademy JSON backup.')
+      throw new Error('Choose a valid Grademy JSON backup.')
     }
     const report = await api<Report>('/api/import', { backup })
     setResult({ backup, report, account })
@@ -69,9 +69,9 @@ export function Portability({ workspace, refresh }: { workspace: Workspace; refr
     <section className="stack divided">
       <h3>Move your study record</h3>
       <p>
-        Save subjects, lesson positions, timetables, assessments, work, logged time and submitted paper
-        answers. Keep this file private. It excludes active timers, device keys, account details and sharing
-        permissions.
+        Keep this backup private. It includes your subjects, lesson progress, timetable, assessments, saved
+        work, logged time and submitted answers. Active timers, device keys, account details and sharing
+        permissions stay on this account.
       </p>
       <div className="row">
         <button type="button" className="textlink" disabled={busy} onClick={() => run(download)}>
@@ -79,7 +79,7 @@ export function Portability({ workspace, refresh }: { workspace: Workspace; refr
         </button>
       </div>
       <label className="stack">
-        Preview a grademy backup
+        Preview a Grademy backup
         <input
           type="file"
           accept=".json,application/json"
@@ -92,12 +92,12 @@ export function Portability({ workspace, refresh }: { workspace: Workspace; refr
         />
       </label>
       <p>
-        Import up to 2.8 MB and 500 entries including each paper question. Your account can hold 100 subjects.
-        Only use your own file. Preview sends it to this instance for checking.
+        Choose your own file to send it to this Grademy server for review. You can import up to 2.8 MB and 500
+        entries, counting each paper question separately. Your account can hold up to 100 subjects.
       </p>
       <p>
-        Imported work and time are for reference only. They add no grades or study minutes. Dates can affect
-        your plan. Existing entries stay unchanged. Reminders stay off on a new account.
+        Imported work won’t change your grades, study totals or existing entries. Dates can affect your plan,
+        but reminders stay off on a new account.
       </p>
       {report && (
         <div className="stack notice" role="status">

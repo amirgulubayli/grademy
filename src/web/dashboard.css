@@ -410,9 +410,6 @@ button.subject-row:hover {
   border-bottom-color: var(--coral);
   color: var(--ink);
 }
-.sessions > .apart .textlink {
-  flex: none;
-}
 .sessions > div > details[open] {
   padding-bottom: 0;
 }
@@ -895,7 +892,7 @@ a.recent-row:hover strong {
 .practice-options > summary {
   padding: 12px 0;
 }
-.practice-options + .stack > .academic-entry:first-child {
+:is(.practice-options, .placement-panel, .checkin-setup) + .stack > .academic-entry:first-child {
   border-block-start: 0;
 }
 .practice-options > .row {

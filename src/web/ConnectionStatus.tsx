@@ -52,11 +52,13 @@ export function ConnectionStatusLine({
   host,
   watch,
   oauth,
+  intro,
 }: {
   profile: Profile
   host: string
   watch: boolean
   oauth: boolean
+  intro: string
 }) {
   const [status, setStatus] = useState<ConnectionsData>()
   const [error, failed] = useState(false)
@@ -100,7 +102,25 @@ export function ConnectionStatusLine({
     }
   }, [profile.id, watch, refresh])
   const proof = status && connectionProof(status, host, profile.preferences.pauseSaves, oauth)
-  if (!error && !watch && !proof) return null
+  let advice = intro
+  if (error) {
+    advice = 'Check your connection again before relying on your tutor to save this lesson.'
+  } else if (proof) {
+    if (proof.activity === 'Access approved' || proof.activity === 'Key created') {
+      advice = 'To check that your tutor can read your record, ask “Which subjects can you see in Grademy?”'
+    } else if (proof.permission === 'Read only') {
+      advice =
+        'Your tutor can read your work. To save a new lesson yourself, ask for a recap and paste it into History.'
+    } else if (proof.permission === 'AI saves paused') {
+      advice =
+        'Your tutor can still read your work. You can let it save new lessons again in Teaching preferences.'
+    } else if (proof.savedAt) {
+      advice = 'You can review what your tutor saved in Grademy or ask what to practise next in your chat.'
+    } else {
+      advice = 'Tell your tutor what you’re studying and ask it to save the lesson when you finish.'
+    }
+  }
+  const showStatus = error || watch || proof
   const label = error
     ? 'Couldn’t check access'
     : !status
@@ -115,11 +135,18 @@ export function ConnectionStatusLine({
             .filter(Boolean)
             .join(' · ')
   return (
-    <div className="connection-line row">
-      <small role="status">{label}</small>
-      <button className="icon" aria-label="Check connection" onClick={() => check((i) => i + 1)}>
-        <RefreshCw size={14} />
-      </button>
-    </div>
+    <>
+      <p className="setup-intro" role="status">
+        {advice}
+      </p>
+      {showStatus && (
+        <div className="connection-line row">
+          <small role="status">{label}</small>
+          <button className="icon" aria-label="Check connection" onClick={() => check((i) => i + 1)}>
+            <RefreshCw size={14} />
+          </button>
+        </div>
+      )}
+    </>
   )
 }

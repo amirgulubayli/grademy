@@ -13,6 +13,16 @@ const Consent = lazy(() => import('./Access').then((m) => ({ default: m.Consent 
 const LinkGoogle = lazy(() => import('./Access').then((m) => ({ default: m.LinkGoogle })))
 const googleReturn = resumeGoogle()
 const path = location.pathname.replace(/\/+$/, '') || '/'
+const pageTitles: Record<string, string> = {
+  '/setup': 'Connect your AI',
+  '/app': 'Sign in',
+  '/authorize': 'Review access',
+  '/privacy': 'Privacy',
+  '/terms': 'Beta terms',
+  '/support': 'Help',
+}
+if (path !== '/') document.title = (pageTitles[path] ?? 'Page unavailable') + ' · grademy'
+
 function Opening({ problem }: { problem?: string }) {
   return (
     <main className="public">
@@ -85,7 +95,7 @@ function App() {
   if (path === '/setup') return <Setup profile={user || null} />
   if (['/terms', '/privacy', '/support'].includes(path)) return <Policy path={path} />
   if (path !== '/app' && path !== '/authorize')
-    return <Opening problem="We couldn’t find that page. Use the grademy link to go home." />
+    return <Opening problem="We couldn’t find that page. Use the Grademy logo to return home." />
   if (user === undefined) return <Opening problem={problem} />
   return (
     <Suspense fallback={<Opening />}>

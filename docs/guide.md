@@ -4,18 +4,18 @@
 
 ## A first session
 
-1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Paste it into your usual chat. You can also [try a lesson](https://grademy.io/#try) and choose **Try on my topic** to use that technique in your first chat. Only the technique carries over.
-2. Follow the connection request in the assistant. If the client needs a server address, open **Setup help**. Keep sign-in keys out of chat.
-3. Sign in on grademy and review the request before approving. Choose Google or **Other sign-in options** for an existing passkey or a private sign-in key. New accounts confirm a name, role and terms. A newly created sign-in key appears once. Keep it in a password manager.
+1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Paste it into the chat where you want to study. If you [try a lesson](https://grademy.io/#try) first, **Try on my topic** brings the teaching method into your prompt without copying your example answers.
+2. Follow the connection request in your chat. If you need a server address, open **Setup help**. Keep sign-in keys out of chat.
+3. Sign in to Grademy and review the permissions before approving. You can choose Google or open **Other sign-in options** for a passkey or private sign-in key. New users confirm their name, role and agreement to the terms. If you create a sign-in key, store it in a password manager while it’s visible.
 4. Tell the tutor what you’re studying, share a worksheet or pick up an unfinished question. For a new course, check the suggested subject, topics and any dates before agreeing to save them.
 
 **Already studying here?** Sign in with your existing method. Open **Account → Sign-in and security → Link Google** and confirm which account to use. This keeps your work together. You can add a passkey, create a backup key or remove Google after saving a key. Google sign-in does not grant your AI access.
 
 **Access approved** means the assistant has permission. **Connected** means it has read the study record. **Saved** includes the time of the last confirmed write. Use **Account → AI connections** to check or revoke access, or choose **Connect an AI** to add another assistant.
 
-**View progress** opens your last seven days and recent work. A new account shows saved subjects as they arrive. You can add a subject by hand. Open **Suggested practice** for extra prompts.
+**View progress** shows your last seven days and your most recent work. If you haven’t saved a lesson yet, you can add a subject or ask your tutor to save one. To practise a particular subject, open it in **Subjects** and select **Suggested practice**. You can also follow **See suggested practice** from a saved answer in History.
 
-If the connection is unavailable, choose **Setup help → Use without connecting**. Keep any work you want to bring back later with **History → Sessions → Paste a recap**.
+If your assistant can’t connect, choose **Setup help → Use without connecting**. When you finish, ask your tutor for a recap and review it in **History → Paste a recap** before saving. Add a subject first if you don’t have one yet.
 
 In Subjects, open **AI workspace prompt** for a course. Ask the assistant to use a project for that subject, with chats for lessons, practice and revision if useful. Some products only let you create those folders or chats yourself. The tutor can give you text to paste.
 

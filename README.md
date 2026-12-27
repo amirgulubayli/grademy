@@ -17,17 +17,17 @@
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-ef826d"></a>
 </p>
 
-grademy is a free, open-source tutoring system that works inside the AI chat you already use. Your tutor maps out your syllabus with you. It notices which steps you can do alone, adapts the explanation when you get stuck and checks what you remember later. Its [MCP server](docs/mcp.md) keeps the work you approve available across connected assistants and devices.
+Grademy is a free, open-source tutoring system for the AI chat you already use. Your tutor can use your syllabus and past answers to plan what to practise next, explain a difficult step another way and check what you remember later. The [MCP server](docs/mcp.md) makes the work you approve available across connected assistants and devices.
 
 [![A percentages question answered with a hint and a suggested diagram to try next](docs/images/lesson.png)](https://grademy.io/#try)
 
 ## Start in your usual chat
 
-1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Paste it into your chat. **Setup help** has the server address if your assistant needs it.
-2. When the assistant requests access, sign in on grademy, review the permissions and approve. If you already have a key or passkey, use **Other sign-in options**. You can link Google later in **Account → Sign-in and security**.
-3. Tell your tutor what you’re studying or share your notes. After you approve a save, check **Progress** for the latest work and **History** for earlier sessions.
+1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Paste it into your usual chat. If you need the server address, open **Setup help**.
+2. When your assistant requests access, sign in to Grademy and review the permissions before approving. You can use Google or choose **Other sign-in options** for a key or passkey.
+3. Tell your tutor what you’re studying or share your notes. Once you’ve saved a lesson, open **Progress** for your latest work or **History** to revisit an earlier session.
 
-**Setup help → Use without connecting** gives you a lesson in chat. You can save a recap yourself later. Never paste your sign-in key into a chat.
+If your AI can’t connect, choose **Setup help → Use without connecting** and ask for a recap to save in **History**. Never paste a sign-in key into a chat.
 
 <details>
 <summary><strong>Already using an MCP client?</strong> Copy the server address</summary>

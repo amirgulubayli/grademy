@@ -26,7 +26,10 @@ export function ClassSummary({ summary }: { summary: ClassReview }) {
           <dd>{missing}</dd>
         </div>
       </dl>
-      <small>Latest attempt per enrolled learner. Missing means no submission yet.</small>
+      <small>
+        This shows each learner’s latest attempt. A missing submission means they haven’t handed in any work
+        yet.
+      </small>
       {criteria.map((row) => (
         <div className="sh-criterion" key={row.criterion}>
           <strong>{row.criterion}</strong>
@@ -154,12 +157,12 @@ export function ReturnToLesson({ workspace, source, goal, act }: Props) {
             />
           </label>
           <small>
-            Connected tutors can read this step and topic. Leave names and personal details out. Your answer
-            and teacher’s comments stay here. This won’t submit a revision or change your grade.
+            Keep names and personal details out of this step, as your connected tutors can read it and the
+            topic. Your answer and your teacher’s comments stay here.
           </small>
           <small>
-            Your lesson stays saved. The newest goal comes first. Clear it when you finish. Leaving the class
-            removes its goals.
+            Your newest goal comes first in your saved lesson, without changing your grade or submitting a
+            revision. You can clear the goal when you finish, and leaving the class removes its goals.
           </small>
           <button type="submit" disabled={!subject || !step.trim()}>
             Use in my next lesson

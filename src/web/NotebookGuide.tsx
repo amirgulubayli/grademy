@@ -40,24 +40,23 @@ export function PromptControls({
   )
 }
 
-export function NotebookSteps({ onCopied }: { onCopied?: () => void }) {
-  const [format, choose] = useState<NotebookFormat>(() => {
-    const name = new URLSearchParams(location.search).get('format')
-    return name && Object.hasOwn(notebookFormats, name) ? (name as NotebookFormat) : 'Quiz'
-  })
-  function select(next: NotebookFormat) {
-    choose(next)
-    if (location.pathname === '/setup') {
-      const url = new URL(location.href)
-      url.searchParams.set('format', next)
-      history.replaceState(history.state, '', url)
-    }
-  }
+export function NotebookSteps({
+  format,
+  select,
+  onCopied,
+}: {
+  format: NotebookFormat
+  select: (format: NotebookFormat) => void
+  onCopied?: () => void
+}) {
   return (
     <ol className="notebook-steps">
       <li>
         <h2>Start in ChatGPT or Claude</h2>
-        <p>Paste the prompt with your notes to get a guide and a Studio prompt.</p>
+        <p>
+          Give your tutor the prompt and your course notes. It will write a learning guide and a separate
+          prompt for the format you choose.
+        </p>
         <div className="start-here notebook-guide">
           <label>
             NotebookLM format
@@ -80,7 +79,10 @@ export function NotebookSteps({ onCopied }: { onCopied?: () => void }) {
             Open NotebookLM <ArrowUpRight size={16} />
           </a>
         </h2>
-        <p>Add the guide as a source. Paste the second prompt into Studio.</p>
+        <p>
+          Add the guide as a source in your notebook, then use the second prompt to customise your {format} in
+          Studio.
+        </p>
         <a className="textlink" href="/percentages.txt" download="grademy-percentages.md">
           Download an example guide
         </a>

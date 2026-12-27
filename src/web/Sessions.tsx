@@ -2,14 +2,8 @@ import { useState } from 'react'
 import { ArrowUpRight, Download } from 'lucide-react'
 import { METHODS, type Subject, type Work } from '../domain/types'
 import { methodLabels } from '../domain/teaching'
-import {
-  calendarItems,
-  calendarFile,
-  calendarPrompt,
-  describeWork,
-  sessions,
-  studyBrief,
-} from '../domain/sessions'
+import { aggregate } from '../domain/stats'
+import { calendarItems, calendarFile, calendarPrompt, sessions, studyBrief } from '../domain/sessions'
 import { Copy, Entry, ErrorLine, Modal, formatDate, homes, minutes, stamp, useTask } from './ui'
 import { save, useStudy } from './study'
 
@@ -31,10 +25,7 @@ export function Summary({ subject, items }: { subject: Subject; items: Work[] })
     <details className="study-summary">
       <summary>Study summary</summary>
       <div className="stack">
-        <p className="dim">
-          Review this before sharing it with your AI. Use it alongside course materials to make a full
-          learning guide.
-        </p>
+        <p className="dim">Check what you want to share before pasting this summary into a chat.</p>
         <textarea
           aria-label="Study summary"
           rows={7}
@@ -55,10 +46,7 @@ export function Summary({ subject, items }: { subject: Subject; items: Work[] })
             Make a NotebookLM guide <ArrowUpRight size={14} />
           </a>
         </div>
-        <small>
-          Up to ten recent entries. This copy won’t update automatically. Bring your next recap back through
-          History → Sessions.
-        </small>
+        <small>This copy includes up to ten recent entries. Later changes won’t appear in it.</small>
         {!subject.archived && (
           <button
             type="button"
@@ -81,10 +69,7 @@ export function CalendarExport({ subject }: { subject: Subject }) {
     <details>
       <summary>Export to calendar</summary>
       <div className="stack">
-        <p className="dim">
-          All-day deadlines for this subject. Import once in Google Calendar or open the file in your calendar
-          app. Later changes won’t sync.
-        </p>
+        <p className="dim">Import these all-day deadlines once. Later changes won’t sync to your calendar.</p>
         {events.map((item, i) => (
           <div className="apart" key={i}>
             <span>{item.title}</span>
@@ -120,36 +105,26 @@ export function CalendarExport({ subject }: { subject: Subject }) {
   )
 }
 
-export function Sessions({ rows, subjectId }: { rows: Work[]; subjectId?: string }) {
-  const { data, view, open } = useStudy()
+export function Sessions({ rows, label }: { rows: Work[]; label: (w: Work) => string }) {
+  const { data, view } = useStudy()
   const groups = sessions(rows, data.profile.timezone)
   const subjects = new Map(data.subjects.map((s) => [s.id, s]))
   return (
     <section className="stack sessions">
-      <div className="apart">
-        <small>
-          Saves for the same subject within 30 minutes form a session. Times shown are recorded study minutes.
-        </small>
-        {data.subjects.some((s) => !s.archived) && (
-          <button className="textlink" onClick={() => open({ kind: 'recap', subjectId })}>
-            Paste a recap
-          </button>
-        )}
-      </div>
-      {groups.length === 0 && (
-        <p className="dim">No sessions here yet. Save a question or bring back a recap from your AI chat.</p>
-      )}
+      {groups.length === 0 && <p className="dim">No sessions yet.</p>}
       <div>
         {groups.map(({ subjectId, items, latest }) => {
           const course = subjects.get(subjectId)
           if (!course) return null
-          const total = items.reduce((sum, item) => sum + item.minutes, 0)
+          const { time, estimated } = aggregate(items)
           const from = [
             ...new Set(
               items.map((item) =>
-                item.host === 'grademy' && item.kind === 'lesson' && Object.hasOwn(homes, item.source)
-                  ? item.source + ' recap'
-                  : item.host,
+                item.host !== 'grademy'
+                  ? item.host
+                  : item.kind === 'lesson' && Object.hasOwn(homes, item.source)
+                    ? item.source + ' recap'
+                    : 'Grademy',
               ),
             ),
           ].join(', ')
@@ -160,18 +135,28 @@ export function Sessions({ rows, subjectId }: { rows: Work[]; subjectId?: string
                   {course.name} · {stamp(latest, data.profile.timezone)}
                   <small>
                     {from} · {items.length} {items.length === 1 ? 'save' : 'saves'}
-                    {total ? ' · ' + minutes(total) : ''}
+                    {time > 0 && ' · ' + minutes(time)}
+                    {estimated > 0 && ' · ' + minutes(estimated) + ' estimated'}
                   </small>
                 </span>
               </summary>
               {items.map((item) => (
-                <Entry key={item.id} title={item.title} detail={describeWork(item)} run={() => view(item)} />
+                <Entry key={item.id} title={item.title} detail={label(item)} run={() => view(item)} />
               ))}
               <Summary subject={course} items={items} />
             </details>
           )
         })}
       </div>
+      {groups.length > 0 && (
+        <details className="breakdown">
+          <summary>How sessions work</summary>
+          <p>
+            Work on the same subject counts as one session when you save it on the same day, up to 30 minutes
+            apart. The total uses the time recorded for each item and lists estimates separately.
+          </p>
+        </details>
+      )}
     </section>
   )
 }
@@ -181,7 +166,7 @@ export function LessonMethod() {
     <label>
       How did you practise?
       <select name="teachingMethod" defaultValue="">
-        <option value="">Optional · leave blank if unsure</option>
+        <option value="">Optional</option>
         {METHODS.map((m) => (
           <option key={m} value={m}>
             {methodLabels[m]}
@@ -234,7 +219,7 @@ export function Recap({ subjectId }: { subjectId?: string }) {
         }}
       >
         <p className="dim">
-          Save only the parts you want your tutor to remember. Leave out keys and private chat details.
+          Leave out keys and private details because your connected tutors can read this recap.
         </p>
         <div className="fields">
           <label>
@@ -270,7 +255,7 @@ export function Recap({ subjectId }: { subjectId?: string }) {
             required
             rows={4}
             maxLength={5000}
-            placeholder="What did you try? What made sense?"
+            placeholder={attempt ? 'Paste the question here' : 'What did you try? Where did you stop?'}
           />
         </label>
         <label className="tick">
@@ -304,9 +289,8 @@ export function Recap({ subjectId }: { subjectId?: string }) {
           </label>
         </div>
         <small>
-          Leave minutes at zero if you’ve already logged the time.{' '}
-          {attempt ? 'This keeps your attempt for a fresh follow-up.' : 'Saved as a lesson.'} This won’t add a
-          verified mark.
+          Leave the minutes at zero if you’ve already logged this time.{' '}
+          {attempt ? 'This answer won’t count towards accuracy.' : 'This recap counts as a lesson.'}
         </small>
         <ErrorLine message={error} />
         <button className="solid" disabled={busy || !courses.length}>

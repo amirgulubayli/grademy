@@ -82,7 +82,7 @@ function Chart({ current, past, index }: { current: Range; past: Range; index: n
     line = path(current)
   const description = (n: number | null) =>
     n === null
-      ? 'No checks'
+      ? 'No score'
       : [
           minutes(n),
           n + (n === 1 ? ' question' : ' questions'),
@@ -173,12 +173,22 @@ function Chart({ current, past, index }: { current: Range; past: Range; index: n
             strokeWidth={1.45}
           />
           <path d={line} fill="none" stroke="var(--coral)" strokeWidth={2.8} />
-          {index === 2 &&
-            current.data.map((d, i) =>
-              d.accuracy !== null ? (
-                <circle key={i} cx={x(i)} cy={y(d.accuracy)} r={2.5} fill="var(--coral)" />
-              ) : null,
-            )}
+          {index === 2 && (
+            <>
+              {past.data.map((d, i) =>
+                d.accuracy !== null &&
+                past.data[i - 1]?.accuracy == null &&
+                past.data[i + 1]?.accuracy == null ? (
+                  <circle key={i} cx={x(i)} cy={y(d.accuracy)} r={2.5} fill="var(--dim)" opacity={0.55} />
+                ) : null,
+              )}
+              {current.data.map((d, i) =>
+                d.accuracy !== null ? (
+                  <circle key={i} cx={x(i)} cy={y(d.accuracy)} r={2.5} fill="var(--coral)" />
+                ) : null,
+              )}
+            </>
+          )}
           {value !== null && (
             <>
               <line
@@ -227,12 +237,24 @@ export function Overview({ data, openSubject, add, range, setRange }: Props) {
   const { tasks } = habits
   const row = stats.current,
     difference = row.time - stats.past.time
-  const rest = range - row.active,
-    active = data.subjects.filter((s) => !s.archived)
+  const active = data.subjects.filter((s) => !s.archived)
+  const showChart = row.active > 0 || stats.past.active > 0
+  if (!data.subjects.length)
+    return (
+      <>
+        <header className="apart pagehead">
+          <h1>Overview</h1>
+          <button className="solid" onClick={add}>
+            <Plus size={16} /> Add subject
+          </button>
+        </header>
+        <p className="dim">Save a lesson or log study time to start comparing your weeks.</p>
+      </>
+    )
   const metrics = [
     [
       minutes(row.time),
-      (difference < 0 ? '−' : '+') + minutes(Math.abs(difference)),
+      difference ? (difference < 0 ? '−' : '+') + minutes(Math.abs(difference)) : 'No change',
       minutes(row.timed) +
         ' timed · ' +
         minutes(row.reported) +
@@ -240,10 +262,14 @@ export function Overview({ data, openSubject, add, range, setRange }: Props) {
         minutes(row.estimated) +
         ' estimated',
     ],
-    [row.checks, row.assisted + ' with help', row.unverified + ' unverified or help unknown'],
+    [
+      row.checks,
+      row.checks ? row.assisted + ' with help' : '—',
+      'All submitted answers, including those with help',
+    ],
     [
       row.accuracy === null ? '—' : row.accuracy + '%',
-      row.right + ' of ' + row.independent,
+      row.independent ? row.right + ' of ' + row.independent : 'No score',
       'Unaided answers checked against a built-in key or calculation',
     ],
     [
@@ -251,14 +277,14 @@ export function Overview({ data, openSubject, add, range, setRange }: Props) {
         {row.active}
         <span> / {range}</span>
       </>,
-      rest + ' rest day' + (rest === 1 ? '' : 's'),
+      stats.past.active + ' last period',
       'Days with study time, lessons or submitted questions',
     ],
   ] as const
   return (
     <>
       <header className="apart pagehead">
-        <h1>Study overview</h1>
+        <h1>Overview</h1>
         <label className="range">
           <CalendarDays size={17} />
           <select
@@ -275,40 +301,59 @@ export function Overview({ data, openSubject, add, range, setRange }: Props) {
           <ChevronDown size={15} />
         </label>
       </header>
-      <div className="metrics">
-        {metrics.map(([value, note, tip], i) => (
-          <button
-            className="metric"
-            title={tip}
-            aria-pressed={i === index}
-            onClick={() => select(i)}
-            key={names[i]}
-          >
-            <span className="metric-label">{names[i]}</span>
-            <b>{value}</b>
-            <small>{note}</small>
-          </button>
-        ))}
-      </div>
-      <Chart current={row} past={stats.past} index={index} key={range} />
+      {showChart && (
+        <>
+          <div className="metrics">
+            {metrics.map(([value, note, tip], i) => (
+              <button
+                className="metric"
+                title={tip}
+                aria-pressed={i === index}
+                onClick={() => select(i)}
+                key={names[i]}
+              >
+                <span className="metric-label">{names[i]}</span>
+                <b>{value}</b>
+                <small>{note}</small>
+              </button>
+            ))}
+          </div>
+          <Chart current={row} past={stats.past} index={index} key={range} />
+        </>
+      )}
       {active.length > 0 && (
         <section className="routine">
           <div>
             <h2>Study habits</h2>
-            <p>
-              {habits.activeDays} active {habits.activeDays === 1 ? 'day' : 'days'} ·{' '}
-              {habits.previousActiveDays} in the previous {range} days
-              {habits.medianReportedMinutes !== null && (
-                <> · {minutes(habits.medianReportedMinutes)} median session</>
-              )}
-            </p>
+            {showChart ? (
+              <p>
+                {habits.activeDays
+                  ? `You studied on ${habits.activeDays} of the last ${range} days`
+                  : `You haven’t logged any work in the last ${range} days`}
+                {habits.previousActiveDays && habits.activeDays !== habits.previousActiveDays
+                  ? `, compared with ${habits.previousActiveDays} in the previous ${range}.`
+                  : '.'}
+                {habits.medianReportedMinutes !== null && (
+                  <> Your median session lasted {minutes(habits.medianReportedMinutes)}.</>
+                )}
+              </p>
+            ) : (
+              <>
+                <p>You haven’t logged any work in the last {range} days.</p>
+                <a className="textlink" href="#progress">
+                  View progress <ArrowRight size={14} />
+                </a>
+              </>
+            )}
             {habits.limitedHistory && <small>Recent records only</small>}
           </div>
           <div>
             <h2>Coming up</h2>
             <p>
-              {tasks.dueInNextSevenDays} {tasks.dueInNextSevenDays === 1 ? 'task' : 'tasks'} due in the next 7
-              days{tasks.plannedMinutesDue > 0 && <> · {minutes(tasks.plannedMinutesDue)} planned</>}
+              {tasks.dueInNextSevenDays === 0
+                ? 'Nothing due in the next 7 days'
+                : `${tasks.dueInNextSevenDays} ${tasks.dueInNextSevenDays === 1 ? 'task' : 'tasks'} due in the next 7 days`}
+              {tasks.plannedMinutesDue > 0 && <> · {minutes(tasks.plannedMinutesDue)} planned</>}
               {tasks.overdue > 0 && <> · {tasks.overdue} overdue</>}
             </p>
             <a className="textlink" href="#subjects">
@@ -342,23 +387,39 @@ export function Overview({ data, openSubject, add, range, setRange }: Props) {
             {active.slice(0, 4).map((s) => {
               const t = stats.subject(s.id)
               return (
-                <button className="subject-row" key={s.id} onClick={() => openSubject(s)}>
+                <button
+                  className="subject-row"
+                  key={s.id}
+                  onClick={() => openSubject(s)}
+                  aria-label={[
+                    s.name,
+                    t.active + (t.active === 1 ? ' active day' : ' active days'),
+                    t.time + (t.time === 1 ? ' minute' : ' minutes'),
+                    t.accuracy === null ? 'No score' : t.accuracy + '% accuracy',
+                  ].join(', ')}
+                >
                   <span className="name">
                     <Square index={s.colour} />
                     <span>{s.name}</span>
                   </span>
                   <span aria-hidden="true" className={'map days-' + range}>
-                    {t.data.map((d) => (
-                      <i
-                        key={d.date}
-                        title={label(d.date) + ' · ' + minutes(d.time) + ' · ' + d.checks + ' questions'}
-                        style={{
-                          background: d.time || d.checks ? colour(s.colour) : 'var(--fine)',
-                          opacity:
-                            d.time || d.checks ? Math.min(1, 0.24 + d.time / 60 + d.checks / 25) : 0.55,
-                        }}
-                      />
-                    ))}
+                    {t.data.map((d, i) => {
+                      const studied = d.active > (t.data[i - 1]?.active ?? 0)
+                      const detail =
+                        studied && !d.time && !d.checks
+                          ? 'Lesson'
+                          : minutes(d.time) + ' · ' + d.checks + (d.checks === 1 ? ' question' : ' questions')
+                      return (
+                        <i
+                          key={d.date}
+                          title={label(d.date) + ' · ' + detail}
+                          style={{
+                            background: studied ? colour(s.colour) : 'var(--fine)',
+                            opacity: studied ? Math.min(1, 0.24 + d.time / 60 + d.checks / 25) : 0.55,
+                          }}
+                        />
+                      )
+                    })}
                   </span>
                   <span>{minutes(t.time)}</span>
                   <span>{t.accuracy === null ? '—' : t.accuracy + '%'}</span>
@@ -368,21 +429,34 @@ export function Overview({ data, openSubject, add, range, setRange }: Props) {
             })}
           </>
         ) : (
-          <p className="dim">No subjects yet.</p>
+          <a className="textlink" href="#subjects">
+            View archived subjects <ArrowRight size={14} />
+          </a>
         )}
       </section>
       <details className="breakdown">
         <summary>How these figures work</summary>
         <div className="stack">
           <p>
-            Study time includes {minutes(row.timed)} timed and {minutes(row.reported)} reported. The{' '}
-            {minutes(row.estimated)} estimated stay separate. Bookings and chat length add no time.
+            Study time includes {minutes(row.timed)} on a timer and {minutes(row.reported)} reported.
+            {row.estimated > 0 && <> Estimates ({minutes(row.estimated)}) stay separate.</>} Planning a
+            session or opening a chat adds no time.
           </p>
           <p>
-            Accuracy uses unaided answers checked against built-in keys or server calculations. Arithmetic
-            checks cover the calculation only. It excludes {row.assisted} assisted and {row.unverified}{' '}
-            unverified or unknown-help answers. Review or correct a result in History.
+            Accuracy uses new questions you answered without help. We check answers against a built-in answer
+            key or verify just the arithmetic.
+            {row.unverified > 0 && <> Guesses, repeats and unverified answers don’t count.</>}
           </p>
+          {row.checks > 0 && (
+            <div>
+              <p>
+                {row.independent} of {row.checks} counted
+                {row.assisted > 0 && <> · {row.assisted} with help</>}
+                {row.unverified > 0 && <> · {row.unverified} excluded for other reasons</>}
+              </p>
+              <a href="#history">Review answers in History</a>
+            </div>
+          )}
           <table>
             <caption>Daily totals</caption>
             <thead>

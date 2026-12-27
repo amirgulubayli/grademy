@@ -26,7 +26,7 @@ test('An SDK host opens the served widget and records a draft, help and an answe
     // Use an actual SDK write while a separate dashboard surface stays open.
     // No reload, shared JS store or manual focus change may be needed.
     await page.goto('/app#overview')
-    await expect(page.locator('.routine')).toContainText('0 tasks due')
+    await expect(page.locator('.routine')).toContainText('Nothing due in the next 7 days')
     const changed = await client.callTool({
       name: 'save_commitment',
       arguments: {
@@ -57,11 +57,11 @@ test('An SDK host opens the served widget and records a draft, help and an answe
     const interrupted = origin + '/api/sync'
     await page.route(interrupted, (r) => r.abort('internetdisconnected'))
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
-    await expect(page.getByText(/Couldn’t check for updates/)).toBeVisible()
+    await expect(page.getByRole('alert')).toContainText('couldn’t check for updates')
     await expect(page.locator('.routine')).toContainText('1 task due')
     await page.unroute(interrupted)
     await page.evaluate(() => window.dispatchEvent(new Event('online')))
-    await expect(page.getByText(/Couldn’t check for updates/)).toHaveCount(0)
+    await expect(page.getByRole('alert')).toHaveCount(0)
     const result = await client.callTool({
       name: 'start_practice',
       arguments: { subjectId, topic: 'Differentiation', operationId: crypto.randomUUID() },

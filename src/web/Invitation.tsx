@@ -69,11 +69,13 @@ export function InvitationReview({ token, name, claim }: { token: string; name: 
             {new Date(invitation.expires).toLocaleString()}.
           </p>
           <p>
-            The sender will see your name. You’ll both get a short reference to compare before they approve.
+            The sender will see your name and a short reference. Compare it together so they know they’re
+            approving the right person.
           </p>
           {invitation.scope === 'class' && (
             <p>
-              Your teacher can see the responses you submit. Leaving removes your submissions and feedback.
+              Your teacher can see your submitted work until you leave the class, which removes your
+              submissions and feedback.
             </p>
           )}
           <button className="sh-primary" onClick={claim}>

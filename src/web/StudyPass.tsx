@@ -79,8 +79,8 @@ export function StudyPass({ subjectId }: { subjectId?: string }) {
     <Modal title="One-time study pass" close={() => open(null)} wide>
       <div className="stack">
         <p className="dim">
-          For an assistant that can send an HTTPS request. Anyone with the prompt can read this summary once
-          within ten minutes. They can’t open your account or save work.
+          Use a pass if your assistant can make web requests. Anyone with the prompt can read this summary
+          once in the next ten minutes, without access to your account or permission to save work.
         </p>
         {active && (
           <div className="apart divided">
@@ -144,8 +144,8 @@ export function StudyPass({ subjectId }: { subjectId?: string }) {
               <textarea readOnly aria-label="One-time prompt" value={prompt(issued)} rows={7} />
             </details>
             <small>
-              The prompt includes a random reference and a six-word phrase. Closing this view hides them.
-              Replacing a pass immediately stops the previous one.
+              Copy the prompt before closing this window. It contains a private reference and a six-word
+              phrase that you won’t see again. Replacing the pass immediately cancels the previous one.
             </small>
           </div>
         )}
@@ -186,7 +186,7 @@ export function StudyPass({ subjectId }: { subjectId?: string }) {
           <RefreshCw size={15} /> Refresh status
         </button>
         <small>
-          Without web requests, copy your summary into your tutor chat. For NotebookLM,{' '}
+          If your assistant can’t make web requests, paste the summary into your chat instead. For NotebookLM,{' '}
           <a href="/setup?ai=NotebookLM" target="_blank" rel="noreferrer">
             make a learning guide
           </a>

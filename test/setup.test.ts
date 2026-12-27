@@ -7,12 +7,34 @@ import {
   notebookTransfer,
   type NotebookFormat,
 } from '../src/domain/notebook'
-import { lessonStarts, repo, setupFor } from '../src/web/setup'
+import { lessonStarts, readSetup, repo, setupFor, setupLink } from '../src/web/setup'
 
 const hosted = {
   origin: 'https://school.example:443/setup?code=private-code#invite=private-invite',
   worker: true,
 }
+
+test('Setup retains public choices through sign-in while leaving answers and secrets behind', () => {
+  for (const [search, query] of [
+    ['?ai=Claude&method=diagnose&mode=chat', 'ai=Claude&method=diagnose&mode=chat'],
+    ['?ai=NotebookLM&format=Audio%20Overview&method=exam&mode=chat', 'ai=NotebookLM&format=Audio+Overview'],
+    ['?ai=Gemini&format=Infographic&method=draw', 'ai=Gemini&method=draw'],
+    ['?ai=__proto__&method=constructor&format=toString', 'ai=ChatGPT'],
+    ['?ai=NotebookLM&format=constructor', 'ai=NotebookLM'],
+  ]) {
+    const choice = readSetup(search + '&code=secret&answer=private&redirect=https://example.org&connected=1')
+    for (const [route, prefix] of [
+      ['setup', '/setup?'],
+      ['login', '/app?setup=1&'],
+      ['signup', '/app?intent=create&setup=1&'],
+    ] as const) {
+      const next = setupLink(choice, route)
+      assert.equal(next, prefix + query)
+      assert.equal(setupLink(readSetup(new URL(next, hosted.origin).search)), '/setup?' + query)
+    }
+  }
+  assert.equal(readSetup('', 'Claude').host, 'Claude')
+})
 
 test('A hosted prompt connects directly, asks for approval and checks access without a write', () => {
   for (const host of ['ChatGPT', 'Claude', 'Gemini', 'Other']) {

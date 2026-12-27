@@ -3,7 +3,7 @@ import { SourceLine } from './CourseOutline'
 import { useRef, useState } from 'react'
 import { WorkSignal } from './Placement'
 import { ArrowRight, BookOpen, Check, ChevronDown, Plus, Search } from 'lucide-react'
-import { evidenceLabel, verified } from '../domain/evidence'
+import { evidenceLabel, isAssessment, verified } from '../domain/evidence'
 import { retryPrompt } from '../domain/prompts'
 import { MODES, SIGNALS, type Work } from '../domain/types'
 import { canReflect, methodLabels, signalLabels } from '../domain/teaching'
@@ -23,26 +23,30 @@ const nice: Record<Work['kind'], string> = {
   paper: 'Paper',
   graph: 'Diagram',
 }
-const label = (w: Work) =>
-  w.status === 'open'
-    ? 'Unfinished'
-    : w.status === 'review'
-      ? 'Needs review'
-      : w.correction
-        ? 'Corrected · unverified'
-        : w.marker === 'key' && !verified(w)
-          ? 'Provisional result'
-          : w.marker === 'model'
-            ? 'AI feedback'
-            : w.marker === 'self'
-              ? 'Self-review'
-              : w.help === 'assisted'
-                ? 'With help'
-                : w.correct === true
-                  ? 'Correct'
-                  : w.correct === false
-                    ? 'Try again'
-                    : nice[w.kind]
+// Use the same description in the list and in a session. How the learner
+// answered is separate from who checked the work and whether it was correct.
+function resultLabel(w: Work) {
+  if (w.status === 'open') return 'Unfinished'
+  if (w.details?.response === 'disputed') return 'Disputed'
+  if (w.status === 'review') return 'Needs review'
+  if (w.correction) return 'Correction (unverified)'
+  if (w.marker === 'model') return 'AI feedback'
+  if (w.marker === 'self') return 'Self-review'
+  if (w.marker !== 'key') return nice[w.kind]
+  if (!verified(w)) return 'Provisional result'
+  if (w.keyOrigin === 'computed') return w.correct ? 'Calculation correct' : 'Check the calculation'
+  return w.correct ? 'Correct' : 'Needs practice'
+}
+
+function label(w: Work) {
+  const outcome = resultLabel(w)
+  if (!isAssessment(w)) return outcome
+  if (w.help === 'assisted') return outcome + ' · With help'
+  if (w.status === 'open') return outcome
+  if (w.details?.confidence === 'guess') return outcome + ' · Guessed'
+  return w.help === 'independent' ? outcome + ' · Unaided' : outcome
+}
+
 function Handover({ work, course }: { work: Work; course: string }) {
   const [draft, setDraft] = useState(() => handover(work, course))
   const [includeFirst, include] = useState(false)
@@ -91,6 +95,13 @@ function Handover({ work, course }: { work: Work; course: string }) {
   )
 }
 
+const emptyHistory: Record<string, string> = {
+  Unfinished: 'You have no unfinished work here.',
+  Questions: 'Questions will appear here when you or your tutor save them.',
+  Notes: 'This is where you’ll find saved lessons, notes and resources.',
+  Sessions: 'Save work in a subject or paste a recap to see your sessions here.',
+}
+
 export function History({
   subjectId,
   papers,
@@ -105,12 +116,24 @@ export function History({
   const { data, refresh, view, open } = useStudy()
   const [q, search] = useState(''),
     [filter, set] = useState('All')
+  const [more, setMore] = useState<{ query: string; items: Work[] } | null>(null)
+  const task = useTask()
+  const query = q.trim().toLowerCase()
   const courses = new Map(data.subjects.map((s) => [s.id, s]))
+  const selected = subjectId ? courses.get(subjectId) : undefined
+  const supported = data.subjects.some((s) => !s.archived)
+  const matchesFilters = (w: Work) =>
+    !w.paperId &&
+    (!selected || w.subjectId === selected.id) &&
+    (filter === 'All' ||
+      filter === 'Sessions' ||
+      (filter === 'Unfinished' && w.status === 'open') ||
+      (filter === 'Questions' && ['check', 'graph'].includes(w.kind)) ||
+      (filter === 'Notes' && ['lesson', 'note', 'resource'].includes(w.kind)))
   const rows = data.work.filter(
     (w) =>
-      !w.paperId &&
-      (!subjectId || w.subjectId === subjectId) &&
-      (!q ||
+      matchesFilters(w) &&
+      (!query ||
         [
           w.title,
           w.topic,
@@ -129,38 +152,57 @@ export function History({
         ]
           .join(' ')
           .toLowerCase()
-          .includes(q.trim().toLowerCase())) &&
-      (filter === 'All' ||
-        filter === 'Sessions' ||
-        (filter === 'Unfinished' && w.status === 'open') ||
-        (filter === 'Questions' && ['check', 'graph'].includes(w.kind)) ||
-        (filter === 'Notes' && ['lesson', 'note', 'resource'].includes(w.kind))),
+          .includes(query)),
   )
-  const [more, setMore] = useState<Work[] | null>(null)
-  const task = useTask()
-  const supported = data.subjects.some((s) => !s.archived)
+  const searched = more?.query === query
+  const known = new Set(rows.map((w) => w.id))
+  const older = searched ? more.items.filter((w) => !known.has(w.id) && matchesFilters(w)) : []
+  const matches = older.length ? rows.concat(older).sort((a, b) => b.updatedAt - a.updatedAt) : rows
+  const empty = query
+    ? 'No matching work.'
+    : !data.subjects.length
+      ? 'Add a subject to save a lesson, question or note.'
+      : (emptyHistory[filter] ?? 'No saved work here yet.')
+  function updateSearch(value: string) {
+    search(value)
+    setMore(null)
+    task.say('')
+  }
   return (
     <>
-      <header className="apart pagehead">
+      <header className="apart pagehead row">
         <h1>History</h1>
-        {!papers && (
-          <button
-            className="solid"
-            onClick={() => open(supported ? { kind: 'add', subjectId } : { kind: 'subject' })}
-          >
-            <Plus size={16} />
-            {supported ? 'Add work' : 'Add subject'}
-          </button>
-        )}
+        {!papers &&
+          (selected?.archived ? (
+            <a className="textlink" href={'#subjects/' + selected.id}>
+              Archived subject <ArrowRight size={14} />
+            </a>
+          ) : (
+            <div className="row">
+              {supported && (
+                <button className="textlink" onClick={() => open({ kind: 'recap', subjectId: selected?.id })}>
+                  Paste a recap
+                </button>
+              )}
+              <button
+                className="solid"
+                onClick={() =>
+                  open(supported ? { kind: 'add', subjectId: selected?.id } : { kind: 'subject' })
+                }
+              >
+                <Plus size={16} />
+                {supported ? 'Add work' : 'Add subject'}
+              </button>
+            </div>
+          ))}
       </header>
-      <div className="filters" aria-label="History filters">
+      <div className="filters" role="group" aria-label="History filters">
         {['All', 'Sessions', 'Questions', 'Notes', 'Unfinished', 'Papers'].map((n) => (
           <button
             aria-pressed={papers ? n === 'Papers' : n === filter}
             key={n}
             onClick={() => {
-              setMore(null)
-              search('')
+              updateSearch('')
               if (n === 'Papers') location.hash = 'papers'
               else {
                 set(n)
@@ -180,20 +222,17 @@ export function History({
             <Search size={17} />
             <input
               type="search"
-              placeholder="Search work, subject or AI"
+              placeholder="Search saved work"
               aria-label="Search saved work"
               value={q}
-              onChange={(e) => {
-                search(e.target.value)
-                setMore(null)
-              }}
+              onChange={(e) => updateSearch(e.target.value)}
             />
             <label className="compact-select">
               <select
                 aria-label="Filter history by subject"
-                value={subjectId || ''}
+                value={selected?.id || ''}
                 onChange={(e) => {
-                  setMore(null)
+                  task.say('')
                   location.hash = 'history' + (e.target.value ? '/' + e.target.value : '')
                 }}
               >
@@ -207,21 +246,33 @@ export function History({
               <ChevronDown size={14} />
             </label>
           </div>
-          {filter === 'Sessions' ? (
-            <Sessions rows={rows} subjectId={subjectId} />
+          {!matches.length ? (
+            <div className="row">
+              <p className="dim" role="status">
+                {empty}
+              </p>
+              {query && (
+                <button className="textlink" onClick={() => updateSearch('')}>
+                  Clear search
+                </button>
+              )}
+            </div>
+          ) : filter === 'Sessions' ? (
+            <Sessions rows={matches} label={label} />
           ) : (
             <section className="history">
-              {rows.map((w) => (
+              {matches.map((w) => (
                 <Entry
                   key={w.id}
                   index={courses.get(w.subjectId)?.colour}
                   title={w.title}
-                  detail={
-                    (courses.get(w.subjectId)?.name || '') +
-                    ' · ' +
-                    label(w) +
-                    (w.minutes ? ' · ' + minutes(w.minutes) : '')
-                  }
+                  detail={[
+                    courses.get(w.subjectId)?.name,
+                    label(w),
+                    w.minutes > 0 && minutes(w.minutes) + (w.timeKind === 'estimated' ? ' estimated' : ''),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                   end={
                     <>
                       <Mark name={w.host} />
@@ -231,31 +282,38 @@ export function History({
                   run={() => view(w)}
                 />
               ))}
-              {!rows.length && (
-                <p className="dim">
-                  {q || filter !== 'All'
-                    ? 'No saved work matches this search.'
-                    : 'Saved work will appear here. Add a lesson from a chat, a question or a note.'}
-                </p>
-              )}
-              {data.work.length >= 750 && (
-                <div className="stack">
-                  <button
-                    onClick={() =>
-                      task.run(async () =>
-                        setMore(await api<Work[]>('/api/history?q=' + encodeURIComponent(q))),
-                      )
-                    }
-                  >
-                    Search the full archive
-                  </button>
-                  <ErrorLine message={task.error} />
-                  {more?.map((w) => (
-                    <Entry key={w.id} title={w.title} detail={w.topic} run={() => view(w)} />
-                  ))}
-                </div>
-              )}
             </section>
+          )}
+          {data.partialHistory && (
+            <div className="stack">
+              {!query ? (
+                <small>Search by keyword to find work from further back.</small>
+              ) : searched ? (
+                <small role="status">
+                  {more.items.length === 50
+                    ? 'Checked the first 50 archive results. Narrow your search to find older work.'
+                    : older.length
+                      ? 'Older matches included.'
+                      : 'No additional matches in the archive.'}
+                </small>
+              ) : (
+                <button
+                  className="textlink start"
+                  disabled={task.busy}
+                  onClick={() =>
+                    task.run(async () =>
+                      setMore({
+                        query,
+                        items: await api<Work[]>('/api/history?q=' + encodeURIComponent(query)),
+                      }),
+                    )
+                  }
+                >
+                  {task.busy ? 'Searching…' : 'Search older work'}
+                </button>
+              )}
+              <ErrorLine message={task.error} />
+            </div>
           )}
         </>
       )}
@@ -371,7 +429,7 @@ export function AddWork({ subjectId }: { subjectId?: string }) {
             required
             maxLength={5000}
             placeholder={
-              check === 'lesson' ? 'Paste a short lesson summary. Leave out private chat details.' : ''
+              check === 'lesson' ? 'Paste a short recap without any private details from the chat.' : ''
             }
           />
         </label>
@@ -517,8 +575,15 @@ export function WorkDialog({ id }: { id: string }) {
     <Modal title={w.title} close={() => open(null)} wide>
       <div className="stack">
         <small>
-          <Mark name={w.host} /> {w.host} · {course?.name} · {w.topic} ·{' '}
-          {stamp(w.updatedAt, data.profile.timezone)}
+          <Mark name={w.host} />{' '}
+          {[
+            w.host,
+            course?.name,
+            w.topic !== course?.name && w.topic,
+            stamp(w.updatedAt, data.profile.timezone),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </small>
         <p className="work-prompt">{w.prompt}</p>
         {working.view(w.status !== 'open' || task.busy)}
@@ -626,13 +691,13 @@ export function WorkDialog({ id }: { id: string }) {
                 </button>
               )}
             </div>
-            <small>Saving a draft, getting a hint or submitting keeps your first working in History.</small>
+            <small>History keeps your first attempt when you save a draft, ask for a hint or submit.</small>
             {data.features?.placement !== false && !changed && !task.busy && (
               <WorkSignal work={w} refresh={refresh} onSaved={set} draft={draft} />
             )}
             {changed && (
               <div className="callout stack">
-                <p>This question changed on another device. Copy your draft before reloading.</p>
+                <p>A newer version of this question is available. Copy your draft before loading it.</p>
                 <button
                   onClick={() => {
                     const n = data.work.find((r) => r.id === w.id)!
@@ -657,7 +722,7 @@ export function WorkDialog({ id }: { id: string }) {
             )}
             {w.feedback && (
               <div className="callout">
-                <b>{w.correction ? 'Original feedback' : label(w)}</b>
+                <b>{w.correction ? 'Original feedback' : resultLabel(w)}</b>
                 <p>{w.feedback}</p>
               </div>
             )}
@@ -712,8 +777,8 @@ export function WorkDialog({ id }: { id: string }) {
                   </label>
                   <small>
                     {w.reflection?.via === 'assistant' && 'Recorded by a connected assistant. '}
-                    Your connected tutors can read this. Feedback on your latest work guides the next lesson
-                    on this topic for up to 30 days. Your mark stays the same.
+                    Your connected tutors can use this feedback to guide practice on this topic for up to 30
+                    days. It won’t change your mark.
                   </small>
                   <div className="row">
                     <button className="solid" disabled={task.busy || changed}>
@@ -758,8 +823,8 @@ export function WorkDialog({ id }: { id: string }) {
                   }}
                 >
                   <p>
-                    This keeps your answer and original feedback. Your own correction replaces the mark in the
-                    plan and removes any verified credit.
+                    Your correction updates the plan and removes this result from accuracy. Your original
+                    answer and feedback stay in History.
                   </p>
                   <label>
                     Your judgement
@@ -822,7 +887,9 @@ export function WorkDialog({ id }: { id: string }) {
                     Feedback
                     <textarea name="feedback" maxLength={2400} required />
                   </label>
-                  <button className="solid">Save review</button>
+                  <button className="solid" disabled={task.busy || changed}>
+                    Save review
+                  </button>
                 </form>
               </details>
             )}
@@ -847,9 +914,15 @@ export function WorkDialog({ id }: { id: string }) {
                 Try a fresh question
               </button>
             )}
-            <a className="textlink start" href={'#progress/' + w.subjectId} onClick={() => open(null)}>
-              <BookOpen size={16} /> See suggested practice <ArrowRight size={14} />
-            </a>
+            {course && !course.archived && (
+              <a
+                className="textlink start"
+                href={'#progress/' + course.id + '/practice'}
+                onClick={() => open(null)}
+              >
+                <BookOpen size={16} /> See suggested practice <ArrowRight size={14} />
+              </a>
+            )}
           </>
         )}
         {w.originalTopic && <small>Earlier topic name · {w.originalTopic}</small>}

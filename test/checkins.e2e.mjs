@@ -134,7 +134,9 @@ test('study check-ins on a narrow screen, confirmed times, private calendar fall
     await button('Only when I visit').waitFor()
     await shot('checkin-first-phone')
     await button('Only when I visit').click()
-    await expect(page.getByText('Check-ins stay here. No phone notifications.')).toBeVisible()
+    await expect(
+      page.getByText('You’ll see check-ins here without receiving phone notifications.'),
+    ).toBeVisible()
     const saved = await api('/api/workspace')
     assert.equal(saved.checkins.prompt, null)
     assert.equal((await api('/api/checkins')).device, undefined)
@@ -195,9 +197,7 @@ test('study check-ins on a narrow screen, confirmed times, private calendar fall
     await page.keyboard.press('Escape')
     await expect(button('Account and settings')).toBeFocused()
     await page.goto('/app?from=checkin#progress')
-    await expect(
-      page.getByText(/Already handled or no longer due|Here is your current check-in/),
-    ).toBeVisible()
+    await expect(page.getByText(/This check-in is no longer due|Here is your current check-in/)).toBeVisible()
     assert.equal((await api('/api/checkins')).device, undefined)
     for (const [asset, matcher] of [
       ['/study-push.js', /javascript/],
@@ -360,7 +360,7 @@ test('study check-ins on a narrow screen, confirmed times, private calendar fall
     assert.equal(display.url, new URL('/app?from=checkin#progress', page.url()).href)
     assert.doesNotMatch(JSON.stringify(display), /Private title|Biology|Alex|100%|Leaves|[0-9a-f-]{36}/)
     await button('Remove device').click()
-    await expect(dialog.getByText(/Device removed/)).toBeVisible()
+    await expect(dialog.getByText(/This device is no longer linked/)).toBeVisible()
     await expect.poll(() => page.evaluate(() => window.unsubscribed)).toBe(1)
     assert.deepEqual(
       endpoints.map((e) => e.action),
@@ -369,9 +369,7 @@ test('study check-ins on a narrow screen, confirmed times, private calendar fall
     assert.equal((await api('/api/checkins')).device, undefined)
     await page.unroute('**/api/checkins')
     await page.goto(display.url)
-    await expect(
-      page.getByText(/Already handled or no longer due|Here is your current check-in/),
-    ).toBeVisible()
+    await expect(page.getByText(/This check-in is no longer due|Here is your current check-in/)).toBeVisible()
     // An already displayed notification can outlive its browser session. Reuse
     // the exact same link in a different account with an identical display name.
     await page.goto('about:blank')
@@ -385,7 +383,7 @@ test('study check-ins on a narrow screen, confirmed times, private calendar fall
         operationId: crypto.randomUUID(),
       })
       await page.goto(display.url)
-      await expect(page.getByText(/Already handled or no longer due/)).toBeVisible()
+      await expect(page.getByText(/This check-in is no longer due/)).toBeVisible()
       await expect(page.locator('body')).toContainText('Geography')
       await expect(page.locator('body')).not.toContainText(/Biology|Leaves|Plants/)
       assert.equal((await api('/api/checkins')).rule.mode, 'visit')

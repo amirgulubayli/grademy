@@ -4,14 +4,16 @@
 
 ## The public entry
 
-**Get Started** opens the setup prompt immediately. **Sign in** opens the account area. **See us on GitHub** links to the public repository. The landing page links to a single setup screen with a choice of assistants.
+**Get Started** leads straight to a choice of assistants and one prompt. The page explains where to send it before the visitor copies it. The lesson example lets visitors try a teaching method before taking it into their own chat. **Sign in** opens the account area and **See us on GitHub** links to the public repository.
 
 ### Two ways in, one account
 
-1. **From grademy** — After sign-up a student chooses an assistant and copies one prompt. The same screen is available from **Account → AI connections → Connect an AI**. Returning students land on Progress. Invitations, active exams and links to specific work keep their destination.
-2. **From a chat** — A student can copy the prompt first. When the assistant requests access, grademy asks the user to sign in and review the requested permissions. Return to the same conversation. If the client requires manual setup, show the server address and host instructions on request.
+1. **From Grademy** — A student signing in from setup returns to the same assistant and prompt. The journey preserves a recognised teaching method, a NotebookLM format or a choice to study without connecting. It carries no example answers, credentials or arbitrary return address. A new student can also open setup from **Account → AI connections → Connect an AI**.
+2. **From a chat** — The student can copy the prompt first. When the assistant requests access, Grademy asks the student to sign in and review the permissions. Setup help provides the server address and instructions if the client needs them.
 
-When setup regains focus, check for a signed-in session and the selected connection. Show approval, a successful read and a confirmed save as separate events. Keep **View progress** available without requiring a connection. A parent or teacher goes to their own workspace. A role alone never gives access to a student's data.
+On returning to setup, the student sees what the selected connection has actually done. Having permission, reading work and confirming a save are separate events. If saving is paused or the assistant has read-only access, the page explains how to keep the next lesson. A student can always view Progress without a connection.
+
+Ordinary return visits open Progress for students and the relevant workspace for a parent or teacher. Invitations, active exams and links to specific work take priority. A role alone never gives access to a student's data.
 
 ### The copyable prompt
 
@@ -61,7 +63,7 @@ This is a logical organisation. If a host lacks folders, provide short conversat
 
 **Subjects** is for organising. Search the student's courses. A subject opens on the current topic, with a collapsible outline, source list, deadlines, notes, saved visuals and papers. Show what comes from an official source, what the learner changed and what still needs checking. A material can be replaced without silently rewriting an old question.
 
-**Progress** is the first student screen and the centre tab. Lead with a seven-day record and two recent items. Filter by subject and open the underlying work from a row. With no work yet, show the subjects the tutor has saved or offer account setup and manual subject entry. Keep practice prompts, time budgets and reminder settings folded until requested. Show a due check-in when relevant. A running timed paper takes priority.
+**Progress** is the first student screen and the centre tab. The seven-day record and two recent items come first. A student with no lessons yet sees saved subjects as they arrive, with the option to add the first one by hand. Links from a subject or saved answer open and focus the relevant practice suggestions. Other visits leave practice and reminder settings folded. A due check-in appears when relevant, and a timed paper in progress takes priority.
 
 | Measure | Definition and display |
 | --- | --- |

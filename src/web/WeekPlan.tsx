@@ -132,8 +132,8 @@ function EditWeek({ close }: { close: () => void }) {
         }}
       >
         <p>
-          How many minutes can you still study each day? Leave a day blank to use only timetable openings.
-          Zero keeps it free of study. Times use {base.profile.timezone}.
+          Enter the minutes you still have for study each day. Leave a day blank to use the free time in your
+          timetable, or enter 0 to keep it clear. Times follow {base.profile.timezone}.
         </p>
         <div className="week-inputs">
           {dates.map((date, i) => (
@@ -216,8 +216,8 @@ function EditWeek({ close }: { close: () => void }) {
         )}
         <Blocks data={base} plan={preview} />
         <small>
-          Tasks, reviews and confirmed assessment sessions use the same time. Only logged work counts as
-          study.
+          Tasks, reviews and confirmed assessment sessions share your available time. Only the work you log
+          counts towards your study total.
         </small>
         <ErrorLine
           message={changed ? 'Your study record changed. Reopen the week to use the latest version.' : error}

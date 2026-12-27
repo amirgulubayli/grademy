@@ -196,7 +196,14 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
   const goals = new Map(data?.goals.map((goal) => [goal.submission, goal]))
   const actions = (room: string, membership?: string) => {
     const tasks = data!.tasks.filter((t) => t.room === room)
-    if (!tasks.length) return <p>No assignments yet.</p>
+    if (!tasks.length)
+      return (
+        <p>
+          {membership
+            ? 'When your teacher sets an assignment, you’ll find it here.'
+            : 'Any work you set for this class will appear here.'}
+        </p>
+      )
     return tasks.map((t) => {
       const replies = data!.submissions.filter((r) => r.assignment === t.id)
       const latest = replies[0]
@@ -314,11 +321,12 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
   )
   const descriptionsByPage: Record<string, string> = {
     family: 'See the subjects each learner chose to share with you.',
-    updates: 'Live counts for shared subjects. Private notes and answers stay with the learner.',
+    updates:
+      'See how much work each learner has completed in the subjects they share. Their notes and answers stay private.',
     learners: 'Review the work each learner selected for you.',
     classes: 'Manage classes and invite individual learners from Sharing.',
     assignments: 'Set work and respond to submitted answers.',
-    sharing: 'Choose what to share. You can withdraw access at any time.',
+    sharing: 'Choose who can see your work and for how long.',
   }
   return (
     <section className="sharing">
@@ -347,9 +355,9 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
                 <h2>{family ? 'Waiting for a family invitation' : 'Waiting for a learner'}</h2>
                 <p>
                   {family
-                    ? 'Ask an adult learner to open Sharing, choose Family and select a subject. Each person can share more than one subject.'
+                    ? 'Ask the learner to choose Family in Sharing and send you a link for each subject they want to share.'
                     : 'Ask a learner to choose a completed question in Sharing and send you an invitation.'}{' '}
-                  Open their link, then confirm your account with them.
+                  When you open their link, you’ll get a reference to check with them.
                 </p>
                 <a className="textlink start" href="#sharing">
                   Manage invitations →
@@ -406,8 +414,8 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
                 <h2>{g.mine ? g.person + ' requested access' : 'Waiting for approval'}</h2>
                 <p>
                   {g.mine
-                    ? 'Ask them for their reference directly. Approve only if it matches.'
-                    : 'Tell the sender this reference in your usual conversation so they can approve you.'}
+                    ? 'Ask the person you invited for their reference. Approve the request only if it matches the one below.'
+                    : 'Send this reference to the person who invited you so they can confirm it’s you.'}
                 </p>
                 <code className="sh-reference">{requestReference(g.reference || g.id)}</code>
                 <p>
@@ -438,7 +446,10 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
             {canInvite && (
               <section>
                 <h3>Invite someone</h3>
-                <p>Choose one item, check what they’ll see, then send a private link.</p>
+                <p>
+                  Preview what you’re sharing, then send a private link. Only the person you approve gets
+                  access.
+                </p>
                 <div className="sh-row">
                   <label>
                     What to share
@@ -508,18 +519,18 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
                       Include weekly activity and upcoming task counts
                     </label>
                     <p>
-                      For this subject only. Includes active days, completed checks, reported and estimated
-                      lesson and check time. Task names and answers stay private.
+                      For this subject, they’ll see active days, completed checks, reported and estimated
+                      study time, and how many tasks are due. Task names and answers stay private.
                     </p>
                   </div>
                 )}
                 {!choices.length ? (
                   <p>
                     {scope === 'class'
-                      ? 'Create a class in Classes first.'
+                      ? 'Open Classes to create a class before inviting learners.'
                       : scope === 'tutor'
-                        ? 'Complete a check to share one.'
-                        : 'Add a subject to get started.'}
+                        ? 'Once you’ve finished a question, you can share your answer with a tutor.'
+                        : 'Add a subject before you share your progress.'}
                   </p>
                 ) : (
                   <button
@@ -538,12 +549,12 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
                     {week && <WeekTotals week={week} />}
                     <p>
                       {scope === 'class'
-                        ? 'Includes existing and future assignments. '
+                        ? 'Class members can see both current and future assignments. '
                         : scope === 'family'
                           ? 'Counts cover all completed checks, including new ones. '
                           : ''}
-                      Private drafts, notes and other subjects stay hidden. You can’t recall copies someone
-                      has saved. Claim and approve within 24 hours.
+                      Your drafts, notes and other subjects stay private. You both have 24 hours to complete
+                      the invitation. If you remove access later, they can keep any copies they made.
                     </p>
                     <button
                       className="sh-primary"
@@ -558,8 +569,8 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
                 {link && activeLink && (
                   <div>
                     <p>
-                      Send this link to one person. Once they request access, compare the reference and
-                      approve them here within 24 hours. The link is only shown on this screen.
+                      Share this link with one person before you leave this screen. When they request access,
+                      check their reference and approve them here within 24 hours.
                     </p>
                     <label>
                       Invitation for {activeLink.detail?.split('\n')[0]}
@@ -571,11 +582,11 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
                           void navigator
                             .share({
                               url: link.url,
-                              title: 'grademy invitation',
+                              title: 'Grademy invitation',
                               text:
                                 activeLink.scope === 'class'
-                                  ? 'Join my class on grademy.'
-                                  : 'I’ve invited you to follow my progress on grademy.',
+                                  ? 'Join my class on Grademy.'
+                                  : 'I’ve invited you to follow my progress on Grademy.',
                             })
                             .catch(() => setNotice('Sharing cancelled. You can copy the link.'))
                         }
@@ -602,7 +613,10 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
             {others.length ? (
               <section>
                 <h3>People and access</h3>
-                <small>Removing access stops future views. Copies already saved can’t be recalled.</small>
+                <small>
+                  You can stop sharing at any time, but the other person may keep copies they’ve already
+                  saved.
+                </small>
                 {others.map((g) => (
                   <article key={g.id}>
                     <h4>{g.person || (g.mine ? 'Unclaimed invitation' : 'Waiting for approval')}</h4>
@@ -669,7 +683,7 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
                 ))}
               </section>
             ) : null}
-            <p>The hosted beta is for adults. Share only with people you know.</p>
+            <p>Only invite adults you know and trust.</p>
           </>
         )}
         {classes && (
@@ -678,8 +692,9 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
               <>
                 <h3>Classes you teach</h3>
                 <p>
-                  Invite one adult at a time from <a href="#sharing">Sharing</a>. Leaving, removal or archival
-                  deletes that membership’s submissions and feedback.
+                  Invite one person at a time from <a href="#sharing">Sharing</a>. If someone leaves the class
+                  or you remove them, their submissions and feedback are deleted. Archiving the class removes
+                  this work for everyone.
                 </p>
                 <form onSubmit={submit({ action: 'create' })}>
                   <label>

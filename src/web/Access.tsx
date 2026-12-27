@@ -9,6 +9,8 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser'
 import { Header, Footer } from './Site'
+import { Sketch } from './StudySketches'
+import { readSetup, setupLink } from './setup'
 import { Copy, ErrorLine, useTask, assistants } from './ui'
 import { api, selectAccount } from './api'
 import { startGoogle, type GoogleTicket } from './google'
@@ -46,10 +48,13 @@ export function SignInKey({
   return (
     <div className="stack">
       <h2>Save your sign-in key</h2>
-      <p>Keep it in a password manager. We can’t email you a replacement.</p>
+      <p>
+        Save this key in a password manager so you can sign in on another device. We can’t send you a
+        replacement.
+      </p>
       <code className="auth-key">{value}</code>
       <Copy label="Copy my sign-in key" value={value} />
-      <small>This key signs you in. Never paste it into chat.</small>
+      <small>Anyone with this key can sign in as you. Keep it out of your AI chats.</small>
       {allowPasskey && supportsPasskeys() && (
         <button
           disabled={busy || added}
@@ -71,10 +76,10 @@ export function SignInKey({
     </div>
   )
 }
-function AccessPage({ children }: { children: ReactNode }) {
+function AccessPage({ children, backToSetup }: { children: ReactNode; backToSetup?: string }) {
   return (
-    <div className="public">
-      <Header />
+    <div className="public public-page">
+      <Header backToSetup={backToSetup} />
       <main className="auth">{children}</main>
       <Footer />
     </div>
@@ -101,7 +106,7 @@ export function LinkGoogle({
         {ticket && !problem && (
           <>
             <p>
-              Use <strong>{ticket.email}</strong> to sign in to <strong>{profile.name}</strong> on grademy?
+              Use <strong>{ticket.email}</strong> to sign in to <strong>{profile.name}</strong> on Grademy?
             </p>
             <button
               className="solid"
@@ -152,6 +157,9 @@ export function SignIn({
     onUser(p, isNew)
   }
   const googleFirst = google && !ticket && !manual
+  const reviewing = location.pathname === '/authorize'
+  const fromSetup =
+    !reviewing && !location.hash && params.get('setup') === '1' ? readSetup(location.search) : undefined
   if (issued)
     return (
       <AccessPage>
@@ -159,7 +167,7 @@ export function SignIn({
       </AccessPage>
     )
   return (
-    <AccessPage>
+    <AccessPage backToSetup={fromSetup && setupLink(fromSetup)}>
       <div className={googleFirst ? 'stack google-first' : 'stack'}>
         {manual && !ticket && (
           <div className="choice">
@@ -178,30 +186,43 @@ export function SignIn({
             ))}
           </div>
         )}
+        {googleFirst && <Sketch kind={fromSetup || reviewing ? 'chat' : 'pencil'} />}
         <h1>
           {invitation
             ? invitationTitle[invitation.scope]
-            : googleFirst
-              ? 'Welcome to grademy'
-              : create
-                ? 'Create your account'
-                : 'Sign in to grademy'}
+            : create
+              ? 'Create your account'
+              : googleFirst
+                ? 'Welcome to Grademy'
+                : 'Sign in to Grademy'}
         </h1>
-        {location.pathname === '/authorize' && (
-          <p className="callout">Sign in to review the connection request.</p>
-        )}
+        {reviewing ? (
+          <p className="auth-intro">
+            Sign in to see what this assistant wants to access before you decide whether to connect.
+          </p>
+        ) : !location.hash.startsWith('#invite=') && googleFirst ? (
+          <p className="auth-intro">
+            {fromSetup
+              ? create
+                ? `Your free Grademy account keeps the work you choose to save as you study with ${fromSetup.host}.`
+                : `Sign in or create a free account to continue with the prompt you chose for ${fromSetup.host}.`
+              : create
+                ? 'Use your Google account to keep your subjects and progress together across devices.'
+                : 'Sign in to see your progress, or create a free account if this is your first visit.'}
+          </p>
+        ) : null}
         {location.hash.startsWith('#invite=') && (
           <p className="callout">
             {!token ? (
-              'This invitation link is incomplete. Ask for a new one.'
+              'Part of the invitation link is missing. Ask the person who invited you to send it again.'
             ) : problem ? (
               <>
                 {problem} <button onClick={retry}>Check again</button>
               </>
             ) : invitation ? (
               <>
-                {create ? 'Create a free account' : 'Sign in'} to request access. The sender will need to
-                approve you.
+                {create ? 'Create a free account' : 'Sign in'} to request access. The person who invited you
+                will review your request before anything is shared.
               </>
             ) : (
               'Checking this invitation…'
@@ -298,7 +319,7 @@ export function SignIn({
                 />
               </label>
               <label>
-                How will you use grademy?
+                How will you use Grademy?
                 <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
                   <option value="student">I’m studying</option>
                   <option value="parent">I’m a parent</option>
@@ -370,7 +391,9 @@ export function SignIn({
               setCreate(false)
               setManual(true)
               say('')
-              setNotice('Sign in first, then link Google in Sign-in and security.')
+              setNotice(
+                'Sign in with your usual method, then link Google in Sign-in and security to keep your existing work.',
+              )
             }}
           >
             Already have an account?
@@ -461,7 +484,7 @@ export function Consent({ profile }: { profile: Profile }) {
           busy && <p>Checking connection…</p>
         )}
         <ErrorLine message={error} />
-        <a href="/app">Return to grademy</a>
+        <a href="/app">Return to Grademy</a>
       </div>
     </AccessPage>
   )

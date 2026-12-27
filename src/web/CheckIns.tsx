@@ -64,14 +64,15 @@ export function CheckInPrompt() {
       })
       retry.current = null
       if (answer === 'settings') show(true)
-      if (answer === 'nothing') notice('Nothing set for this class. Your other lessons are unchanged.')
+      if (answer === 'nothing')
+        notice('You’ve marked this class as having no homework. Your other lessons are unchanged.')
       if (answer === 'skip')
         notice(
           item.kind === 'weekly'
-            ? 'Skipped this week’s review. Your timetable is unchanged.'
-            : 'Check-ins stay here. No phone notifications.',
+            ? 'You’ve skipped this week’s review without changing your timetable.'
+            : 'You’ll see check-ins here without receiving phone notifications.',
         )
-      if (answer === 'today') notice('Skipped today. Your work is still available.')
+      if (answer === 'today') notice('You’ve skipped today’s check-in. You can still open your work below.')
       if (answer === 'keep') notice('Your current plan stays in place.')
       if (receipt.snoozedUntil)
         notice('Check again at ' + stamp(receipt.snoozedUntil, data.profile.timezone) + '.')
@@ -86,12 +87,12 @@ export function CheckInPrompt() {
           result.suggestions.find((s) => item.taskId && s.commitmentId === item.taskId) ??
           result.suggestions[0]
         if (next) choose(next)
-        else notice('No open task here. Choose the next topic below.')
+        else notice('There’s no unfinished task here, so you can choose a topic below.')
       }
     } catch (e) {
       if (e instanceof RequestError && e.status === 409) {
         await refresh()
-        notice('Already handled or changed. Here is the latest plan.')
+        notice('This check-in has changed since you opened it. You can see your latest plan below.')
         return
       }
       throw e
@@ -123,7 +124,7 @@ export function CheckInPrompt() {
         <p className="dim" role="status">
           {item
             ? 'Here is your current check-in.'
-            : 'Already handled or no longer due. Your current plan is below.'}
+            : 'This check-in is no longer due. Your current plan is below.'}
         </p>
       )}
       {check?.reconfirmTimezone && (
@@ -190,7 +191,7 @@ function Times({ next, zone }: { next: ReminderSlot[]; zone: string }) {
     <p className="checkin-times">
       {next.length
         ? next.map((s) => stamp(s.dueAt, zone)).join(' · ') + ' · ' + zone
-        : 'No eligible time in the next 16 days. Check your timetable, selected days, pauses and quiet hours.'}
+        : 'There’s no time for a check-in in the next 16 days. Check your timetable, selected days, pauses and quiet hours.'}
     </p>
   )
 }
@@ -261,7 +262,7 @@ function ReminderForm() {
     if (!current?.publicKey || !supportsPush()) return
     if (Notification.permission === 'denied' || (await Notification.requestPermission()) !== 'granted') {
       blocked(Notification.permission === 'denied')
-      notice('No permission granted. Your check-ins are still available here.')
+      notice('Notifications are off, but you can still check in here.')
       return
     }
     await navigator.serviceWorker.register('/study-push.js', { scope: '/' })
@@ -288,7 +289,10 @@ function ReminderForm() {
   }
   async function remove() {
     const local = current?.device?.here && supportsPush()
-    await mutate({ action: 'disable' }, 'Device removed. Already sent notifications may still arrive.')
+    await mutate(
+      { action: 'disable' },
+      'This device is no longer linked. Notifications already on their way may still arrive.',
+    )
     if (local) {
       const registration = await navigator.serviceWorker.getRegistration('/')
       await registration?.pushManager
@@ -320,14 +324,14 @@ function ReminderForm() {
   return (
     <div className="stack reminder-form">
       <p className="dim">
-        You can study anytime. Phone alerts are optional. One routine alert per local day, plus one snooze you
-        request.
+        Choose when to check in. If you turn on phone alerts, you’ll get at most one per day in your time
+        zone, plus one follow-up if you snooze it.
       </p>
       {pauseUntil && (
         <div role="status">
           <p>
             {pauseUntil === 'unanswered'
-              ? 'Paused after three unanswered alerts. Try fewer days before resuming.'
+              ? 'We paused reminders after three unanswered alerts. You can choose fewer days before resuming.'
               : pauseUntil === 'indefinite'
                 ? 'Paused until you resume.'
                 : 'Paused until ' + formatDate(pauseUntil) + '.'}
@@ -343,7 +347,9 @@ function ReminderForm() {
         </div>
       )}
       {zoneChanged && (
-        <p className="callout">Your timezone changed. Check and confirm the new local times to resume.</p>
+        <p className="callout">
+          Your time zone has changed. Confirm the new local times to resume check-ins.
+        </p>
       )}
       {current.template && (
         <button className="textlink" onClick={() => change(current.template!)}>
@@ -374,9 +380,7 @@ function ReminderForm() {
           </select>
         </label>
         {edit.mode === 'after-class' ? (
-          <small>
-            Five minutes after the last class on your timetable. Days without a class are skipped.
-          </small>
+          <small>On days when you have classes, we’ll check in five minutes after the last one ends.</small>
         ) : (
           <label className="reminder-toggle">
             <input
@@ -460,7 +464,10 @@ function ReminderForm() {
             {dated ? (
               <Times next={preview.next} zone={timezone} />
             ) : (
-              <p>Only ask on a visit. Saving this choice removes any linked reminder device.</p>
+              <p>
+                You’ll only see check-ins when you visit Grademy. Saving this choice unlinks your reminder
+                device.
+              </p>
             )}
             {dated && linked && <small>The linked device will use these times.</small>}
             <div className="reminder-actions">
@@ -550,15 +557,18 @@ function ReminderForm() {
             </div>
           )}
           {!current.publicKey ? (
-            <small>Phone delivery is off on this instance. Use the calendar or return here.</small>
+            <small>
+              Phone alerts are off on this server. You can add check-ins to your calendar or come back here.
+            </small>
           ) : !supportsPush() ? (
             <small>
-              This browser does not support alerts here. On compatible iPhones and iPads, add grademy to your
-              Home Screen and open it there.
+              This browser does not support alerts here. If you’re on a compatible iPhone or iPad, add Grademy
+              to your Home Screen and open it from there.
             </small>
           ) : denied ? (
             <small>
-              Permission is blocked. Use your browser settings to change it, or keep checking in here.
+              Permission is blocked in this browser. You can change that in your browser settings or keep
+              checking in here.
             </small>
           ) : (
             !pauseUntil &&
@@ -571,8 +581,8 @@ function ReminderForm() {
                   <input maxLength={60} value={device} onChange={(e) => label(e.target.value)} />
                 </label>
                 <small>
-                  We’ll ask for notification permission. Only “Your study check-in is ready” appears on the
-                  lock screen. Signing out removes this destination.
+                  If you allow notifications, your lock screen will only say “Your study check-in is ready”.
+                  Signing out unlinks this device.
                 </small>
                 <button
                   className="outline"

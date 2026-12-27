@@ -109,14 +109,14 @@ function TimeLog({
         reset()
         announce(
           result.minutes
-            ? `${result.minutes} min saved. Time remaining stays as you last reported it.`
+            ? `${result.minutes} min saved. Your estimate of the time left hasn’t changed.`
             : action === 'discard'
               ? 'Timer discarded.'
               : action === 'remove'
                 ? 'Time entry removed.'
                 : action === 'pause'
-                  ? 'Timer paused. Break time is excluded.'
-                  : 'Timer running. Pause it for breaks.',
+                  ? 'Your timer is paused, so this break won’t count towards study time.'
+                  : 'Your timer is running. Pause it when you take a break.',
         )
         await refresh()
         retry.current = undefined
@@ -130,7 +130,10 @@ function TimeLog({
   return (
     <Modal title="Study time" close={close}>
       <div className="stack">
-        <p>Record one period once, even when you work on several skills. A booking alone adds no time.</p>
+        <p>
+          Log each session once, even if you practised several skills. Booking a session won’t add time to
+          your total.
+        </p>
         {time && (
           <div className="stack divided">
             <h3>
@@ -193,7 +196,7 @@ function TimeLog({
                 <h3>
                   Correct {courseName(editing.subjectId)} · {minutes(editing.minutes)}
                 </h3>
-                <p>Replace this entry with a reported period. Its original links stay in place.</p>
+                <p>Enter the time you actually studied. This keeps the entry linked to the same work.</p>
               </>
             ) : (
               <>
@@ -246,7 +249,7 @@ function TimeLog({
                         ' similar finished tasks, allow about ' +
                         forecast.suggestedTotal +
                         ' min in total.'
-                      : ' ' + forecast.comparableTasks + ' similar finished tasks. A comparison needs three.'}
+                      : ' We can compare how long this usually takes once you’ve finished three similar tasks.'}
                   </p>
                 )}
                 <button
