@@ -17,7 +17,7 @@ test('A first visit and setup still work when the optional session check fails',
       )
     await Promise.all([failedSession(), page.goto('/')])
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Studying with AI, optimized for free.')
-    await expect(page.locator('.hero .lede')).toHaveText('Your tutor follows your learning.')
+    await expect(page.locator('.hero .lede')).toHaveText('Your tutor learns what works for you.')
     await expect(link('Sign in')).toBeVisible()
     await Promise.all([failedSession(), link('Get Started').click()])
     assert.equal(new URL(page.url()).pathname, '/setup')

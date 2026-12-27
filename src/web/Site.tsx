@@ -103,7 +103,7 @@ export function Landing({ profile }: { profile: Profile | null }) {
                 <Marker />
               </span>
             </h1>
-            <p className="lede">Your tutor follows your learning.</p>
+            <p className="lede">Your tutor learns what works for you.</p>
             <div className="actions">
               <a href="/setup" className="solid coral">
                 Get Started <ArrowRight size={20} />
