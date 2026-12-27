@@ -2,22 +2,14 @@ import { inviteFromHash } from './Invitation'
 import { Recap } from './Sessions'
 import { StudyPass } from './StudyPass'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  BookOpen,
-  ChartNoAxesCombined,
-  ChevronDown,
-  History as Clock,
-  LayoutGrid,
-  Users,
-  ArrowRight,
-  Plus,
-} from 'lucide-react'
+import { BookOpen, ChartNoAxesCombined, ChevronDown, History as Clock, LayoutGrid, Users } from 'lucide-react'
 import type { Profile, Recommendation, Work } from '../domain/types'
 import { useWorkspace, SyncButton, SyncPanel } from './Sync'
 import { Account, Connections, Preferences, PersonalData, Security, SetupModal, Delete } from './Account'
 import { Subjects, EditSubject, EditCommitment } from './Subjects'
 import { Overview } from './Overview'
-import { Progress, Practice, Tutorial } from './Progress'
+import { selectedAssistant } from './Site'
+import { Progress, Practice } from './Progress'
 import { History, WorkDialog, AddWork } from './History'
 import { Sharing } from './Sharing'
 import { Brand, ErrorLine, Modal, Prompt, count } from './ui'
@@ -67,9 +59,7 @@ function Panels({ panel }: { panel: Panel }) {
     case 'data':
       return <PersonalData />
     case 'setup':
-      return <SetupModal />
-    case 'tutorial':
-      return <Tutorial />
+      return <SetupModal initial={panel.host} />
     case 'subject':
       return <EditSubject subject={panel.subject} />
     case 'commitment':
@@ -90,26 +80,6 @@ function Panels({ panel }: { panel: Panel }) {
       )
     case 'work':
       return <WorkDialog key={panel.id} id={panel.id} />
-    case 'intro':
-      return (
-        <Modal title="Start with one subject" close={() => open(null)}>
-          <div className="stack">
-            <p>
-              Tell your tutor what you want to learn. You can set up a subject here or in your usual AI chat.
-            </p>
-            <button className="solid" onClick={() => open({ kind: 'subject' })}>
-              <Plus size={16} /> Add my first subject
-            </button>
-            <button className="textlink" onClick={() => open({ kind: 'setup' })}>
-              Set it up with my AI <ArrowRight size={16} />
-            </button>
-            <small>
-              Already studying? Save a short summary in History. Your next practice suggestions will appear in
-              Progress.
-            </small>
-          </div>
-        </Modal>
-      )
   }
 }
 
@@ -117,9 +87,13 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
   const { data, status, error, refresh } = useWorkspace(profile.id)
   const [hash, setHash] = useState(location.hash)
   const invite = inviteFromHash(hash)
-  const [panel, open] = useState<Panel | null>(
-    fresh && !invite && profile.role === 'student' ? { kind: 'intro' } : null,
-  )
+  const [panel, open] = useState<Panel | null>(() => {
+    // Never interrupt an invitation, a paper, or a link to a specific piece of work.
+    if (hash || profile.role !== 'student') return null
+    return fresh || new URLSearchParams(location.search).get('setup') === '1'
+      ? { kind: 'setup', host: selectedAssistant() }
+      : null
+  })
   // A save can outlive the dialog that started it. Refresh the record, but
   // never reopen a dismissed question or replace the learner's newer dialog.
   const changePanel = useCallback(
@@ -133,8 +107,8 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
     else count(profile, 'return')
     const update = () => {
       const target = location.hash.slice(1)
-      if (target === 'study-pass' || target === 'connections') {
-        open({ kind: target })
+      if (target === 'study-pass' || target === 'connections' || target === 'security') {
+        open({ kind: target === 'security' ? 'access' : target })
         history.replaceState(null, '', '/app#progress')
       }
       setHash(location.hash)
@@ -162,7 +136,9 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
         ? raw
         : role === 'teacher'
           ? 'classes'
-          : home[0].id
+          : role === 'student'
+            ? 'progress'
+            : home[0].id
   useEffect(() => {
     document.title = (pages.find((t) => t.id === page)?.name || 'Study') + ' · grademy'
   }, [page, pages])
@@ -229,7 +205,6 @@ export default function Dashboard({ profile, fresh }: { profile: Profile; fresh:
                     openSubject={(s) => {
                       location.hash = 'subjects/' + s.id
                     }}
-                    choose={choose}
                     range={range}
                     setRange={setRange}
                   />

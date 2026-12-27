@@ -23,9 +23,11 @@ grademy is a free, open-source tutoring system that works inside the AI chat you
 
 ## Start in your usual chat
 
-1. [Choose your assistant](https://grademy.io/setup). **Start in my AI** gives you a lesson without signing in. Select **Copy the prompt** and paste it in your chat.
-2. To keep progress, choose [Save my place](https://grademy.io/setup?connect=1). Paste the connection prompt, sign in on grademy and approve access. Check the first read and save under **Account → AI connections**.
-3. Say **“Let’s get started.”** Your tutor can pick up an unfinished question or choose the next one from your course. Find saved work under **History → Sessions**.
+1. [Get started](https://grademy.io/app?intent=create&setup=1) with Google or a sign-in key. Already have an account? Sign in as usual and link Google under **Account → Sign-in and security**.
+2. [Choose your AI](https://grademy.io/setup), select **Copy the prompt** and paste it into your chat. Approve access on grademy. **Setup help** has the server address if your assistant needs it.
+3. Tell your tutor what you’re studying or share your notes. After you approve a save, check **Progress** for the latest work and **History** for earlier sessions.
+
+**Setup help → Use without connecting** gives you a lesson in chat. You can save a recap yourself later. Never paste your sign-in key into a chat.
 
 <details>
 <summary><strong>Already using an MCP client?</strong> Copy the server address</summary>
@@ -65,7 +67,7 @@ The [teaching instructions](skills/grademy/SKILL.md) work with any course your a
 3. **Practise the right thing.** In **History → Papers → Personalised test**, choose a missed step or preview a full mock. A different connected assistant can pick up your next lesson after you submit.
 4. **Choose when to come back.** [Check-ins](docs/checkins.md) start on visits. Choose a schedule or download calendar times. Device alerts need an enabled server and your permission.
 
-The [guided walkthrough](docs/guide.md#find-your-starting-point) covers the dashboard and chat. The [0.6.0 test guide](docs/tutor-release.md) distinguishes the local release candidate from hosted and native app verification.
+The [guided walkthrough](docs/guide.md#find-your-starting-point) covers the dashboard and chat. The [account checks](docs/verification.md) and [tutor tests](docs/tutor-release.md) explain what we verified and where a live provider account is needed.
 
 ## What carries over between chats
 
@@ -81,9 +83,9 @@ Say “I can do it, but I don’t know why.” Your tutor can change one detail 
 
 Your assistant writes questions from your material using [ten reusable question formats](src/domain/tutor.ts). The [local examples](src/server/practice.ts) are optional. A written attempt can earn a follow-up tomorrow even when the answer needs human judgement. A server-checked calculation proves only the arithmetic. AI feedback stays provisional.
 
-In **Progress → Plan my week**, enter available minutes and pin time for an assignment. See which deadlines and reviews fit. Only actual work goes into study time. [Read the guide](docs/guide.md) or [try the seven test courses](evals/unseen.json).
+In **Progress → Looking ahead → Plan my week**, enter available minutes and pin time for an assignment. See which deadlines and reviews fit. Only actual work goes into study time. [Read the guide](docs/guide.md) or [try the seven test courses](evals/unseen.json).
 
-![Progress showing suggested practice, time available and reasons for each suggestion](docs/images/progress.png)
+![Progress showing seven days of study time, questions answered, unaided results and recent work](docs/images/progress.png)
 
 <details>
 <summary><strong>View study sessions and history</strong></summary>

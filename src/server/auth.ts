@@ -7,6 +7,7 @@ import {
   type AuthenticationResponseJSON,
 } from '@simplewebauthn/server'
 import { z } from 'zod'
+import { googleRoute, googleSignup, type GoogleConfig } from './google'
 import { ApiError, ensure, id, json } from './http'
 import {
   getProfile,
@@ -39,9 +40,16 @@ const signup = z
     name: name.default('Learner'),
     role: role.default('student'),
     timezone: zone.default('UTC'),
-    adult: z.literal(true),
+    // Older clients call the same required beta terms checkbox "adult".
+    terms: z.literal(true).optional(),
+    adult: z.literal(true).optional(),
+    googleTicket: z
+      .string()
+      .regex(/^[\w-]{43}$/)
+      .optional(),
   })
   .strict()
+  .refine((p) => p.terms || p.adult, 'Accept the terms to create your account.')
 const duration = 30 * 86400
 export async function authRoute(
   req: Request,
@@ -50,6 +58,7 @@ export async function authRoute(
   now: number,
   session: Session | null,
   ip: string,
+  google?: GoogleConfig,
 ) {
   const path = new URL(req.url).pathname
   const seat = sessionName(origin)
@@ -72,7 +81,20 @@ export async function authRoute(
     await db.batch(jobs)
     return reply({ profile: user, key }, token, duration)
   }
-  if (req.method === 'GET' && path === '/api/auth/session') return json({ profile: session?.user || null })
+  if (req.method === 'GET' && path === '/api/auth/session')
+    return json({ profile: session?.user || null, ...(google ? { google: true } : {}) })
+  if (req.method === 'GET' && path === '/api/auth/google/status') {
+    ensure(session, 401, 'Sign in to see your sign-in methods.')
+    if (!google) return json({ enabled: false })
+    const status = await db
+      .prepare(
+        'SELECT recovery_hash IS NOT NULL AS hasKey, EXISTS (SELECT 1 FROM google_signins WHERE owner=users.id) AS linked FROM users WHERE id=?',
+      )
+      .bind(session.user.id)
+      .first<{ hasKey: number; linked: number }>()
+    ensure(status, 401, 'Sign in again.')
+    return json({ enabled: true, hasKey: !!status.hasKey, linked: !!status.linked })
+  }
   ensure(req.method === 'POST', 405, 'Use POST for this action.')
   const data = await req.json()
   if (path === '/api/auth/logout') {
@@ -80,12 +102,37 @@ export async function authRoute(
     return reply({ ok: true }, '', 0)
   }
   await throttle(db, 'auth:' + ip, now, 50, 60)
+  const ctx = { req, db, origin, session, now }
+  if (path.startsWith('/api/auth/google/')) {
+    ensure(google, 404, 'Google sign-in isn’t enabled here.')
+    return googleRoute(ctx, google, data, signedIn)
+  }
   if (path === '/api/auth/create') {
     ensure(!session, 409, 'Sign out before creating another account.')
     const p = signup.parse(data)
     await throttle(db, 'signup:' + ip, now, 18, 3600)
-    const uid = id(),
-      key = issueKey()
+    const uid = id()
+    if (p.googleTicket) {
+      ensure(google, 404, 'Google sign-in isn’t enabled here.')
+      const subject = await googleSignup(ctx, p.googleTicket)
+      // Both statements run in one transaction. Another browser may have completed
+      // signup after verification. Do not leave a second, inaccessible user behind.
+      const [created] = await db.batch([
+        db
+          .prepare(
+            'INSERT INTO users(id,name,role,timezone,created_at) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM google_signins WHERE subject_hash=?)',
+          )
+          .bind(uid, p.name, p.role, p.timezone, now, subject),
+        db
+          .prepare(
+            'INSERT INTO google_signins(subject_hash,owner,created_at) SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM users WHERE id=?)',
+          )
+          .bind(subject, uid, now, uid),
+      ])
+      ensure(created.meta.changes, 409, 'This Google account is already linked. Sign in again.')
+      return signedIn(uid)
+    }
+    const key = issueKey()
     await db
       .prepare('INSERT INTO users(id,name,role,timezone,recovery_hash,created_at) VALUES(?,?,?,?,?,?)')
       .bind(uid, p.name, p.role, p.timezone, await keyDigest(key), now)

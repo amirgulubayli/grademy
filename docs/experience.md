@@ -4,49 +4,24 @@
 
 ## The public entry
 
-Keep the first screen focused on one promise, one demonstration and two choices. Use the following launch copy once hosted access exists.
-
-> **Studying with AI optimized for free**
->
-> Start a lesson in ChatGPT. Pick it up in Claude. Keep your subjects, past papers and next steps together.
->
-> **Get Started**　 **See us on GitHub**
-
-Get Started scrolls to the guide on the same page. The second action opens the canonical public repository. Keep Sign in in the header. It leads to a separate dashboard. Keep student statistics off the public page. The next section demonstrates the same question across two hosts with a visible saved timestamp. Follow with supported connections, what stays private and self-hosting. Publish availability per tested plan and region. Until verified, label the demonstration and keep the launch claims out of public copy.
+**Get Started** opens account creation, with a sign-in tab for returning users. **See us on GitHub** links to the public repository. The landing page links to a single setup screen with a choice of assistants.
 
 ### Two ways in, one account
 
-**Starting on the website**
+1. **From grademy** — After sign-up a student chooses an assistant and copies one prompt. The same screen is available from **Account → AI connections → Connect an AI**. Returning students land on Progress. Invitations, active exams and links to specific work keep their destination.
+2. **From a chat** — A student can copy the prompt first. When the assistant requests access, grademy asks the user to sign in and review the requested permissions. Return to the same conversation. If the client requires manual setup, show the server address and host instructions on request.
 
-1. Ask “Where do you study?” Show ChatGPT, Claude, Gemini, another tool and “Run it myself”. Remember this choice on this device. Never ask a visitor to understand MCP.
-2. Offer **Connect** when an approved installation path exists. Beside it offer **Copy setup prompt**. Show what it copies, including the public source link and a manual alternative. The hosted option never asks anyone to clone code.
-3. Open the chosen host's official listing or instructions. After the host asks permission, send the user to the grademy sign-in and authorisation page. Return them to that same host. A waiting browser tab checks connection status with its own authenticated session.
-4. On success show “Connected to Claude. Continue there to start your lesson.” The secondary action is **View progress**. First-time empty state explains what the first saved check will look like.
-
-**Starting inside ChatGPT or another AI**
-
-1. The learner asks to set up grademy or selects the installed plugin. An available public guide can explain setup without account access.
-2. If no plugin is installed, offer the verified directory link or platform instructions. Natural language alone cannot grant permissions. If the tool is unavailable, start a portable lesson now.
-3. A protected action triggers authorisation. Use the same consent page as the website. Return to the unfinished request. Only report success after the host can read its authorised profile.
-4. If the learner declines, continue without sync. Offer a handover at the end.
-
-**Starting with an invitation** bypasses learning setup. The recipient sees who invited them, what would be shared and when it expires. Acceptance never silently enrols them in a subject.
+When setup regains focus, check for a signed-in session and the selected connection. Show approval, a successful read and a confirmed save as separate events. Keep **View progress** available without requiring a connection. A parent or teacher goes to their own workspace. A role alone never gives access to a student's data.
 
 ### The copyable prompt
 
-Build the source link from the verified release repository and tag. Never guess the owner, prompt a model to execute arbitrary repository scripts, or include private credentials. Hide the link until configured. Copy the following self-contained text with a final source line when available.
+[Setup](../src/web/setup.ts) builds the prompt from the instance origin and selected host. It contains the public repository link and no account data, query string or credentials. Keep the text behind **View prompt**. Ask one question using the learner’s existing material. Request permission before saving. Use the [teaching brief](../skills/grademy/SKILL.md) for more detail.
 
-> Help me study with grademy in this chat. If you have an authorised grademy connection, check my current work and continue it. Otherwise show the official connection option if you have it. Let me decide whether to sign in. If you can't connect, start a portable lesson here. Ask only for the subject or material you need, teach one idea, then wait for my answer. Keep hints separate from independent work. End with a short handover if nothing was saved. Never ask me for a password or API key.
-
-Use the [teaching brief](../skills/grademy/SKILL.md) when a host accepts longer instructions. A prompt must still be useful without browsing, directory search or external tools.
+**Setup help → Use without connecting** provides a portable lesson and a recap the learner can review. NotebookLM has a separate guide and format prompt.
 
 ### Sign-in and recovery
 
-- Offer a familiar identity provider and an email sign-in link with one account-creation and return flow. Returning users with a valid session can go straight to consent. Do not promise a single click when the host requires another approval.
-- Show the instance, signed-in account, requesting app, requested permissions and a switch-account action. Separate optional analytics from connection approval. Ask for only the needed permissions.
-- Default to studying when a lesson brought the person here. Offer “I’m here to help someone” with parent, tutor or teacher choices. Roles can coexist. A friend starts from an invitation.
-- Preserve the specific return destination through authorisation. Denied, expired, signed into the wrong account, already connected, blocked by an administrator and waiting for the first sync each get a distinct remedy.
-- Confirm **Connected** with a read probe. Confirm **Saved** with a server receipt. If the sign-in succeeds but the host callback fails, show **Retry connection** and retain the portable route. Never discard a draft to restart authentication.
+The hosted service offers Google and a private sign-in key. Returning learners can also use a registered passkey. Choosing Google verifies identity first. A new learner then confirms a nickname, role and agreement to the terms. A returning learner goes to their previous destination. An existing key user signs in first to link Google in **Sign-in and security**. Creating a key displays it once. Keep credential entry on the sign-in page and keep AI approval separate.
 
 ## Native workspace
 
@@ -82,11 +57,11 @@ This is a logical organisation. If a host lacks folders, provide short conversat
 
 ## A small website with detailed views
 
-**Overview** combines progress and what to do next. Show study time, questions, independent accuracy and active days above one chart. Changing the selected metric redraws the chart for the same period. Give each subject a row of daily squares, then show one recommended activity, its reason, expected duration and the nearest real deadline. Offer **Continue**, **Something else** and **Why this?**. If a timed paper is running, show the live deadline and resume it. Under that, show today's other commitments as a short agenda. Never manufacture urgency. Opening Overview has no side effects.
+**Overview** compares study time, questions, independent accuracy and active days for the selected period. Changing the metric redraws the chart. Each subject has a row of daily squares. Show study habits and the workload due in the next seven days.
 
 **Subjects** is for organising. Search the student's courses. A subject opens on the current topic, with a collapsible outline, source list, deadlines, notes, saved visuals and papers. Show what comes from an official source, what the learner changed and what still needs checking. A material can be replaced without silently rewriting an old question.
 
-**Progress** occupies the centre of the bottom bar. Lead with suggested practice, a reason and a copyable prompt for every choice. Include the quick-start tutorial and the available time. Show later reviews below. Open detailed statistics from Overview or a subject. Default to a recent period. Offer date, objective and evidence filters. Use a chart with actual counts and a matching accessible table. Clicking any value opens the underlying attempts in History.
+**Progress** is the first student screen and the centre tab. Lead with a seven-day record and two recent items. Filter by subject and open the underlying work from a row. With no work yet, show the subjects the tutor has saved or offer account setup and manual subject entry. Keep practice prompts, time budgets and reminder settings folded until requested. Show a due check-in when relevant. A running timed paper takes priority.
 
 | Measure | Definition and display |
 | --- | --- |

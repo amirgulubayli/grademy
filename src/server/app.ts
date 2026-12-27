@@ -35,6 +35,7 @@ export interface Runtime {
   ip: string
   staticFile: (request: Request) => Promise<Response>
   oauth?: OAuth
+  google?: import('./google').GoogleConfig
   background?: (task: Promise<unknown>) => void
 }
 export const maxBody = 160_000
@@ -90,7 +91,7 @@ async function route(req: Request, env: Runtime) {
         `SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table'
            AND name IN ('users','work','subjects','papers','shares','connection_status','study_updates','study_schedule',
              'study_placements','academic_plans','effort_state','effort_entries','classroom_goals',
-             'checkin_settings','checkin_devices','checkin_responses','checkin_dispatch')) +
+             'checkin_settings','checkin_devices','checkin_responses','checkin_dispatch','google_signins')) +
            (SELECT COUNT(*) FROM pragma_table_info('shares') WHERE name IN ('weekly','request_id')) +
            (SELECT COUNT(*) FROM pragma_table_info('work') WHERE name IN ('reflection','teaching_method','details')) +
            (SELECT COUNT(*) FROM pragma_table_info('subjects') WHERE name IN ('outline','materials')) +
@@ -99,8 +100,8 @@ async function route(req: Request, env: Runtime) {
       )
       .first<number>('n')
     return json(
-      { service: 'grademy', version: '0.6.0', ready: ok === 26, oauth: !!oauth },
-      ok === 26 ? 200 : 503,
+      { service: 'grademy', version: '0.6.1', ready: ok === 27, oauth: !!oauth },
+      ok === 27 ? 200 : 503,
     )
   }
   if (isPost)
@@ -168,7 +169,7 @@ async function route(req: Request, env: Runtime) {
       409,
       'Your signed-in account changed. Reload before continuing.',
     )
-  if (path.startsWith('/api/auth/')) return authRoute(req, db, origin, now, session, ip)
+  if (path.startsWith('/api/auth/')) return authRoute(req, db, origin, now, session, ip, env.google)
   ensure(session, 401, 'Sign in to open this study record.')
   const ctx = { db, user: session.user, now, origin, options: env.options }
   if (isPost) await throttle(db, 'web:' + ctx.user.id, now, 180, 60)

@@ -2,9 +2,8 @@
 .placement-summary {
   border-block-start: 1px solid var(--fine);
 }
-#study > section:has(.practice-head + .list) + .placement-panel {
+#study > :is(.checkin-setup, .recent-work, .week-stats) + .placement-panel {
   border-block-start: 0;
-  margin-block-start: -8px;
 }
 .placement-panel summary,
 .placement-summary summary,

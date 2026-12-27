@@ -45,7 +45,10 @@ export async function api<T = unknown>(
     },
     credentials: 'same-origin',
     cache: 'no-store',
-    ...((path === '/api/sync' || path === '/api/sharing' || path === '/api/workspace') &&
+    ...((path === '/api/connections' ||
+      path === '/api/sync' ||
+      path === '/api/sharing' ||
+      path === '/api/workspace') &&
     method === 'GET' &&
     typeof AbortSignal.timeout === 'function'
       ? { signal: AbortSignal.timeout(20000) }

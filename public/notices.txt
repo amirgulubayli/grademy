@@ -1,5 +1,6 @@
 Nunito and Caveat variable fonts via Fontsource 5.3.0 (SIL OFL 1.1).
 Provider marks via Lobe Icons static SVG 1.102.0 (MIT). GitHub mark via Simple Icons 13.21.0 (CC0).
+Google G via the Sign in with Google assets at https://developers.google.com/identity/branding-guidelines.
 All product marks belong to their respective owners. This design concept implies no endorsement.
 
 MIT License

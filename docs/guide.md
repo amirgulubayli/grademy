@@ -1,14 +1,21 @@
 # Study with grademy
 
-[Get started](https://grademy.io/setup) · [Dashboard](https://grademy.io/app) · [Run locally](../README.md#run-locally) · [Host your own](hosting.md)
+[Get started](https://grademy.io/app?intent=create&setup=1) · [Dashboard](https://grademy.io/app) · [Run locally](../README.md#run-locally) · [Host your own](hosting.md)
 
 ## A first session
 
-[Choose your app](https://grademy.io/setup) and **Start in my AI**. Copy the lesson prompt, paste it into a chat and tell the tutor what you’re studying. You can try the first question without signing in.
+1. [Create your free account](https://grademy.io/app?intent=create&setup=1) with Google or a sign-in key. Choose a name and role, then accept the terms. If you choose a key, keep it in a password manager. It appears once.
+2. In **Connect your AI**, choose the assistant. Select **Copy the prompt** and paste it into the chat. If you prefer to try the prompt first, open [AI setup](https://grademy.io/setup) directly.
+3. Follow the connection request in your assistant. Approve access on grademy. If you need to add the server yourself, open **Setup help**. Keep sign-in keys out of chat.
+4. Tell the tutor what you’re studying, share a worksheet or pick up an unfinished question. For a new course, check the suggested subject, topics and any dates before agreeing to save them.
 
-When you want to continue across chats, choose [Save my place](https://grademy.io/setup?connect=1). Paste the second prompt into the same chat. The assistant can help you connect where supported. For ChatGPT there is also **Copy MCP setup prompt** on the [landing page](https://grademy.io/). Create a free account with a nickname and keep the sign-in key in a password manager. The key appears once. Add a passkey if your device supports it.
+**Already studying here?** Sign in with your existing method. Open **Account → Sign-in and security → Link Google** and confirm which account to use. This keeps your work together. You can add a passkey, create a backup key or remove Google after saving a key. Google sign-in does not grant your AI access.
 
-Choose **Add my first subject** and enter a course name, such as Physics. Try Moments as a topic. The goal, reference and date are optional. If you would rather work in chat, choose **Set it up with my AI**. With your permission a connected tutor can propose a syllabus, ask you to confirm the edition and dates, and save the outline.
+**Access approved** means the assistant has permission. **Connected** means it has read the study record. **Saved** includes the time of the last confirmed write. Use **Account → AI connections** to check or revoke access, or choose **Connect an AI** to add another assistant.
+
+**View progress** opens your last seven days and recent work. A new account shows saved subjects as they arrive. You can add a subject by hand. Open **Suggested practice** for extra prompts.
+
+If the connection is unavailable, choose **Setup help → Use without connecting**. Keep any work you want to bring back later with **History → Sessions → Paste a recap**.
 
 In Subjects, open **AI workspace prompt** for a course. Ask the assistant to use a project for that subject, with chats for lessons, practice and revision if useful. Some products only let you create those folders or chats yourself. The tutor can give you text to paste.
 
@@ -34,7 +41,7 @@ https://grademy.io/mcp
 
 **Check access.** Ask “Use grademy to check my subjects.” Look for a successful `get_study_context` call. An empty subject list is a valid result for a new account. If there is no tool call, the assistant has yet to verify access. You can still study and save a summary yourself.
 
-**Gemini.** On the [Gemini setup page](https://grademy.io/setup?ai=Gemini), choose **Save my place** and **Copy the prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Start in my AI**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
+**Gemini.** On the [Gemini setup page](https://grademy.io/setup?ai=Gemini), choose **Copy the prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Setup help → Use without connecting**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
 
 **NotebookLM / Gemini Notebook.** Start in ChatGPT or Claude, or use Gemini. Choose a format on the [NotebookLM setup page](https://grademy.io/setup?ai=NotebookLM). Copy the prompt into your usual tutor chat and provide materials for one course. With your approval a connected tutor can use the course outline and recent work. For a plain chat, include only what you choose from **Subjects → a subject → Study summary**.
 
@@ -105,7 +112,7 @@ For example, reserve 25 minutes to draft a paragraph. If you spend 20 minutes an
 
 ### Choose when to check in
 
-Open **Account and settings → Study check-ins**. Choose after class, selected days, daily or weekly and preview the next times. You can stay with visits only, pause, snooze or skip. When the tutor asks what you covered, share notes if useful. It can then ask about homework. A direct question takes priority. See [device permission, quiet hours and calendar options](checkins.md).
+After your first session, open **Progress → Study reminders** or **Account and settings → Study check-ins**. Choose after class, selected days, daily or weekly and preview the next times. You can stay with visits only, pause, snooze or skip. When the tutor asks what you covered, share notes if useful. It can then ask about homework. A direct question takes priority. See [device permission, quiet hours and calendar options](checkins.md).
 
 ## Read the numbers
 
@@ -115,7 +122,7 @@ Select a metric in Overview to change the chart. The dashed line shows the prece
 
 Accuracy includes fresh unaided answers checked against a built-in key or a server-calculated result. The latter checks only the arithmetic. Assistant-supplied keys, learner-supplied keys and earlier keys with unknown origin are unverified. Hinted, self-marked, provisional or unknown-help responses are tracked separately. A key can be wrong. A high figure from a single question tells you little about a whole subject.
 
-Progress lets you choose a time budget and see a recommendation and up to two alternatives. Open a topic under **Subjects** for a suggestion specific to it. The outline distinguishes a starting point, a need for explanation, practice, unaided success, later recall and application in a new setting. These labels describe saved evidence for one topic. It uses deadlines, unfinished work, missed questions and gaps since recall. A successful spaced check can lengthen the next review interval. A missed check can bring it forward. Comparisons of teaching formats require repeated independent checks on later days. Turn them off or specify a preferred method in Teaching preferences.
+**Progress → Suggested practice** lets you choose a time budget and see a recommendation and up to two alternatives. Open a topic under **Subjects** for a suggestion specific to it. The outline distinguishes a starting point, a need for explanation, practice, unaided success, later recall and application in a new setting. These labels describe saved evidence for one topic. It uses deadlines, unfinished work, missed questions and gaps since recall. A successful spaced check can lengthen the next review interval. A missed check can bring it forward. Comparisons of teaching formats require repeated independent checks on later days. Turn them off or specify a preferred method in Teaching preferences.
 
 ## Take a paper
 

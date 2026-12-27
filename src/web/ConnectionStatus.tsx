@@ -1,0 +1,125 @@
+import { useEffect, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
+import type { Profile } from '../domain/types'
+import type { PassInfo } from './StudyPass'
+import { api } from './api'
+import { stamp } from './ui'
+
+export type ConnectionStatus = { readAt?: number | null; savedAt?: number | null; hasStatus?: boolean }
+export type ConnectionsData = {
+  pass: PassInfo | null
+  oauth: boolean
+  providers: (ConnectionStatus & {
+    id: string
+    scope: string[]
+    host: string
+    domain?: string
+    createdAt: number
+  })[]
+  keys: (ConnectionStatus & {
+    id: string
+    label: string
+    canWrite: number
+    createdAt: number
+    expiresAt: number
+    lastUsed?: number
+  })[]
+  passkeys: { credentialId: string; createdAt: number }[]
+}
+
+// Proof belongs to a particular grant. A different assistant, a handover pass
+// or a copied prompt must never appear as a successful connection.
+export function connectionProof(links: ConnectionsData, host: string, paused = false, oauth = links.oauth) {
+  const grants = links.providers
+    .filter((g) => g.host === host || (host === 'Gemini' && g.host === 'Google Connected Apps'))
+    .map((g) => ({ name: g.host, write: g.scope.includes('study:write'), ...g }))
+  const choices = oauth ? grants : links.keys.map((k) => ({ ...k, name: k.label, write: !!k.canWrite }))
+  const grant = choices.sort((a, b) => b.createdAt - a.createdAt)[0]
+  if (!grant) return null
+  const permission = !grant.write ? 'Read only' : paused ? 'AI saves paused' : ''
+  const activity = grant.savedAt
+    ? 'Saved'
+    : grant.readAt
+      ? 'Connected'
+      : oauth
+        ? 'Access approved'
+        : 'Key created'
+  return { name: grant.name, activity, permission, savedAt: grant.savedAt }
+}
+
+export function ConnectionStatusLine({
+  profile,
+  host,
+  watch,
+  oauth,
+}: {
+  profile: Profile
+  host: string
+  watch: boolean
+  oauth: boolean
+}) {
+  const [status, setStatus] = useState<ConnectionsData>()
+  const [error, failed] = useState(false)
+  const [refresh, check] = useState(0)
+  useEffect(() => {
+    let cancelled = false,
+      running = false,
+      pending = false
+    async function read() {
+      if (cancelled || document.hidden) return
+      // Returning from consent can race a request made just before approval.
+      // Coalesce focus and visibility events, then read once more after it finishes.
+      if (running) {
+        pending = true
+        return
+      }
+      running = true
+      pending = false
+      try {
+        const links = await api<ConnectionsData>('/api/connections')
+        if (!cancelled) {
+          setStatus(links)
+          failed(false)
+        }
+      } catch {
+        if (!cancelled) failed(true)
+      } finally {
+        running = false
+        if (pending && !cancelled) void read()
+      }
+    }
+    void read()
+    const timer = watch ? window.setInterval(read, 15000) : undefined
+    window.addEventListener('focus', read)
+    document.addEventListener('visibilitychange', read)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      window.removeEventListener('focus', read)
+      document.removeEventListener('visibilitychange', read)
+    }
+  }, [profile.id, watch, refresh])
+  const proof = status && connectionProof(status, host, profile.preferences.pauseSaves, oauth)
+  if (!error && !watch && !proof) return null
+  const label = error
+    ? 'Couldn’t check access'
+    : !status
+      ? 'Checking access…'
+      : !proof
+        ? 'Waiting for access'
+        : [
+            proof.name,
+            proof.activity + (proof.savedAt ? ' ' + stamp(proof.savedAt, profile.timezone) : ''),
+            proof.permission,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+  return (
+    <div className="connection-line row">
+      <small role="status">{label}</small>
+      <button className="icon" aria-label="Check connection" onClick={() => check((i) => i + 1)}>
+        <RefreshCw size={14} />
+      </button>
+    </div>
+  )
+}

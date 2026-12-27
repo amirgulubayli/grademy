@@ -54,13 +54,8 @@ export function EditSubject({ subject }: { subject?: Subject }) {
               operation,
             )
             await refresh()
-            if (!subject && data.subjects.length === 0) {
-              location.hash = 'progress'
-              open({ kind: 'tutorial' })
-            } else {
-              location.hash = 'subjects/' + result.id
-              open(null)
-            }
+            location.hash = !subject && data.subjects.length === 0 ? 'progress' : 'subjects/' + result.id
+            open(null)
           })
         }}
       >
@@ -76,9 +71,6 @@ export function EditSubject({ subject }: { subject?: Subject }) {
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <small>
-          Start with a name. A connected tutor can research your syllabus and fill in the rest with you.
-        </small>
         <label>
           What are you working towards?
           <input

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
-import { notebookReturn, notebookFormats, notebookPrompt, type NotebookFormat } from '../domain/notebook'
+import { notebookFormats, notebookPrompt, type NotebookFormat } from '../domain/notebook'
 import { Copy, homes } from './ui'
 
 export function PromptControls({
@@ -82,26 +82,15 @@ export function NotebookSteps({ onCopied }: { onCopied?: () => void }) {
     <>
       <div className="notebook-intro">
         <h2>Start in ChatGPT or Claude</h2>
-        <p>
-          Gemini works too. Paste the prompt into your usual chat and share your course material. Your tutor
-          will write a full learning guide and a separate prompt for NotebookLM.
-        </p>
+        <p>Paste the prompt with your notes to make a study guide.</p>
       </div>
       <NotebookGuide onCopied={onCopied} />
       <p className="notebook-next">
         <a href={homes.NotebookLM} target="_blank" rel="noreferrer">
           Open NotebookLM <ArrowUpRight size={14} />
         </a>{' '}
-        and add the guide as a source. In Studio, customise your chosen format with the second prompt.
+        and add the guide as a source. Paste the second prompt into Studio.
       </p>
-      <details className="breakdown">
-        <summary>Bring a question back</summary>
-        <p>
-          Copy one question and your attempt into your tutor chat. Use this prompt to check it together. You
-          can also paste a recap in History → Sessions.
-        </p>
-        <Copy label="Copy return prompt" value={notebookReturn} variant="textlink" />
-      </details>
     </>
   )
 }

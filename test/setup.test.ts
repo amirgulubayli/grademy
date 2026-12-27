@@ -21,7 +21,7 @@ test('A hosted prompt connects directly, asks for approval and checks access wit
     assert.equal(address, 'https://school.example/mcp')
     assert.ok(prompt.includes(address) && prompt.includes(repo))
     assert.match(prompt, /MCP.*\n.*\/mcp\n.*OAuth.*approve/)
-    assert.match(prompt, /Only confirm access after get_study_context succeeds/)
+    assert.match(prompt, /Call get_study_context\. Only confirm access if it succeeds/)
     assert.match(prompt, /Never ask for credentials/)
     assert.doesNotMatch(prompt, /private-code|private-invite|\.zip|save_course|workers\.dev/)
     assert.equal(prompt.includes('chatgpt.com/plugins'), host === 'ChatGPT')
@@ -77,12 +77,20 @@ test('NotebookLM starts with an offline-capable guide and a separate format prom
   assert.match(notebookTransfer, /Add sources manually/)
 })
 
+test('A single short prompt hands personalisation to the authorised connection', () => {
+  for (const host of ['ChatGPT', 'Claude', 'Gemini'] as const) {
+    const { prompt } = setupFor(host, hosted)
+    assert.ok(prompt.length < 800)
+    assert.match(prompt, /Ask before saving and wait for a receipt/)
+    assert.match(prompt, /Respect canSave/)
+    assert.match(prompt, /If you can’t connect, continue in chat/)
+    assert.match(prompt, /ask what I’m studying/)
+    assert.doesNotMatch(prompt, /private-code|private-invite|access_token|#invite/)
+  }
+})
+
 test('NotebookLM can bring a single question back without a connection or a verified mark', () => {
   assert.match(notebookReturn, /one question.*answer and any help/)
   assert.match(notebookReturn, /receipt.*editable recap/)
   assert.match(notebookReturn, /Do not assume/)
-  for (const host of ['ChatGPT', 'Claude', 'Gemini'] as const) {
-    assert.match(setupFor(host, hosted).prompt, /voice or a short spoken recap/)
-    assert.match(setupFor(host, hosted).prompt, /issue_activity/)
-  }
 })

@@ -56,7 +56,8 @@ test('a new course, reviewed edits, a pinned week and a portable graph work by k
     await expect(page.getByText('The groups had different starting points.')).toBeVisible()
     await screenshot('course-phone')
     await link('Progress').click()
-    await page.locator('article.suggestion').first().getByRole('button', { name: 'Start' }).click()
+    await page.getByText('Suggested practice', { exact: true }).click()
+    await page.locator('article.suggestion').first().getByRole('button', { name: 'Practice options' }).click()
     await expect(dialog.getByLabel('Suggested prompt')).toHaveValue(/Write a critique/)
     await expect(dialog.getByText('Try a quick question here')).toHaveCount(0)
     await page.keyboard.press('Escape')
@@ -93,7 +94,11 @@ test('a new course, reviewed edits, a pinned week and a portable graph work by k
       criteria: ['Use the data', 'Recognise uncertainty'],
     })
     await page.reload()
-    await button('Continue').click()
+    const draftRow = page
+      .getByRole('region', { name: 'Recent work' })
+      .getByRole('button', { name: /Fair test.*Draft/ })
+    await draftRow.focus()
+    await page.keyboard.press('Enter')
     await dialog.getByRole('slider', { name: 'Selected point' }).press('ArrowRight')
     await expect(dialog).toContainText('April · 30')
     await dialog.getByRole('textbox', { name: /Predict first/ }).fill('The count rises by ten.')
@@ -103,7 +108,7 @@ test('a new course, reviewed edits, a pinned week and a portable graph work by k
     await expect(dialog).toContainText('Draft saved')
     await page.setViewportSize({ width: 1366, height: 900 })
     await page.reload()
-    await button('Continue').click()
+    await draftRow.click()
     await expect(dialog.getByRole('textbox', { name: /Predict first/ })).toHaveValue(
       'The count rises by ten.',
     )

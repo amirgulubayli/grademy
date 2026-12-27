@@ -32,6 +32,7 @@
   border-color: var(--focus);
   font-weight: 900;
 }
+.checkin-setup > summary,
 .reminder-settings summary,
 .reminder-form summary {
   font-weight: 820;

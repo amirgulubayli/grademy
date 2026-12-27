@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { expect } from '@playwright/test'
-import { fits, openBrowser, visit } from './browser-kit.mjs'
+import { chooseKey, fits, openBrowser, visit } from './browser-kit.mjs'
 
 test('Role-specific tabs, private invitations, a class, feedback and withdrawal', async (t) => {
   const browser = await openBrowser(t)
@@ -39,10 +39,11 @@ test('Role-specific tabs, private invitations, a class, feedback and withdrawal'
     if (scope === 'family') {
       await recipient.page.getByRole('heading', { name: 'Family invitation' }).waitFor()
       await recipient.button('New account').click()
+      await chooseKey(recipient.page)
       await expect(recipient.page.getByLabel('How will you use grademy?')).toHaveValue('parent')
       assert.equal(await recipient.page.getByText(/Physics|perpendicular/).count(), 0)
       await recipient.page.locator('[name=name]').fill('Alex Sample')
-      await recipient.page.locator('[name=adult]').check()
+      await recipient.page.locator('[name=terms]').check()
       await recipient.button('Create free account').click()
       await recipient.button('I’ve saved my key').click()
     }

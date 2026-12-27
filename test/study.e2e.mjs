@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
-import { fits, openBrowser, visit, local, origin } from './browser-kit.mjs'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { chooseKey, fits, openBrowser, visit, local, origin } from './browser-kit.mjs'
 
 test('Copy a setup prompt, recover from a blocked clipboard and switch assistants', async (t) => {
   const browser = await openBrowser(t)
@@ -10,25 +12,20 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
   try {
     await page.goto('/?code=never-copy-this#invite=private-invite')
     await expect(link('See us on GitHub')).toHaveAttribute('href', 'https://github.com/amirgulubayli/grademy')
-    await button('Copy MCP setup prompt').click()
+    await expect(button('Copy MCP setup prompt')).toHaveCount(0)
+    await page.locator('.partners').getByRole('link', { name: 'ChatGPT' }).click()
+    await button('Copy the prompt').click()
     await button('Copied').waitFor()
     // Windows clipboards use CRLF, while HTML textarea values always use LF.
     const prompt = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')
     assert.ok(prompt.includes(origin + '/mcp'))
     assert.match(prompt, /get_study_context/)
     assert.doesNotMatch(prompt, /never-copy-this|private-invite|\.zip/)
-    if (local) await link('See laptop setup').waitFor()
-    else await expect(link('Paste in ChatGPT')).toHaveAttribute('href', 'https://chatgpt.com/')
-    await fits(page, 'landing after copy')
-    await link('Get Started').click()
-    await expect(button('Start in my AI')).toHaveAttribute('aria-pressed', 'true')
-    await button('Copy the prompt').click()
-    await page.getByText(/Prompt copied. Paste it in ChatGPT/).waitFor()
-    const plain = await page.evaluate(() => navigator.clipboard.readText())
-    assert.match(plain, /one useful question/)
-    assert.doesNotMatch(plain, /get_study_context|https:|OAuth|MCP|private-invite/)
-    await button('Save my place').click()
-    await expect(button('Save my place')).toHaveAttribute('aria-pressed', 'true')
+    await fits(page, 'setup after copy')
+    await page.goto('/setup?code=never-copy-this#invite=private-invite')
+    await expect(button('ChatGPT')).toHaveAttribute('aria-pressed', 'true')
+    await expect(button('Save my place')).toHaveCount(0)
+    await expect(button('Start in my AI')).toHaveCount(0)
     await expect(page.getByLabel('Suggested prompt')).toHaveCount(0)
     await button('Copy the prompt').click()
     await button('Copied').waitFor()
@@ -36,15 +33,20 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     await button('View prompt').click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(prompt)
     await button('Hide prompt').click()
-    await page
-      .getByText(local ? 'Connect a desktop MCP client' : 'Connect manually via MCP', { exact: true })
-      .click()
+    await button('Setup help').click()
     await expect(page.locator('.server-url code')).toHaveText(origin + '/mcp')
     await button('Copy address').click()
     await page.locator('.server-url').getByRole('button', { name: 'Copied' }).waitFor()
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), origin + '/mcp')
+    await button('Use without connecting').click()
+    await button('Copy the prompt').click()
+    await button('Copied').waitFor()
+    const plain = await page.evaluate(() => navigator.clipboard.readText())
+    assert.match(plain, /one useful question/)
+    assert.doesNotMatch(plain, /get_study_context|https:|OAuth|MCP|private-invite/)
+    await button('Connect instead').click()
     await button('Claude').click()
-    await expect(link('Open Claude')).toHaveAttribute('href', 'https://claude.ai/new')
+    if (!local) await expect(link('Open Claude')).toHaveAttribute('href', 'https://claude.ai/new')
     await button('NotebookLM').click()
     await button('View prompt').click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/Learning guide in Markdown/)
@@ -58,7 +60,7 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
       .toContain('spoken walkthrough')
     await fits(page, 'NotebookLM audio guide')
     await expect(page.locator('.server-url')).toHaveCount(0)
-    await page.getByText('Bring your progress into NotebookLM', { exact: true }).click()
+    await button('Setup help').click()
     await button('Copy transfer prompt').click()
     await expect
       .poll(async () => page.evaluate(() => navigator.clipboard.readText()))
@@ -68,22 +70,101 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     if (!local) {
       await button('View prompt').click()
       await expect(page.getByLabel('Suggested prompt')).toHaveValue(/Connected Apps → Custom apps/)
-      await button('Start in my AI').click()
+      await button('Setup help').click()
+      await button('Use without connecting').click()
     }
     await button('View prompt').click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/summary I can copy/)
     await expect(page.locator('.server-url')).toHaveCount(0)
     await fits(page, 'manual handover')
-    await page.goto('/')
+    await page.goto('/setup')
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'clipboard', { value: undefined })
     })
-    await button('Copy MCP setup prompt').click()
+    await button('Copy the prompt').click()
     await expect(page.getByLabel('Copy manually')).toHaveValue(prompt)
     await fits(page, 'clipboard fallback')
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
+  }
+})
+
+test('One paste, sign-in in a second tab and an SDK save appear in Progress', { skip: !local }, async (t) => {
+  const browser = await openBrowser(t)
+  const { page, api, button, link, cleanup, errors } = await visit(browser, 390, 844)
+  const client = new Client({ name: 'Local study client', version: '1.0.0' })
+  const refocus = () => page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const status = page.locator('.connection-line [role=status]')
+  try {
+    await page.goto('/setup?ai=Claude')
+    await expect(button('Claude')).toHaveAttribute('aria-pressed', 'true')
+    await expect(link('Create a free account')).toHaveAttribute(
+      'href',
+      '/app?intent=create&setup=1&ai=Claude',
+    )
+    await button('Copy the prompt').click()
+    await button('Copied').waitFor()
+    await expect(status).toHaveCount(0)
+    // Another tab signed in through the same browser session. No second paste.
+    await api('/api/auth/create', { name: 'Alex Sample', adult: true })
+    await refocus()
+    await expect(status).toHaveText('Waiting for access')
+    await expect(link('View progress')).toBeVisible()
+    const { key } = await api('/api/connections/key', { label: 'Study laptop', canWrite: true })
+    await button('Check connection').click()
+    await expect(status).toHaveText('Study laptop · Key created')
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(origin + '/mcp'), {
+        requestInit: { headers: { Authorization: 'Bearer ' + key } },
+      }),
+    )
+    const first = await client.callTool({ name: 'get_study_context', arguments: {} })
+    assert.equal(first.structuredContent?.canSave, true)
+    assert.match(first.structuredContent?.opening?.instruction, /What are you studying today/)
+    assert.deepEqual(first.structuredContent.subjects, [])
+    await refocus()
+    await expect(status).toHaveText('Study laptop · Connected')
+    const course = await client.callTool({
+      name: 'save_course',
+      arguments: {
+        operationId: crypto.randomUUID(),
+        name: 'Geography',
+        topics: ['River systems'],
+      },
+    })
+    const subjectId = course.structuredContent?.id
+    assert.ok(subjectId)
+    await page.goto('/app?setup=1&ai=Claude')
+    await expect(button('Claude')).toHaveAttribute('aria-pressed', 'true')
+    await expect(status).toHaveText(/^Study laptop · Saved /)
+    const lesson = await client.callTool({
+      name: 'record_study',
+      arguments: {
+        operationId: crypto.randomUUID(),
+        subjectId,
+        mode: 'visual',
+        topic: 'River systems',
+        kind: 'lesson',
+        title: 'A bend in the river',
+        prompt: 'Trace the faster current.',
+        minutes: 14,
+        timeKind: 'reported',
+      },
+    })
+    assert.ok(lesson.structuredContent?.id)
+    await button('View progress').click()
+    await expect(page.locator('.week-stats')).toContainText('14m')
+    await expect(page.getByRole('region', { name: 'Recent work' })).toContainText('A bend in the river')
+    await expect(page.locator('.practice-options')).not.toHaveAttribute('open', '')
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Progress')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await fits(page, 'first tutor save')
+    assert.deepEqual(errors, [])
+  } finally {
+    await client.close()
+    await cleanup()
   }
 })
 
@@ -104,16 +185,16 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     await link('Get Started').waitFor()
     await snap('landing-phone')
     await link('Get Started').click()
-    await page.getByText('Where do you study?').waitFor()
-    await snap('setup-phone')
-    await link('Create a free account').click()
+    await page.getByRole('heading', { name: 'Create your account' }).waitFor()
+    await snap('signup-phone')
+    await chooseKey(page)
     await expect(page.getByLabel('How will you use grademy?').locator('option')).toHaveText([
       'I’m studying',
       'I’m a parent',
       'I’m a teacher or tutor',
     ])
     await page.locator('[name=name]').fill('Alex Sample')
-    await page.locator('[name=adult]').check()
+    await page.locator('[name=terms]').check()
     const cdp = await context.newCDPSession(page)
     await cdp.send('WebAuthn.enable')
     await cdp.send('WebAuthn.addVirtualAuthenticator', {
@@ -135,15 +216,29 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
       await button('Passkey added').waitFor()
     }
     await button('I’ve saved my key').click()
-    await button('Add my first subject').click()
+    const setup = page.getByRole('dialog', { name: 'Connect your AI' })
+    await expect(setup).toBeVisible()
+    await snap('setup-phone')
+    await button('Copy the prompt').click()
+    await button('Copied').waitFor()
+    const onboarding = await page.evaluate(() => navigator.clipboard.readText())
+    assert.ok(onboarding.includes(origin + '/mcp') && onboarding.includes('get_study_context'))
+    assert.ok(!onboarding.includes(key) && !onboarding.includes('Alex Sample'))
+    await expect(setup.getByText('Waiting for access')).toBeVisible()
+    await button('View progress').click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Progress')
+    await expect(page.getByText('No saved activity yet')).toBeVisible()
+    await expect(page.locator('.week-stats')).toHaveCount(0)
+    await snap('empty-phone')
+    await button('Add a subject').click()
     await page.getByLabel('Subject name').fill('Maths')
     await page.getByRole('textbox', { name: 'Topics', exact: true }).fill('Differentiation')
     await page.getByRole('dialog').getByRole('button', { name: 'Add subject' }).click()
-    await page.getByText('Study in your own chat').waitFor()
-    await snap('tutorial-phone')
-    await button('Copy setup prompt').click()
-    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Maths/)
-    await button('Close').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Saved subjects' })).toContainText('Maths')
+    await expect(page.getByText('No saved activity yet')).toHaveCount(0)
+    await expect(page.locator('article.suggestion').first()).toBeHidden()
+    await page.getByText('Suggested practice', { exact: true }).click()
     assert.equal(await page.locator('nav.dock a').nth(2).textContent(), 'Progress')
     const firstPractice = page.locator('article.suggestion').first()
     await firstPractice.getByRole('button', { name: 'Copy prompt' }).waitFor()
@@ -151,7 +246,7 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     await firstPractice.getByRole('button', { name: 'Copy prompt' }).click()
     const practicePrompt = await page.evaluate(() => navigator.clipboard.readText())
     assert.match(practicePrompt, /Differentiation/)
-    await firstPractice.getByRole('button', { name: 'Start' }).click()
+    await firstPractice.getByRole('button', { name: 'Practice options' }).click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(practicePrompt)
     await button('Try a quick question here').click()
     await page.getByLabel('Your answer').waitFor()
@@ -165,14 +260,14 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     await button('Save draft').click()
     await page.getByText('Draft saved.').waitFor()
     await page.reload()
-    await button('Continue').first().click()
+    await page.locator('.recent-row').filter({ hasText: 'Draft' }).first().click()
     await expect(page.getByLabel('Your answer')).toHaveValue('4')
     await button('Get a hint').click()
     await page.getByText('Hint recorded.').waitFor()
     const revealed = (await api('/api/workspace')).work[0].shownHint
     assert.ok(revealed)
     await page.reload()
-    await button('Continue').first().click()
+    await page.locator('.recent-row').filter({ hasText: 'Draft' }).first().click()
     const shownHint = page.getByRole('note', { name: 'Hint received' })
     await expect(shownHint).toBeVisible()
     await expect(shownHint).toContainText(revealed)
@@ -197,8 +292,11 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     assert.equal(updated.work[0].correct, beforeReport.correct)
     await button('Close').click()
     await page.reload()
+    await expect(page.getByRole('region', { name: 'Last 7 days' })).toContainText('9m')
+    await expect(page.locator('.week-stats dd')).toHaveText(['9m', '1', '—'])
+    await page.getByText('Suggested practice', { exact: true }).click()
     await expect(page.locator('article.suggestion').first()).toContainText('Compare two cases')
-    await firstPractice.getByRole('button', { name: 'Start' }).click()
+    await firstPractice.getByRole('button', { name: 'Practice options' }).click()
     await page.getByText(/How we’ll practise/).click()
     await expect(page.getByRole('dialog')).toContainText('Tell my tutor')
     await fits(page, 'teaching guidance')
@@ -380,7 +478,7 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
       await page.locator('input[name=key]').fill(key)
       await button('Use my sign-in key').click()
     } else await button('Sign in with a passkey').click()
-    await page.getByRole('heading', { name: 'Overview' }).waitFor()
+    await page.getByRole('heading', { name: 'Progress', exact: true }).waitFor()
     const active = await api('/api/workspace')
     assert.equal(active.subjects[0].name, 'Maths')
     assert.ok(active.work.some((w) => w.paperId))
@@ -424,10 +522,11 @@ test('Progress follows an overdue assignment, a linked topic and a confirmed cou
       minutes: 5,
     })
     await page.goto('/app#progress')
+    await page.getByText('Suggested practice', { exact: true }).click()
     const first = page.locator('article.suggestion').first()
     await expect(first).toContainText('Sheet 7')
     await expect(first).toContainText('5 min')
-    await first.getByRole('button', { name: 'Start' }).click()
+    await first.getByRole('button', { name: 'Practice options' }).click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/Ask which part/)
     await expect(button('Try a quick question here')).toHaveCount(0)
     await button('Close').click()
@@ -439,7 +538,7 @@ test('Progress follows an overdue assignment, a linked topic and a confirmed cou
     await expect(first).toContainText('Respiration')
     await expect(first).toContainText('6 min')
     await expect(button('Reschedule or finish')).toHaveCount(0)
-    await first.getByRole('button', { name: 'Start' }).click()
+    await first.getByRole('button', { name: 'Practice options' }).click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/6 min on "Respiration".*Sheet 7/)
     // Deliberately delay the save until after Close. The saved question should
     // appear in Progress without reopening over a newer screen.
@@ -462,9 +561,9 @@ test('Progress follows an overdue assignment, a linked topic and a confirmed cou
     } finally {
       gate.resolve()
     }
-    await expect(button('Continue')).toBeVisible()
+    await expect(button('Open draft')).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await button('Continue').click()
+    await button('Open draft').click()
     await expect(button('Submit answer')).toBeVisible()
     await expect(page.getByRole('dialog')).toContainText('Respiration')
     await fits(page, 'linked homework')

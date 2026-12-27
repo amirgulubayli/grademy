@@ -42,9 +42,7 @@ export function Goals() {
           Track your
           <br className="desktop" /> study goals<span>.</span>
         </h2>
-        <p>
-          See what you got right on your own, where you needed a hint and how close you are to your target.
-        </p>
+        <p>See which answers you got without help.</p>
         <div className="sample-label">
           Example study record · {day} {day === 1 ? 'day' : 'days'}
         </div>
@@ -174,11 +172,7 @@ export function Recall() {
         <h2 id="memory-title">
           Active recall without making flashcards<span>.</span>
         </h2>
-        <p>
-          Your tutor turns the steps you missed into fresh questions. Each time you recall an idea after a
-          break, the gap between reviews can grow.
-        </p>
-        <p>Try changing today’s result to see when the question comes back.</p>
+        <p>Miss a step and your tutor brings it back. Remember it later and the gap between reviews grows.</p>
       </div>
       <figure className="schedule">
         <figcaption>Example review schedule</figcaption>

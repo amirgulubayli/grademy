@@ -1,32 +1,19 @@
-import {
-  portableTutor,
-  openLesson,
-  sourceRules,
-  connectedLesson,
-  hostPolicy,
-  voicePolicy,
-} from '../domain/tutor'
+import { portableTutor } from '../domain/tutor'
 import { notebookPrompt } from '../domain/notebook'
-import { setupPrompt, studyMethods } from '../domain/prompts'
-import type { Profile, Subject } from '../domain/types'
 
 export const repo = 'https://github.com/amirgulubayli/grademy'
 
 type SetupOptions = {
-  profile?: Profile
-  subjects?: Subject[]
   origin?: string
   worker?: boolean
   promptOnly?: boolean
 }
 
-// Keep the server address independent of invite fragments, OAuth parameters and learner data.
-// Only the Worker ships OAuth. A laptop behind an HTTPS proxy still uses a private connection key.
+// The assistant reads the course and teaching instructions over MCP after consent.
+// The clipboard never needs an account ID, subject, invite, callback or secret.
 export function setupFor(
   host: string,
   {
-    profile,
-    subjects = [],
     origin = location.origin,
     worker = import.meta.env.MODE === 'worker',
     promptOnly = false,
@@ -37,38 +24,34 @@ export function setupFor(
   const oauth =
     worker && site.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(site.hostname)
   const portable = promptOnly || host === 'NotebookLM' || (host === 'Gemini' && !oauth)
-  const lesson = profile
-    ? setupPrompt(profile, subjects)
-    : 'Be my grademy tutor. Use my saved work, syllabus and deadlines to choose where to begin. Explain the choice in one sentence, then resume my unfinished question or start one new one. If I’m new, ask what I’m studying, check the course against my materials or an official syllabus if available, and confirm it with me. Follow my working, try a different explanation when I’m stuck and check the idea later without hints. Ask before saving.'
   if (host === 'NotebookLM') return { portable, oauth, address, prompt: notebookPrompt('Quiz') }
   if (portable) return { portable, oauth, address, prompt: portableTutor }
+
   const manual =
     host === 'Claude'
-      ? 'In Claude, guide me through Connectors → + Add → Add custom connector.'
+      ? 'Use Connectors → Add custom connector.'
       : host === 'Gemini'
-        ? 'In Gemini on the web, use Settings → Connected Apps → Custom apps. If this option is unavailable, teach in chat and finish with a short summary I can copy into grademy, including the topic, my attempt, hints and next unanswered question.'
+        ? 'On the web, look under Settings → Connected Apps → Custom apps.'
         : host === 'ChatGPT'
-          ? 'In ChatGPT, guide me through https://chatgpt.com/plugins → + → Add custom MCP server.'
-          : 'Show me where to add a Streamable HTTP server in my client.'
+          ? 'Look for Add custom MCP server at https://chatgpt.com/plugins.'
+          : 'Use the remote server settings in this client.'
   const connection = oauth
     ? [
-        'Hey, can you set up grademy as a private MCP connection for me?',
+        'Connect me to grademy via MCP. If already connected, skip setup.',
         address,
-        'Use Streamable HTTP and OAuth with dynamic registration. Start setup if you can and let me sign in to grademy and approve it in the browser. Otherwise show me the steps. ' +
+        'Use Streamable HTTP and OAuth with dynamic registration. Let me sign in and approve in my browser. If you can’t start setup, walk me through it. ' +
           manual,
       ]
     : [
-        'Hey, can you help me set up grademy as a local MCP server in a desktop client on my laptop?',
+        'Help me connect grademy via MCP in a desktop client on this laptop.',
         address,
-        'Use Streamable HTTP. Show me where to enter a private bearer token in the client’s credential settings. A cloud chat cannot reach localhost.',
+        'Use Streamable HTTP. I’ll enter my bearer key in the client’s credential settings. A cloud chat cannot reach localhost.',
       ]
   const prompt = [
     ...connection,
-    'Never ask for credentials in chat. If already connected, skip setup. Only confirm access after get_study_context succeeds. Tell me whether canSave is true. If this chat already contains a lesson, offer to save the topic, what I tried, any help and my next step without repeating setup. Ask before writing. Say saved only after a successful receipt. If unavailable, continue here and offer a short editable handover with the next unanswered question.',
-    'The source is at ' + repo,
-    hostPolicy,
-    lesson,
-    ...(profile ? [] : [openLesson, sourceRules, studyMethods, connectedLesson, voicePolicy]),
+    'Never ask for credentials in chat. Call get_study_context. Only confirm access if it succeeds. Respect canSave. Ask before saving and wait for a receipt.',
+    'Resume my work or ask what I’m studying. Use any notes I already shared. Ask one question at a time. If you can’t connect, continue in chat and offer a recap I can copy.',
+    'Project ' + repo,
   ].join('\n')
   return { portable, oauth, address, prompt }
 }

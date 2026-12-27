@@ -94,6 +94,7 @@ async function previousRelease(db) {
       'checkin_devices',
       'checkin_responses',
       'checkin_dispatch',
+      'google_signins',
     ])
       assert.equal(await db.prepare('SELECT count(*) AS n FROM ' + table).first('n'), 0, table)
     assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, [])
@@ -133,6 +134,10 @@ async function run(name) {
         .map((x) => x.trim())
         .filter(Boolean)
       await db.batch(statements.map((s) => db.prepare(s)))
+      if (name === 'upgrade' && file.startsWith('0015_')) {
+        const incomplete = await fetch(url.origin + '/api/health')
+        assert.equal(incomplete.status, 503, 'Google sign-in table is required by this release')
+      }
       if (name === 'upgrade' && file.startsWith('0009_')) {
         verifyUpgrade = await previousRelease(db)
         const incomplete = await fetch(url.origin + '/api/health')

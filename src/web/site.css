@@ -104,18 +104,6 @@
   color: var(--ink);
   background: var(--soft);
 }
-.quick-setup {
-  justify-content: center;
-  margin: 10px auto 0;
-  max-width: 40rem;
-}
-.quick-setup .copy-fallback {
-  text-align: left;
-}
-.quick-setup textarea {
-  min-height: 9em;
-  font-size: 15px;
-}
 .partners {
   display: flex;
   align-items: center;
@@ -168,17 +156,6 @@
     cursive;
   fill: var(--ink);
 }
-.faq h2 {
-  margin-bottom: 22px;
-}
-.faq p {
-  color: var(--dim);
-  max-width: 75ch;
-}
-.faq summary {
-  font-size: 17px;
-  padding: 19px 0;
-}
 .public > footer {
   border-top: 1px solid var(--fine);
   padding: 24px 0 35px;
@@ -209,12 +186,19 @@
 .start {
   justify-self: start;
 }
+.connect-page {
+  max-width: 560px;
+}
 .setup-guide {
-  margin-top: 25px;
-  gap: 25px;
+  margin-top: 23px;
+  gap: 18px;
 }
 .setup-guide.compact {
   margin: 0;
+}
+.setup-guide.compact .host-options {
+  justify-content: space-between;
+  gap: 5px;
 }
 .host-options {
   display: flex;
@@ -234,24 +218,16 @@
   border-bottom-color: var(--coral);
   color: var(--ink);
 }
-.setup-path {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.setup-path button {
+.setup-guide .connection-line.row {
+  margin-top: 2px;
+  gap: 4px;
   color: var(--dim);
-  font-size: 14px;
-  padding: 6px 0;
 }
-.setup-path button[aria-pressed='true'] {
-  color: var(--ink);
-  font-weight: 710;
-  text-decoration: underline;
-  text-decoration-color: var(--coral);
-  text-underline-offset: 6px;
-  text-decoration-thickness: 2px;
+.connection-line small {
+  overflow-wrap: anywhere;
+}
+.setup-done {
+  margin-top: 16px;
 }
 .setup-note {
   display: block;
@@ -260,12 +236,8 @@
 .start-here {
   padding: 4px 0 0;
 }
-.start-here p {
-  font-size: 18px;
-  font-weight: 740;
-}
 .start-here .row {
-  margin-top: 18px;
+  margin-top: 0;
   gap: 11px 21px;
 }
 .start-here .solid {
@@ -297,23 +269,20 @@
   background: var(--surface);
   margin-top: 6px;
 }
-.setup-guide {
-  gap: 18px;
+.paste-here {
+  margin-bottom: 16px;
+  font-weight: 680;
+  line-height: 1.4;
 }
-.setup-help {
-  border-top: 1px solid var(--fine);
+.setup-help.stack {
   font-size: 15px;
+  gap: 14px;
 }
-.setup-help > button {
-  margin-top: 8px;
-  color: var(--dim);
+.setup-help h2 {
+  font-size: 20px;
 }
-.setup-help details p {
-  color: var(--dim);
-  line-height: 1.55;
-}
-.setup-help .stack {
-  gap: 12px;
+.setup-help p {
+  line-height: 1.5;
 }
 .setup-help .server-url {
   border-bottom: 1px solid var(--fine);
@@ -321,8 +290,15 @@
   gap: 2px 9px;
 }
 .setup-end {
-  padding-top: 6px;
+  border-top: 1px solid var(--fine);
+  padding-top: 12px;
   flex-wrap: wrap;
+}
+.setup-end .textlink {
+  font-size: 14px;
+}
+.setup-end button:first-child {
+  color: var(--dim);
 }
 .server-url {
   display: flex;
@@ -333,6 +309,17 @@
 }
 .server-url code {
   font-size: 13px;
+}
+.setup-guide .copy-fallback {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.setup-guide .copy-fallback textarea {
+  width: 100%;
+  min-height: 110px;
+}
+.setup-guide .notebook-guide .row {
+  margin-top: 12px;
 }
 .auth {
   width: min(100%, 435px);
@@ -354,14 +341,53 @@
   user-select: all;
   border-radius: 5px;
 }
+.auth .google-signin {
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid #747775;
+  border-radius: 5px;
+  background: #fff;
+  color: #1f1f1f;
+  font:
+    500 15px/1.4 Roboto,
+    Arial,
+    sans-serif;
+  gap: 10px;
+}
+.auth .google-signin:hover:not(:disabled) {
+  background-color: #f8faff;
+  color: #1f1f1f;
+}
+.google-signin span {
+  width: 20px;
+  height: 20px;
+  background: url('/google-signin.png') center / 40px 40px no-repeat;
+}
+.google-who {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--fine);
+}
+.google-who strong {
+  overflow-wrap: anywhere;
+}
 .auth .tick {
   font-size: 14px;
+  text-wrap: balance;
+}
+.auth .tick a {
+  white-space: nowrap;
 }
 .auth .solid {
   min-height: 46px;
 }
 .auth details input {
   font-family: ui-monospace, monospace;
+}
+.auth .choice button {
+  min-height: 39px;
 }
 .auth .choice {
   padding: 0 0 12px;
@@ -473,9 +499,6 @@
     height: 16px;
   }
 
-  .faq summary {
-    font-size: 16px;
-  }
   .public > footer .row {
     gap: 13px;
   }

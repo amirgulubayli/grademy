@@ -1,15 +1,24 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Profile, Subject } from '../domain/types'
+import { ConnectionStatusLine } from './ConnectionStatus'
+import type { Profile } from '../domain/types'
 import { Doodles, Marker } from './Artwork'
 import { assistants, Brand, Mark, Copy, homes, count } from './ui'
 import { StudyStory } from './StudyStory'
 import { repo, setupFor } from './setup'
 import { NotebookSteps, PromptControls } from './NotebookGuide'
-import { notebookTransfer } from '../domain/notebook'
+import { notebookReturn, notebookTransfer } from '../domain/notebook'
 import './site.css'
 
-export function Header({ profile, marketing = false }: { profile?: Profile | null; marketing?: boolean }) {
+export function Header({
+  profile,
+  marketing = false,
+  signIn = '/app',
+}: {
+  profile?: Profile | null
+  marketing?: boolean
+  signIn?: string
+}) {
   return (
     <header className="top apart">
       <Brand />
@@ -22,7 +31,7 @@ export function Header({ profile, marketing = false }: { profile?: Profile | nul
         </nav>
       )}
       {profile !== undefined ? (
-        <a href="/app" className="solid">
+        <a href={profile ? '/app' : signIn} className="solid">
           {profile ? 'Open dashboard' : 'Sign in'} <ArrowRight size={16} />
         </a>
       ) : (
@@ -79,8 +88,6 @@ export function Landing({ profile }: { profile: Profile | null }) {
     window.addEventListener('hashchange', followSection)
     return () => window.removeEventListener('hashchange', followSection)
   }, [])
-  const [copied, setCopied] = useState(false)
-  const { prompt, oauth } = setupFor('ChatGPT')
   return (
     <div className="marketing">
       <div className="public">
@@ -89,45 +96,23 @@ export function Landing({ profile }: { profile: Profile | null }) {
           <section className="hero">
             <Doodles />
             <h1>
-              Studying with AI,
-              <br />
-              optimized for{' '}
+              Your tutor follows <br />
+              your{' '}
               <span className="em">
-                free.
+                learning.
                 <Marker />
               </span>
             </h1>
-            <p className="lede">
-              grademy turns your AI into a personal tutor that follows your syllabus, remembers where you got
-              stuck and plans your next lesson.
-            </p>
+            <p className="lede">It remembers where you got stuck and adapts to the way you learn best.</p>
             <div className="actions">
-              <a href="/setup" className="solid coral">
-                Get Started <ArrowRight size={20} />
+              <a href={profile ? '/app' : signUp} className="solid coral">
+                {profile ? 'View progress' : 'Get Started'} <ArrowRight size={20} />
               </a>
               <a className="outline" href={repo} target="_blank" rel="noreferrer">
                 <Mark name="GitHub" /> See us on GitHub
               </a>
             </div>
-            <p className="cost">Use your existing AI subscription. grademy is completely free.</p>
-            <div className="quick-setup row">
-              <Copy
-                label="Copy MCP setup prompt"
-                value={prompt}
-                onCopied={() => setCopied(true)}
-                variant="textlink"
-              />
-              {copied &&
-                (oauth ? (
-                  <a className="textlink" href={homes.ChatGPT} target="_blank" rel="noreferrer">
-                    Paste in ChatGPT <ArrowUpRight size={15} />
-                  </a>
-                ) : (
-                  <a className="textlink" href="/setup">
-                    See laptop setup <ArrowRight size={15} />
-                  </a>
-                ))}
-            </div>
+            <p className="cost">Free with your existing AI subscription.</p>
             <div className="partners" aria-label="Setup options">
               {assistants.map((name) => (
                 <a key={name} href={'/setup?ai=' + name}>
@@ -137,66 +122,15 @@ export function Landing({ profile }: { profile: Profile | null }) {
             </div>
           </section>
           <StudyStory />
-          <section id="faq" className="chapter faq" tabIndex={-1} aria-labelledby="faq-title">
-            <h2 id="faq-title">A few questions</h2>
-            <details>
-              <summary>Do I need another subscription?</summary>
-              <p>
-                No. grademy is completely free. Use the AI subscription you already pay for, or try the prompt
-                in a free chat. Your provider sets its usage limits and determines which tools you can
-                connect.
-              </p>
-            </details>
-            <details>
-              <summary>Will it follow my curriculum?</summary>
-              <p>
-                Share your course name, exam board and year, or a reading list. A tutor with web access can
-                check the official syllabus. You confirm the topics and dates before saving them.
-              </p>
-            </details>
-            <details>
-              <summary>Can I practise with past papers?</summary>
-              <p>
-                Bring a past question you’re allowed to use. Your tutor can explain how to approach it, then
-                write original practice in the same style, up to a full timed mock. Official papers aren’t
-                bundled.
-              </p>
-            </details>
-            <details>
-              <summary>How do I switch between AI tools?</summary>
-              <p>
-                Connect each supported assistant to the same grademy account. Ask it to resume your last saved
-                question. For a chat without a connection, take a copy of your work from Subjects and bring a
-                recap back to History.
-              </p>
-            </details>
-            <details>
-              <summary>Does grademy see all my chats?</summary>
-              <p>
-                No. You choose which questions, notes and answers to save. Pause saves, disconnect an
-                assistant or download your record whenever you like. <a href="/privacy">See what’s stored.</a>
-              </p>
-            </details>
-            <details>
-              <summary>Can I run it on my laptop?</summary>
-              <p>
-                Yes.{' '}
-                <a href={repo + '/releases/latest/download/grademy-local.zip'}>Download the laptop edition</a>{' '}
-                or <a href={repo + '#run-locally'}>read the guide</a>. Cloud assistants need an HTTPS address
-                they can reach.
-              </p>
-            </details>
-          </section>
-          <section className="chapter last-action">
+          <section id="faq" tabIndex={-1} className="chapter last-action">
             <h2>
               Free to use. Open source<span>.</span>
             </h2>
-            <p>Use your existing AI subscription. There’s no extra charge for grademy.</p>
             <div className="row">
-              <a href="/setup" className="solid coral">
-                Set up your tutor <ArrowRight size={17} />
+              <a href={profile ? '/app' : signUp} className="solid coral">
+                {profile ? 'Open grademy' : 'Set up your tutor'} <ArrowRight size={17} />
               </a>
-              <a href={repo + '#run-locally'} className="outline" rel="noreferrer" target="_blank">
+              <a href={repo + '#run-locally'} className="textlink" rel="noreferrer" target="_blank">
                 <Mark name="GitHub" /> Run it locally
               </a>
             </div>
@@ -208,34 +142,37 @@ export function Landing({ profile }: { profile: Profile | null }) {
   )
 }
 
-const selected = () =>
-  assistants.find((x) => x === new URLSearchParams(location.search).get('ai')) || 'ChatGPT'
+export const selectedAssistant = () =>
+  assistants.find((x) => x === new URLSearchParams(location.search).get('ai'))
+
+const signUp = '/app?intent=create&setup=1'
+
 export function SetupGuide({
   profile,
-  subjects = [],
   initial,
   compact = false,
+  onSelect,
 }: {
   profile?: Profile
-  subjects?: Subject[]
   initial?: string
   compact?: boolean
+  onSelect?: (host: string) => void
 }) {
-  const [host, set] = useState(
-    initial ||
-      (profile?.preferences.host && profile.preferences.host !== 'Other' && profile.preferences.host) ||
-      selected(),
-  )
-  const [promptOnly, choosePlain] = useState(
-    () => !compact && !profile && new URLSearchParams(location.search).get('connect') !== '1',
-  )
+  const [choice, set] = useState(initial)
+  const host = choice || assistants.find((a) => a === profile?.preferences.host) || 'ChatGPT'
+  const [plain, choosePlain] = useState(false)
+  const [help, showHelp] = useState(false)
   const [copiedPrompt, copied] = useState(false)
-  const { portable, oauth, address, prompt } = setupFor(host, { profile, subjects, promptOnly })
-  const start = profile ? '/app#progress' : '/app?intent=create&ai=' + host
+  const { portable, oauth, address, prompt } = setupFor(host, { promptOnly: plain })
   const notebook = host === 'NotebookLM'
+  const desktop = !oauth && !portable
   const canToggle = !notebook && (oauth || host !== 'Gemini')
   function change(n: string) {
+    if (host === n) return
     set(n)
+    onSelect?.(n)
+    showHelp(false)
+    choosePlain(false)
     copied(false)
     if (!compact && location.pathname === '/setup') {
       const url = new URL(location.href)
@@ -253,187 +190,182 @@ export function SetupGuide({
           </button>
         ))}
       </div>
-      {canToggle && (
-        <div className="setup-path" role="group" aria-label="Study options">
-          <button
-            aria-pressed={promptOnly}
-            onClick={() => {
-              choosePlain(true)
-              copied(false)
-            }}
-          >
-            Start in my AI
+      {help ? (
+        <div className="setup-help stack">
+          <button type="button" className="textlink start" onClick={() => showHelp(false)}>
+            <ArrowLeft size={15} /> Back to setup
           </button>
-          <button
-            aria-pressed={!promptOnly}
-            onClick={() => {
-              choosePlain(false)
-              copied(false)
-            }}
-          >
-            Save my place
-          </button>
-        </div>
-      )}
-      {notebook ? (
-        <NotebookSteps onCopied={() => count(profile, 'copy_prompt')} />
-      ) : (
-        <div className="start-here" key={'start-' + host + String(portable)}>
-          <p>{portable ? 'Start a lesson in ' + host + '.' : 'Connect ' + host + ' to grademy.'}</p>
-          <PromptControls
-            value={prompt}
-            onCopied={() => {
-              copied(true)
-              count(profile, 'copy_prompt')
-            }}
-          >
-            <a className="textlink" href={homes[host]} target="_blank" rel="noreferrer">
-              Open {host} <ArrowUpRight size={15} />
-            </a>
-          </PromptControls>
-          <small role="status" className="setup-note">
-            {copiedPrompt ? 'Prompt copied. Paste it in ' + host + '. ' : ''}
-            {portable
-              ? 'No account needed. Ask for a recap when you finish.'
-              : oauth
-                ? 'Approve access on grademy. Check the first save under Account → AI connections.'
-                : 'Use a desktop client on this laptop. Keep your connection key in its settings.'}
-          </small>
-        </div>
-      )}
-      {host === 'Gemini' && oauth && !portable && (
-        <small>
-          Custom apps are available on eligible Google accounts.{' '}
-          <a href="https://support.google.com/gemini/answer/17209137?hl=en" target="_blank" rel="noreferrer">
-            Check eligibility
-          </a>
-        </small>
-      )}
-      <div className="setup-help" key={host + String(portable)}>
-        {!portable && (
-          <details>
-            <summary>{oauth ? 'Connect manually via MCP' : 'Connect a desktop MCP client'}</summary>
-            <div className="stack">
+          {notebook ? (
+            <>
+              <h2>Working with NotebookLM</h2>
+              <p>
+                Ask your tutor to make a guide from your course. Add it as a source in NotebookLM and paste
+                the second prompt into Studio.
+              </p>
+              <Copy label="Copy return prompt" value={notebookReturn} variant="textlink" />
+              <Copy label="Copy transfer prompt" value={notebookTransfer} variant="textlink" />
+              <a
+                className="textlink"
+                href="https://developers.google.com/notebook/docs/mcp"
+                rel="noreferrer"
+                target="_blank"
+              >
+                Google’s MCP guide <ArrowUpRight size={14} />
+              </a>
+            </>
+          ) : !portable ? (
+            <>
+              <h2>{desktop ? 'Connect on this laptop' : 'Add grademy manually'}</h2>
               <div className="server-url">
                 <code>{address}</code>
                 <Copy label="Copy address" value={address} variant="textlink" />
               </div>
-              {!oauth ? (
+              {desktop ? (
                 <p>
-                  In Account → AI connections, create a key. Enter it only in the desktop client’s bearer
-                  token settings. Cloud chats cannot reach localhost.
-                </p>
-              ) : host === 'Gemini' ? (
-                <p>
-                  On the Gemini website, choose Settings → Connected Apps → Custom apps. Paste the address,
-                  choose Next, then sign in on grademy and review access. Select @grademy in your chat.
-                </p>
-              ) : host === 'Claude' ? (
-                <p>
-                  Open Connectors → + Add → Add custom connector. Enter the address. Select OAuth with
-                  automatic registration, then sign in to grademy and review access.
+                  Choose Streamable HTTP. Add a <a href="/app#connections">connection key</a> in the client’s
+                  bearer token field. Keep keys out of chat.
                 </p>
               ) : (
-                <p>
-                  Open{' '}
-                  <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer">
-                    ChatGPT Plugins
-                  </a>{' '}
-                  → + → Add custom MCP server. Enter grademy, “Personal study tutor” and the address. Choose
-                  OAuth with dynamic registration. Install privately, sign in on grademy and approve access.
-                  Select @grademy in a new chat.
-                </p>
+                <>
+                  {host === 'Gemini' ? (
+                    <p>
+                      Gemini → Settings → Connected Apps → Custom apps.{' '}
+                      <a
+                        href="https://support.google.com/gemini/answer/17209137"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Check availability
+                      </a>
+                    </p>
+                  ) : host === 'Claude' ? (
+                    <p>Claude → Connectors → Add → Add custom connector.</p>
+                  ) : (
+                    <p>
+                      <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer">
+                        ChatGPT Plugins
+                      </a>{' '}
+                      → + → Add custom MCP server.
+                    </p>
+                  )}
+                  <p>Paste the address. Choose OAuth with automatic registration, then sign in to grademy.</p>
+                </>
               )}
-              <p>
-                Ask “Use grademy to check my subjects.” Look for a successful <b>get_study_context</b> call.
-                An empty list is fine for a new account.
-              </p>
-            </div>
-          </details>
-        )}
-        {notebook && (
-          <details>
-            <summary>Bring your progress into NotebookLM</summary>
-            <div className="stack">
-              <p>
-                For a guide based on recent work, let your connected tutor read one subject. Without a
-                connection, review the Study summary in Subjects and share only what you want the tutor to
-                use.
-              </p>
-              <p>
-                If your assistant has both grademy and Google’s Notebook MCP tools, you can approve sending
-                the finished guide directly. Review the exact text and notebook first. Otherwise use Add
-                sources.
-              </p>
-              <div className="row">
-                <Copy label="Copy transfer prompt" value={notebookTransfer} variant="textlink" />
-                <a
-                  className="textlink"
-                  href="https://developers.google.com/notebook/docs/mcp"
-                  rel="noreferrer"
-                  target="_blank"
+              <p>Ask “Check my grademy subjects” to verify access.</p>
+              {canToggle && (
+                <button
+                  className="textlink start"
+                  onClick={() => {
+                    choosePlain(true)
+                    copied(false)
+                    showHelp(false)
+                  }}
                 >
-                  Google’s MCP guide <ArrowUpRight size={14} />
-                </a>
-              </div>
-            </div>
-          </details>
-        )}
-        <details>
-          <summary>{portable ? 'Save your session' : 'How progress is saved'}</summary>
-          <p>
-            {notebook
-              ? 'NotebookLM results don’t sync automatically. Copy the questions you missed and any hints into your tutor chat, or review and paste a recap in History → Sessions.'
-              : portable
-                ? 'Ask for a recap. In grademy, go to History → Sessions → Paste a recap. Choose the subject and review it before saving.'
-                : 'Approve access in grademy. Ask your tutor to save your next step. After a confirmed save, any assistant connected to that account can pick it up. Revoke access in Account → AI connections.'}
-          </p>
-        </details>
-        {oauth && !notebook && (
-          <details>
-            <summary>Can’t connect your account?</summary>
-            <div className="stack">
-              <p>
-                For a client with a private bearer token field, create a connection key in your account. For
-                an assistant that can send an HTTPS POST, a one-time pass shares one subject summary. In a
-                text-only chat, paste the summary itself.
-              </p>
-              <div className="row">
-                <a className="textlink" href="/app#study-pass">
-                  One-time study pass <ArrowRight size={14} />
-                </a>
-                <a className="textlink" href="/app#connections">
-                  AI connections <ArrowRight size={14} />
-                </a>
-              </div>
-            </div>
-          </details>
-        )}
-        {portable && !notebook && !canToggle && (
-          <p>To keep a record, paste your recap into History → Sessions.</p>
-        )}
-      </div>
-      {!compact && (
-        <div className="apart setup-end">
-          <a className="textlink" href={start}>
-            {profile ? 'Open Progress' : 'Create a free account'} <ArrowRight size={14} />
-          </a>
-          <a className="textlink" href={repo + '#run-locally'}>
-            Run locally <ArrowUpRight size={14} />
-          </a>
+                  Use without connecting <ArrowRight size={14} />
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <h2>Save your work</h2>
+              <p>In History, open Sessions and choose Paste a recap.</p>
+            </>
+          )}
+          {portable && (
+            <a className="textlink" href="/app#study-pass">
+              One-time study pass <ArrowRight size={14} />
+            </a>
+          )}
+          {!compact && (
+            <a className="textlink" href={repo + '#run-locally'}>
+              Run locally <ArrowUpRight size={14} />
+            </a>
+          )}
         </div>
+      ) : (
+        <>
+          {notebook ? (
+            <NotebookSteps onCopied={() => count(profile, 'copy_prompt')} />
+          ) : (
+            <div className="start-here" key={host + String(portable)}>
+              <p className="paste-here">
+                {desktop
+                  ? 'Paste the prompt into your desktop AI.'
+                  : portable
+                    ? 'Paste the prompt into ' + host + ' to study without syncing.'
+                    : 'Paste the prompt into ' + host + ' and approve access.'}
+              </p>
+              <PromptControls
+                value={prompt}
+                onCopied={() => {
+                  set(host)
+                  copied(true)
+                  count(profile, 'copy_prompt')
+                }}
+              >
+                {desktop ? (
+                  <a href="/app#connections" className="textlink">
+                    Connection keys <ArrowRight size={15} />
+                  </a>
+                ) : (
+                  <a className="textlink" href={homes[host]} target="_blank" rel="noreferrer">
+                    Open {host} <ArrowUpRight size={15} />
+                  </a>
+                )}
+              </PromptControls>
+              {portable && (
+                <small className="setup-note" role="status">
+                  Chat only · Save a recap in History.
+                </small>
+              )}
+              {!portable && profile && (
+                <ConnectionStatusLine
+                  key={profile.id + host}
+                  profile={profile}
+                  host={host}
+                  watch={copiedPrompt}
+                  oauth={oauth}
+                />
+              )}
+            </div>
+          )}
+          <div className="setup-end apart">
+            <button type="button" className="textlink" onClick={() => showHelp(true)}>
+              Setup help <ArrowRight size={14} />
+            </button>
+            {portable && canToggle ? (
+              <button
+                type="button"
+                className="textlink"
+                onClick={() => {
+                  choosePlain(false)
+                  copied(false)
+                }}
+              >
+                Connect instead
+              </button>
+            ) : (
+              !compact && (
+                <a className="textlink" href={profile ? '/app#progress' : signUp + '&ai=' + host}>
+                  {profile ? 'View progress' : 'Create a free account'} <ArrowRight size={14} />
+                </a>
+              )
+            )}
+          </div>
+        </>
       )}
     </div>
   )
 }
+
 export function Setup({ profile }: { profile: Profile | null }) {
+  const [selected, setSelected] = useState<string | undefined>(selectedAssistant)
   return (
     <div className="public">
-      <Header profile={profile} />
-      <main className="reading">
-        <h1>Where do you study?</h1>
-
-        <SetupGuide profile={profile || undefined} initial={selected()} />
+      <Header profile={profile} signIn={'/app?setup=1&ai=' + (selected || 'ChatGPT')} />
+      <main className="reading connect-page">
+        <h1>Connect your AI</h1>
+        <SetupGuide profile={profile || undefined} initial={selected} onSelect={setSelected} />
       </main>
       <Footer />
     </div>
@@ -456,17 +388,34 @@ export function Policy({ path }: { path: string }) {
   if (path === '/support')
     return (
       <Page title="Help with grademy">
+        <h2>Can I use my own syllabus?</h2>
+        <p>
+          Share your course and exam board or a reading list. A tutor with web access can check the official
+          syllabus with you.
+        </p>
+        <h2>What’s free?</h2>
+        <p>Grademy is free. Your AI provider sets its own prices and connection limits.</p>
+        <h2>Can I work offline?</h2>
+        <p>
+          <a href={repo + '/releases/latest/download/grademy-local.zip'}>Download the laptop edition</a> for a
+          local record.
+        </p>
+        <h2>Already have a grademy account?</h2>
+        <p>
+          Sign in with your usual method. In Account → Sign-in and security, choose Link Google. That keeps
+          your existing subjects and progress together.
+        </p>
         <h2>Can’t get back in?</h2>
         <p>
-          Use a passkey registered on this site or paste your private sign-in key on the sign-in page. If
-          you’re still signed in somewhere, add a passkey or replace your key in Account. Without a working
-          sign-in method, we can’t identify the record as yours.
+          Use your linked Google account, a registered passkey or your private sign-in key. If you’re still
+          signed in somewhere, add a passkey or replace your key in Account. Without a working sign-in method,
+          we can’t identify the record as yours.
         </p>
         <h2>My latest lesson is missing</h2>
         <p>
           Check that your AI is connected to the same account. Ask it to read your last saved item. A prompt
-          on its own can’t save a chat. Copy your lesson summary and choose Add work in History if you need to
-          save it manually.
+          on its own can’t save a chat. Use History → Sessions → Paste a recap if you need to save it
+          manually.
         </p>
         <h2>Report a problem</h2>
         <p>
@@ -492,7 +441,19 @@ export function Policy({ path }: { path: string }) {
           Your name, settings, subjects, dates, study materials, answers, feedback and diagrams support your
           lessons. When you save a draft, ask for a hint with working or submit an answer, we keep the first
           working alongside your latest answer. Use a nickname. We store public passkey details and a one-way
-          check for your sign-in key. We don’t need an email address or a password for your AI account.
+          check for your sign-in key if you set one up. We don’t need your AI password.
+        </p>
+        <h2>Google sign-in is optional</h2>
+        <p>
+          If you choose Google, Google and Supabase Auth process your identity, including your name and email
+          address. We use them to verify the account and show you who’s signing in. Your study record keeps a
+          one-way reference to your Google ID and the name you choose. Signing in sends no study history to
+          Google or Supabase Auth.
+        </p>
+        <p>
+          A temporary cookie and this tab’s storage let you return to the page you started from. You can
+          unlink Google in Sign-in and security after saving a sign-in key. Unlinking or deleting your study
+          record removes the link here. It doesn’t delete provider accounts or their sign-in records.
         </p>
         <p>
           You can save how you practised, what helped and a short step you found difficult. Connected

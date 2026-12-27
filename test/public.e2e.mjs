@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
-import { fits, openBrowser, visit } from './browser-kit.mjs'
+import { chooseKey, fits, openBrowser, visit } from './browser-kit.mjs'
 
 test('A first visit and setup still work when the optional session check fails', async (t) => {
   const browser = await openBrowser(t)
@@ -16,16 +16,18 @@ test('A first visit and setup still work when the optional session check fails',
         (res) => new URL(res.url()).pathname === '/api/auth/session' && res.status() === 403,
       )
     await Promise.all([failedSession(), page.goto('/')])
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Studying with AI')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your tutor follows your learning.')
     await expect(link('Sign in')).toBeVisible()
     await Promise.all([failedSession(), link('Get Started').click()])
+    await Promise.all([failedSession(), link('Open AI setup').click()])
     await button('Claude').click()
     await expect(button('Claude')).toHaveAttribute('aria-pressed', 'true')
     await button('View prompt').click()
-    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/one useful question/)
-    await button('Save my place').click()
-    await button('View prompt').click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/get_study_context/)
+    await button('Setup help').click()
+    await button('Use without connecting').click()
+    await button('View prompt').click()
+    await expect(page.getByLabel('Suggested prompt')).toHaveValue(/one useful question/)
     assert.deepEqual(errors, [])
   } finally {
     await context.close()
@@ -98,8 +100,9 @@ test('Landing, interactive teaching, sample progress, recall and notebook setup'
     await expect(page.locator('#sharing')).toContainText('Teachers & tutors')
     await expect(page.locator('main')).not.toContainText('18 and over')
     await expect(page.locator('main')).not.toContainText('How your next chat might start')
-    await page.getByText('Will it follow my curriculum?', { exact: true }).click()
-    await expect(page.locator('#faq')).toContainText('official syllabus')
+    await expect(page.locator('main')).not.toContainText('Copy MCP setup prompt')
+    await page.goto('/support')
+    await expect(page.locator('main')).toContainText('official syllabus')
     await page.goto('/#notebook')
     await expect(page.locator('#notebook')).toBeFocused()
     const downloading = page.waitForEvent('download')
@@ -134,6 +137,8 @@ test('Landing, interactive teaching, sample progress, recall and notebook setup'
     await expect(page.getByText('Start in ChatGPT or Claude')).toBeVisible()
     await page.goto('/privacy')
     await expect(page.locator('main')).toContainText('18 and over')
+    await page.goto('/terms')
+    await expect(page.locator('main')).toContainText('18 and over')
     await page.goto('/')
     for (const [width, height, scheme] of [
       [1280, 900, 'light'],
@@ -157,8 +162,25 @@ test('Landing, interactive teaching, sample progress, recall and notebook setup'
       await button('View prompt').click()
       await fits(page, 'guide prompt ' + width)
       await link('Get Started').click()
+      await chooseKey(page)
+      await button('Create free account').waitFor()
+      const agreement = page.getByRole('checkbox')
+      await expect(agreement).toHaveAccessibleName(
+        'I agree to the beta terms and have read the privacy notice.',
+      )
+      await expect(agreement).toHaveJSProperty('required', true)
+      await expect(agreement).not.toBeChecked()
+      await expect(link('beta terms')).toHaveAttribute('href', '/terms')
+      await expect(link('privacy notice')).toHaveAttribute('href', '/privacy')
+      await shot('register-' + width, true)
+      await button('Sign in').click()
+      await chooseKey(page, false)
+      await button('Use my sign-in key').waitFor()
+      await shot('signin-' + width, true)
+      await page.goto('/setup')
       await button('Copy the prompt').waitFor()
       await expect(page.getByLabel('Suggested prompt')).toHaveCount(0)
+      await expect(page.locator('.setup-guide details')).toHaveCount(0)
       await shot('connect-' + width, true)
       await button('View prompt').click()
       await expect(page.getByLabel('Suggested prompt')).toBeVisible()

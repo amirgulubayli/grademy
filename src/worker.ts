@@ -4,6 +4,7 @@ import { edgeRequest, gatewayError, publicAssetRequest, type TrustedEdge } from 
 import { runCheckIns } from './server/checkin-dispatch'
 import { pushConfig, type PushEnvironment } from './server/push'
 
+declare const __GRADEMY_GOOGLE__: (import('./server/google').GoogleConfig & { origin: string }) | undefined
 declare const __GRADEMY_EDGE__: TrustedEdge | undefined
 
 declare const __GRADEMY_STUDY__: import('./server/http').StudyOptions
@@ -28,6 +29,7 @@ export default {
       push: pushConfig(env),
       options: __GRADEMY_STUDY__,
       origin,
+      google: __GRADEMY_GOOGLE__?.origin === origin ? __GRADEMY_GOOGLE__ : undefined,
       ip: edge.ip,
       oauth: oauth(origin, env.DB, execution),
       staticFile: (r) => env.ASSETS.fetch(r),

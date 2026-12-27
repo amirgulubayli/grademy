@@ -126,6 +126,11 @@ test('study check-ins on a narrow screen, confirmed times, private calendar fall
       operationId: crypto.randomUUID(),
     })
     await page.goto('/app#progress')
+    const setup = page.locator('summary').filter({ hasText: 'Study reminders' })
+    await expect(setup).toBeVisible()
+    await expect(button('Only when I visit')).toBeHidden()
+    await setup.focus()
+    await page.keyboard.press('Enter')
     await button('Only when I visit').waitFor()
     await shot('checkin-first-phone')
     await button('Only when I visit').click()

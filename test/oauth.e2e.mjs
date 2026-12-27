@@ -3,7 +3,8 @@ import test from 'node:test'
 import { createHash, randomBytes } from 'node:crypto'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { origin, visit, openBrowser } from './browser-kit.mjs'
+import { expect } from '@playwright/test'
+import { chooseKey, origin, visit, openBrowser, fits, local } from './browser-kit.mjs'
 
 async function send(endpoint, body) {
   assert.equal(new URL(endpoint).origin, origin)
@@ -60,6 +61,13 @@ test('A learner approves a registered client, resumes, refreshes and revokes it'
     )
     const decide = async (allow) => {
       await button(allow ? 'Allow access' : 'Deny').waitFor()
+      await expect(page.getByRole('heading', { name: 'Connect your study record?' })).toBeVisible()
+      await expect(page.getByText(/is an unverified name/)).toContainText('Study handover test')
+      await expect(page.getByRole('list')).toContainText('Read subjects')
+      await expect(page.getByRole('list')).toContainText('Save and edit')
+      await expect(page.getByRole('list')).toContainText('Stay connected')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await fits(page, 'approval on a phone')
       const returning = page.waitForRequest((r) => r.url().startsWith(uri + '?'))
       await button(allow ? 'Allow access' : 'Deny').click()
       const result = new URL((await returning).url())
@@ -68,8 +76,9 @@ test('A learner approves a registered client, resumes, refreshes and revokes it'
     }
     await page.goto(authorize.href)
     await button('New account').click()
+    await chooseKey(page)
     await page.locator('[name=name]').fill('Alex Sample')
-    await page.locator('[name=adult]').check()
+    await page.locator('[name=terms]').check()
     await button('Create free account').click()
     await button('I’ve saved my key').click()
     assert.equal((await decide(false)).get('error'), 'access_denied')
@@ -157,6 +166,123 @@ test('A learner approves a registered client, resumes, refreshes and revokes it'
       .catch(() => '')
     if (alert) t.diagnostic(alert)
     throw e
+  } finally {
+    await cleanup()
+  }
+})
+
+test('Hosted prompt and permission states at phone and desktop widths', { skip: !local }, async (t) => {
+  // The existing test above exercises real OAuth. Loopback addresses use the
+  // desktop UI, so render the same Worker build at a local HTTPS fixture here.
+  const browser = await openBrowser(t)
+  const { page, button, link, errors, api, cleanup } = await visit(browser, 390, 844)
+  const site = 'https://grademy.test'
+  const grant = { id: 'fixture', host: 'Claude', createdAt: 10, scope: ['study:read', 'study:write'] }
+  let providers = [],
+    paused = false
+  const line = page.locator('.connection-line [role=status]')
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const capture = async (name) => {
+    await page.evaluate(() => document.fonts.ready)
+    await fits(page, name)
+    if (process.env.GRADEMY_CAPTURE === '1')
+      await page.screenshot({ path: 'test-results/hosted-' + name + '.png', animations: 'disabled' })
+  }
+  try {
+    await page.route('**/*', async (route) => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.origin !== site || request.method() !== 'GET') return route.abort()
+      if (url.pathname === '/api/connections')
+        return route.fulfill({ json: { oauth: true, keys: [], passkeys: [], pass: null, providers } })
+      if (url.pathname === '/api/auth/session') {
+        const session = await api('/api/auth/session')
+        if (session.profile) session.profile.preferences.pauseSaves = paused
+        return route.fulfill({ json: session })
+      }
+      if (url.pathname.startsWith('/api/'))
+        return route.fulfill({ json: await api(url.pathname + url.search) })
+      const response = await page.request.get(origin + url.pathname + url.search)
+      await route.fulfill({ response })
+    })
+    await page.goto(site + '/setup?ai=Claude&code=never-copy')
+    await expect(button('Claude')).toHaveAttribute('aria-pressed', 'true')
+    await expect(link('Open Claude')).toHaveAttribute('href', 'https://claude.ai/new')
+    await capture('setup-390')
+    await button('Copy the prompt').click()
+    await button('Copied').waitFor()
+    await expect(link('Open Claude')).toBeVisible()
+    const prompt = await page.evaluate(() => navigator.clipboard.readText())
+    assert.ok(prompt.includes(site + '/mcp') && prompt.includes('OAuth'))
+    assert.ok(!prompt.includes('never-copy'))
+    await api('/api/auth/create', { name: 'Alex Sample', adult: true })
+    await refresh()
+    await expect(line).toHaveText('Waiting for access')
+    providers = [{ ...grant, host: 'ChatGPT', readAt: 15 }]
+    await button('Check connection').click()
+    await expect(line).toHaveText('Waiting for access')
+    providers = [grant]
+    await refresh()
+    await expect(line).toHaveText('Claude · Access approved')
+    providers = [{ ...grant, readAt: 20, scope: ['study:read'] }]
+    await refresh()
+    await expect(line).toHaveText('Claude · Connected · Read only')
+    providers = [{ ...grant, readAt: 20, savedAt: Date.now() }]
+    paused = true
+    await refresh()
+    await expect(line).toContainText('AI saves paused')
+    paused = false
+    await refresh()
+    await expect(line).toHaveText(/^Claude · Saved [^·]+$/)
+    await expect(link('View progress')).toHaveAttribute('href', '/app#progress')
+    await capture('saved-390')
+    providers = [...providers, { ...grant, id: 'second', createdAt: 40 }]
+    await refresh()
+    await expect(line).toHaveText('Claude · Access approved')
+    providers = []
+    await refresh()
+    await expect(line).toHaveText('Waiting for access')
+    await button('ChatGPT').click()
+    await expect(line).toHaveCount(0)
+    await expect(link('Open ChatGPT')).toHaveAttribute('href', 'https://chatgpt.com/')
+    await page.setViewportSize({ width: 1280, height: 840 })
+    await capture('setup-1280')
+    await button('Setup help').click()
+    await expect(page.locator('.server-url code')).toHaveText(site + '/mcp')
+    await button('Gemini').click()
+    providers = [{ ...grant, host: 'Google Connected Apps', readAt: 20 }]
+    await refresh()
+    await expect(line).toHaveText('Google Connected Apps · Connected')
+    await page.setViewportSize({ width: 320, height: 660 })
+    await fits(page, 'Gemini on a small phone')
+    await button('Setup help').click()
+    await button('Use without connecting').click()
+    await expect(line).toHaveCount(0)
+    await expect(page.getByText(/Chat only/)).toBeVisible()
+
+    // The same account can return through login-first setup. An unrelated
+    // Google connection must not count as a ChatGPT connection.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(site + '/app?setup=1&ai=ChatGPT')
+    const setup = page.getByRole('dialog', { name: 'Connect your AI' })
+    await expect(setup).toBeVisible()
+    await expect(button('ChatGPT')).toHaveAttribute('aria-pressed', 'true')
+    await expect(setup.getByLabel('Suggested prompt')).toHaveCount(0)
+    await expect(line).toHaveCount(0)
+    await capture('account-390')
+    await button('Copy the prompt').click()
+    await expect(line).toHaveText('Waiting for access')
+    providers = [{ ...grant, host: 'ChatGPT', readAt: 40 }]
+    await refresh()
+    await expect(line).toHaveText('ChatGPT · Connected')
+    await capture('connected-390')
+    await button('View progress').click()
+    await expect(setup).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Progress')
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Progress')
+    await expect(setup).toHaveCount(0)
+    assert.deepEqual(errors, [])
   } finally {
     await cleanup()
   }

@@ -97,6 +97,21 @@ export function CheckInPrompt() {
       throw e
     }
   }
+  const choices = item && (
+    <div className="reminder-actions">
+      {item.choices.map((c, i) => (
+        <button
+          type="button"
+          key={c.action}
+          className={i ? 'textlink' : 'outline'}
+          disabled={busy}
+          onClick={() => void run(() => act(c.action))}
+        >
+          {c.label}
+        </button>
+      ))}
+    </div>
+  )
   return (
     <>
       {settings && (
@@ -127,30 +142,20 @@ export function CheckInPrompt() {
           </button>
         </p>
       )}
-      {item && (
-        <section className="checkin-row" aria-label="Study check-in">
-          <small>
-            {item.kind === 'class'
-              ? 'After class'
-              : item.kind === 'weekly'
-                ? 'Weekly review'
-                : 'Study check-in'}
-          </small>
-          <h2>{item.question}</h2>
-          <div className="reminder-actions">
-            {item.choices.map((c, i) => (
-              <button
-                type="button"
-                key={c.action}
-                className={i ? 'textlink' : 'outline'}
-                disabled={busy}
-                onClick={() => void run(() => act(c.action))}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-        </section>
+      {item?.kind === 'setup' ? (
+        <details className="checkin-setup">
+          <summary>Study reminders</summary>
+          {choices}
+        </details>
+      ) : (
+        item && (
+          <section className="checkin-row" aria-label="Study check-in">
+            {item.kind === 'class' && <small>After class</small>}
+            {item.kind === 'weekly' && <small>Weekly review</small>}
+            <h2>{item.question}</h2>
+            {choices}
+          </section>
+        )
       )}
       {message && <small role="status">{message}</small>}
       <ErrorLine message={error} />

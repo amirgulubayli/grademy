@@ -2,6 +2,12 @@
 
 These are checks on a software release and a small number of teaching interactions. They use fictional learners, courses and assignments. They do not measure learning gains.
 
+## 0.6.1 account and setup checks
+
+The [Google account tests](../test/google.test.ts) use disposable SQLite and Cloudflare D1 databases with simulated identity responses. They cover code exchange, browser and session binding, one-time confirmation, duplicate signups, key recovery, unlinking and account deletion. The [browser tests](../test/google.e2e.mjs) use the application’s account handlers and a simulated provider. They cover signup, returning to Progress, invitations, existing accounts, the assistant consent screen and rejecting an external return destination.
+
+Run these checks with `npm test` and `npm run test:browser` after building. The [Worker suite](../scripts/test-worker.mjs) separately exercises an upgrade from a populated database, real OAuth grants to a test client and the connection indicators. To verify your provider settings, use an account you control on the exact configured HTTPS origin. Confirm the Google account chooser, check the first sign-in and return through a second sign-in. A redirect to the chooser alone only proves the first step.
+
 ## 0.6.0 release candidate
 
 Use the [release exercises and evidence boundaries](tutor-release.md) for placement, schedules, effort, private classroom goals and reminders. Run the [offline evaluation](../evals/pilot/README.md) to rehearse the comparison and missing-outcome rules. Its numbers are fictional. Native signed-in host journeys, physical phone delivery and retention in consenting learners each require their own dated evidence. The earlier observations below do not certify this candidate.

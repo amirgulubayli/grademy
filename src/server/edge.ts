@@ -4,9 +4,9 @@ import { json } from './http'
 
 export type TrustedEdge = { origin: string; digest: string }
 
-const publicPage = /^\/(?:(?:setup|privacy|terms|support)\/?)?$/
+const publicPage = /^\/(?:(?:setup|privacy|terms|support|auth\/callback)\/?)?$/
 const publicFile =
-  /^\/(?:assets\/[\w-]+\.(?:js|css)|[\w-]+\.(?:svg|woff2)|(?:percentages|notices)\.txt|grademy\.zip|study-push\.js|manifest\.webmanifest)$/
+  /^\/(?:assets\/[\w-]+\.(?:js|css)|[\w-]+\.(?:svg|woff2)|(?:percentages|notices)\.txt|google-signin\.png|grademy\.zip|study-push\.js|manifest\.webmanifest)$/
 
 // These routes only read the published bundle. Build a fresh request so that
 // no account, gateway or query data is passed to the static file store.

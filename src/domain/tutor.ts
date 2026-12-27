@@ -142,7 +142,7 @@ export function opening(
     return {
       action: 'check-in',
       instruction:
-        'Ask what the learner is studying or what they covered today. Start from a single goal, file or example. No enrolment required.',
+        'Use the learner’s current question, file or voice recap first. If you have no starting point, ask only “What are you studying today?” Teach one step now. Offer to save the subject and next question with permission. Ask about a deadline or class position when it affects the next lesson. Skip details you already have.',
     }
   const selected = data.plan.suggestions
     .filter((s, i, a) => a.findIndex((t) => s.title === t.title) === i)

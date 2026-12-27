@@ -49,9 +49,6 @@
   font-weight: 730;
   color: var(--dim);
 }
-.marketing .quick-setup {
-  margin-top: 0;
-}
 .marketing .how {
   padding-block: calc(var(--air) * 0.6) calc(var(--air) * 0.8);
   text-align: center;

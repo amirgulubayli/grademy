@@ -50,6 +50,24 @@ export GRADEMY_PLUGIN_ORIGIN='https://study.example.org'
 
 Use the same origin consistently. If you move hosts, keep a recovery sign-in method, rebuild the package, reconnect assistants and register new passkeys where necessary. A different origin can affect cookies, issuer checks and passkeys.
 
+## Optional Google sign-in
+
+The laptop edition and unconfigured Workers use sign-in keys and passkeys. To offer Google on an HTTPS Worker, first apply [0016_google_signins.sql](../migrations/0016_google_signins.sql). It adds an empty table. Existing learners sign in normally and explicitly link Google. No study records are imported or matched by email.
+
+1. Configure [Google in Supabase Auth](https://supabase.com/docs/guides/auth/social-login/auth-google) on a project you control. Register its `https://PROJECT.supabase.co/auth/v1/callback` URL with Google. Keep the Google client secret in Supabase.
+2. Add exactly `https://study.example.org/auth/callback` to Supabase Auth’s allowed redirect URLs, substituting the public site. Permit signups if new Google users should be able to join. Route that path and `/api/auth/*` to the Worker. Avoid logging authorization query strings, cookies and response bodies.
+3. Set all three values below in the untracked `.env.worker.local` file before building. Configure a single HTTPS origin without a trailing slash. Use only the **publishable** key. Never put service-role credentials in the build.
+
+```dotenv
+GRADEMY_GOOGLE_ORIGIN=https://study.example.org
+GRADEMY_GOOGLE_URL=https://example.supabase.co
+GRADEMY_GOOGLE_PUBLISHABLE_KEY=sb_publishable_REPLACE_WITH_YOUR_PUBLIC_KEY
+```
+
+4. Rebuild and deploy. Verify that **Continue with Google** appears on the configured origin. Check cancellation, signup, returning sign-in and linking from a key account. Have Google users save a backup sign-in key before disabling this method or switching origins.
+
+The Worker exchanges a [single-use code with PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow). It checks the Google subject against the provider response, expires the temporary broker session where possible and issues a separate grademy session. The email and suggested first name appear only in the confirmation flow unless the learner saves that name. Authentication providers maintain their own identity records. Review your privacy notice and retention settings before launch.
+
 ## Optional HTTPS reverse proxy
 
 The default Worker uses the request origin. With an external TLS proxy, configure a fixed public origin so that discovery, consent, passkeys and dashboard links all agree. Put `GRADEMY_EDGE_ORIGIN` (the exact public HTTPS origin) and `GRADEMY_EDGE_DIGEST` (base64url SHA-256 of a random 32-byte base64url token string, without padding) in a private `.env.worker.local` before building. Set `GRADEMY_PLUGIN_ORIGIN` to the same public origin for downloads. Keep the raw token only on the proxy.
@@ -75,6 +93,10 @@ npm run worker:build
 npm run test:worker
 git diff --check
 ```
+
+### Upgrade to 0.6.1
+
+Apply migration **0016** before deploying this build, including on key-only installations. Check `/api/health` after migration and check that an existing sign-in key opens the original work. An older build cannot sign in a Google-only account. Keep the new table and prepare recovery keys before reverting.
 
 ### Upgrade to 0.6.0
 

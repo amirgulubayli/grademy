@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import type { Profile } from '../domain/types'
 import { api, selectAccount } from './api'
+import { resumeGoogle } from './google'
 import { Brand, ErrorLine, errorText } from './ui'
 import { Landing, Policy, Setup } from './Site'
 import './base.css'
@@ -9,6 +10,8 @@ import './base.css'
 const Dashboard = lazy(() => import('./Dashboard'))
 const SignIn = lazy(() => import('./Access').then((m) => ({ default: m.SignIn })))
 const Consent = lazy(() => import('./Access').then((m) => ({ default: m.Consent })))
+const LinkGoogle = lazy(() => import('./Access').then((m) => ({ default: m.LinkGoogle })))
+const googleReturn = resumeGoogle()
 const path = location.pathname.replace(/\/+$/, '') || '/'
 function Opening({ problem }: { problem?: string }) {
   return (
@@ -21,6 +24,11 @@ function Opening({ problem }: { problem?: string }) {
             <button className="textlink start" onClick={() => location.reload()}>
               Try again
             </button>
+            {path === '/app' && (
+              <a className="textlink start" href="/setup">
+                Open AI setup
+              </a>
+            )}
           </>
         ) : (
           <p aria-live="polite">Opening grademy…</p>
@@ -32,6 +40,8 @@ function Opening({ problem }: { problem?: string }) {
 function App() {
   const [user, set] = useState<Profile | null | undefined>(),
     [problem, say] = useState(''),
+    [google, setGoogle] = useState(false),
+    [returned, setReturned] = useState<Awaited<typeof googleReturn>>(),
     [fresh, created] = useState(false)
   function open(user: Profile | null, isNew = false) {
     selectAccount(user?.id || '')
@@ -40,16 +50,35 @@ function App() {
   }
   useEffect(() => {
     if (!['/', '/app', '/authorize', '/setup'].includes(path)) return
-    let live = true
-    void api<{ profile: Profile | null }>('/api/auth/session')
-      .then((v) => {
-        if (live) open(v.profile)
-      })
-      .catch((e) => {
-        if (live) say(errorText(e))
-      })
+    // Setup can start before sign-in. The OAuth consent screen then signs the
+    // learner in through another tab, without interrupting their selected prompt.
+    let request = 0
+    function readSession() {
+      const expected = ++request
+      void Promise.resolve(googleReturn)
+        .then(async (result) => {
+          const v = await api<{ profile: Profile | null; google?: boolean }>('/api/auth/session')
+          if (expected !== request) return
+          setGoogle(!!v.google)
+          setReturned(result)
+          open(v.profile)
+        })
+        .catch((e) => {
+          if (expected === request) say(errorText(e))
+        })
+    }
+    function onReturn() {
+      if (!document.hidden) readSession()
+    }
+    readSession()
+    if (path === '/setup') {
+      window.addEventListener('focus', onReturn)
+      document.addEventListener('visibilitychange', onReturn)
+    }
     return () => {
-      live = false
+      request++
+      window.removeEventListener('focus', onReturn)
+      document.removeEventListener('visibilitychange', onReturn)
     }
   }, [])
   if (path === '/') return <Landing profile={user || null} />
@@ -61,7 +90,17 @@ function App() {
   return (
     <Suspense fallback={<Opening />}>
       {!user ? (
-        <SignIn onUser={open} />
+        <SignIn
+          google={google}
+          pending={returned?.ticket?.purpose === 'signup' ? returned.ticket : undefined}
+          problem={returned?.problem}
+          onUser={(profile, isNew) => {
+            setReturned(undefined)
+            open(profile, isNew)
+          }}
+        />
+      ) : returned?.ticket?.purpose === 'link' || returned?.problem ? (
+        <LinkGoogle profile={user} ticket={returned?.ticket} problem={returned?.problem} />
       ) : path === '/authorize' ? (
         <Consent profile={user} />
       ) : (

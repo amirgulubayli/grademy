@@ -56,6 +56,19 @@ export async function visit(browser, width = 1280, height = 850) {
     link: (name) => page.getByRole('link', { name, exact: typeof name === 'string' }),
   }
 }
+// The hosted account picker offers Google first. Key-only installations go
+// directly to the form. Exercise the same fallback path on both.
+export async function chooseKey(page, create = true) {
+  const choice = page.getByRole('button', {
+    name: create ? 'Create with a sign-in key' : 'Use a sign-in key',
+    exact: true,
+  })
+  const form = page.locator(create ? 'input[name=name]' : 'input[name=key]')
+  await choice.or(form).first().waitFor()
+  if (await choice.isVisible()) await choice.click()
+  await form.waitFor()
+}
+
 export async function fits(page, label) {
   const delta = await page.evaluate(() => {
     const nodes = [

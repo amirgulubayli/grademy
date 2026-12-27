@@ -99,10 +99,7 @@ export function TeachingModes() {
       <h2 id="modes-title">
         One topic, six ways to learn it<span>.</span>
       </h2>
-      <p>
-        Try a question on percentages. In your own chat, your AI can combine these methods for any subject and
-        change course as you answer.
-      </p>
+      <p>Try the same idea a different way.</p>
       <div className="lesson-demo">
         <div role="group" aria-label="Explore teaching examples" className="mode-choices">
           {examples.map(({ name, icon: Icon }, i) => (

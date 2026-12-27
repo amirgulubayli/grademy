@@ -4,18 +4,9 @@ import { api } from './api'
 
 export type Panel =
   | {
-      kind:
-        | 'account'
-        | 'sync'
-        | 'connections'
-        | 'preferences'
-        | 'setup'
-        | 'intro'
-        | 'data'
-        | 'access'
-        | 'delete'
-        | 'tutorial'
+      kind: 'account' | 'sync' | 'connections' | 'preferences' | 'data' | 'access' | 'delete'
     }
+  | { kind: 'setup'; host?: string }
   | { kind: 'subject'; subject?: Subject }
   | {
       kind: 'commitment'

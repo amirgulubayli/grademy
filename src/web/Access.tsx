@@ -11,6 +11,7 @@ import {
 import { Header, Footer } from './Site'
 import { Copy, ErrorLine, useTask, assistants } from './ui'
 import { api, selectAccount } from './api'
+import { startGoogle, type GoogleTicket } from './google'
 import type { Profile, Role } from '../domain/types'
 
 export const supportsPasskeys = () =>
@@ -44,14 +45,11 @@ export function SignInKey({
   const { run, busy, error } = useTask()
   return (
     <div className="stack">
-      <h2>Keep your sign-in key safe</h2>
-      <p>
-        This is your way back in on another device. Save it in your password manager now. We can’t email you a
-        replacement.
-      </p>
+      <h2>Save your sign-in key</h2>
+      <p>Keep it in a password manager. We can’t email you a replacement.</p>
       <code className="auth-key">{value}</code>
       <Copy label="Copy my sign-in key" value={value} />
-      <small>Anyone with this key can sign in. Never paste it into an AI chat.</small>
+      <small>This key signs you in. Never paste it into chat.</small>
       {allowPasskey && supportsPasskeys() && (
         <button
           disabled={busy || added}
@@ -63,7 +61,7 @@ export function SignInKey({
             })
           }
         >
-          <Fingerprint size={18} /> {added ? 'Passkey added' : 'Add a passkey for faster sign-in'}
+          <Fingerprint size={18} /> {added ? 'Passkey added' : 'Add a passkey'}
         </button>
       )}
       <ErrorLine message={error} />
@@ -82,9 +80,67 @@ function AccessPage({ children }: { children: ReactNode }) {
     </div>
   )
 }
-export function SignIn({ onUser }: { onUser: (user: Profile, isNew: boolean) => void }) {
+export function LinkGoogle({
+  profile,
+  ticket,
+  problem,
+}: {
+  profile: Profile
+  ticket?: GoogleTicket
+  problem?: string
+}) {
+  const { run, busy, error } = useTask()
+  function finish() {
+    if (location.pathname === '/app' && location.hash === '#security') location.reload()
+    else location.replace('/app#security')
+  }
+  return (
+    <AccessPage>
+      <div className="stack">
+        <h1>Link Google</h1>
+        {ticket && !problem && (
+          <>
+            <p>
+              Use <strong>{ticket.email}</strong> to sign in to <strong>{profile.name}</strong> on grademy?
+            </p>
+            <button
+              className="solid"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await api('/api/auth/google/link', { ticket: ticket.ticket })
+                  finish()
+                })
+              }
+            >
+              Link Google
+            </button>
+          </>
+        )}
+        <ErrorLine message={error || problem || ''} />
+        <button className="textlink" disabled={busy} onClick={finish}>
+          {problem ? 'Back to account' : 'Cancel'}
+        </button>
+      </div>
+    </AccessPage>
+  )
+}
+export function SignIn({
+  onUser,
+  google,
+  pending,
+  problem: googleProblem,
+}: {
+  onUser: (user: Profile, isNew: boolean) => void
+  google: boolean
+  pending?: GoogleTicket
+  problem?: string
+}) {
   const params = new URLSearchParams(location.search)
-  const [create, setCreate] = useState(params.get('intent') === 'create')
+  const [create, setCreate] = useState(!!pending || params.get('intent') === 'create')
+  const [ticket, setTicket] = useState(pending)
+  const [manual, setManual] = useState(!google)
+  const [notice, setNotice] = useState(googleProblem)
   const token = inviteFromHash()
   const { invitation, problem, retry } = useInvitation(token)
   const [selection, setRole] = useState<Role>()
@@ -104,27 +160,33 @@ export function SignIn({ onUser }: { onUser: (user: Profile, isNew: boolean) => 
   return (
     <AccessPage>
       <div className="stack">
-        <div className="choice">
-          {['Sign in', 'New account'].map((text, i) => (
-            <button
-              key={text}
-              aria-pressed={create === (i === 1)}
-              onClick={() => {
-                setCreate(i === 1)
-                say('')
-              }}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
+        {!ticket && (
+          <div className="choice">
+            {['Sign in', 'New account'].map((text, i) => (
+              <button
+                key={text}
+                aria-pressed={create === (i === 1)}
+                onClick={() => {
+                  setCreate(i === 1)
+                  setManual(!google)
+                  setNotice(undefined)
+                  say('')
+                }}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        )}
         <h1>
-          {invitation ? invitationTitle[invitation.scope] : create ? 'Keep your place.' : 'Welcome back.'}
+          {invitation
+            ? invitationTitle[invitation.scope]
+            : create
+              ? 'Create your account'
+              : 'Sign in to grademy'}
         </h1>
         {location.pathname === '/authorize' && (
-          <p className="callout">
-            An assistant wants to connect. Sign in to review the request before sharing anything.
-          </p>
+          <p className="callout">Sign in to review the connection request.</p>
         )}
         {location.hash.startsWith('#invite=') && (
           <p className="callout">
@@ -144,121 +206,192 @@ export function SignIn({ onUser }: { onUser: (user: Profile, isNew: boolean) => 
             )}
           </p>
         )}
-        {create ? (
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const f = new FormData(e.currentTarget)
-              void run(async () => {
-                const issued = await api<{ key: string; profile: Profile }>('/api/auth/create', {
-                  name: String(f.get('name') || '').trim() || 'Learner',
-                  role,
-                  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-                  adult: f.has('adult'),
-                })
-                selectAccount(issued.profile.id)
-                const host = params.get('ai')
-                if (assistants.some((a) => a === host)) {
-                  const { id, ...data } = issued.profile
-                  try {
-                    issued.profile = await api<Profile>('/api/profile', {
-                      ...data,
-                      preferences: { ...data.preferences, host },
-                    })
-                  } catch {
-                    /* Keep the key visible if saving the optional preference fails. */
-                  }
-                }
-                set(issued)
-              })
-            }}
-          >
-            <p className="dim">
-              {invitation
-                ? 'We’ve suggested a role for this invitation. You can change it here. No email or AI subscription required.'
-                : 'Keep one private record across your AI tools. No email address or subscription required.'}
-            </p>
-            <label>
-              First name or nickname
-              <input name="name" autoComplete="nickname" maxLength={64} placeholder="Optional" />
-            </label>
-            <label>
-              How will you use grademy?
-              <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-                <option value="student">I’m studying</option>
-                <option value="parent">I’m a parent</option>
-                <option value="teacher">I’m a teacher or tutor</option>
-              </select>
-            </label>
-            <label className="tick">
-              <input type="checkbox" name="adult" required />
-              <span>
-                I’m 18 or over and agree to the{' '}
-                <a target="_blank" rel="noreferrer" href="/terms">
-                  beta terms
-                </a>
-                . I’ve read the{' '}
-                <a target="_blank" rel="noreferrer" href="/privacy">
-                  privacy notice
-                </a>
-                .
-              </span>
-            </label>
-            <button className="solid" disabled={busy}>
-              {busy ? 'Creating…' : 'Create free account'} <ArrowRight size={17} />
-            </button>
-          </form>
-        ) : (
+        {google && !ticket && !manual && (
           <>
-            <p className="dim">Use your passkey or the private key you saved when you set up grademy.</p>
-            {supportsPasskeys() && (
+            <button className="google-signin" disabled={busy} onClick={() => run(() => startGoogle('login'))}>
+              <span aria-hidden="true" />
+              Continue with Google
+            </button>
+            {!create && supportsPasskeys() && (
               <button
-                className="solid"
+                className="outline"
                 disabled={busy}
                 onClick={() => run(async () => done((await withPasskey()).profile))}
               >
                 <Fingerprint size={18} /> Sign in with a passkey
               </button>
             )}
+            <button
+              className="textlink"
+              disabled={busy}
+              onClick={() => {
+                setManual(true)
+                setNotice(undefined)
+                say('')
+              }}
+            >
+              <KeyRound size={17} /> {create ? 'Create with a sign-in key' : 'Use a sign-in key'}
+            </button>
+          </>
+        )}
+        {ticket && (
+          <div className="google-who">
+            <strong>{ticket.email}</strong>
+            <button
+              className="textlink"
+              disabled={busy}
+              onClick={() => {
+                setTicket(undefined)
+                say('')
+              }}
+            >
+              Change
+            </button>
+          </div>
+        )}
+        {google && manual && !ticket && (
+          <button
+            className="textlink start"
+            disabled={busy}
+            onClick={() => {
+              setManual(false)
+              say('')
+            }}
+          >
+            All sign-in options
+          </button>
+        )}
+        {(manual || ticket) &&
+          (create ? (
             <form
               className="stack"
               onSubmit={(e) => {
                 e.preventDefault()
-                const key = new FormData(e.currentTarget).get('key')
-                void run(async () =>
-                  done((await api<{ profile: Profile }>('/api/auth/key', { key })).profile),
-                )
+                const f = new FormData(e.currentTarget)
+                void run(async () => {
+                  const issued = await api<{ key?: string; profile: Profile }>('/api/auth/create', {
+                    name: String(f.get('name') || '').trim() || 'Learner',
+                    role,
+                    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+                    terms: f.has('terms'),
+                    googleTicket: ticket?.ticket,
+                  })
+                  selectAccount(issued.profile.id)
+                  const host = params.get('ai')
+                  if (assistants.some((a) => a === host)) {
+                    const { id, ...data } = issued.profile
+                    try {
+                      issued.profile = await api<Profile>('/api/profile', {
+                        ...data,
+                        preferences: { ...data.preferences, host },
+                      })
+                    } catch {
+                      /* Keep the key visible if saving the optional preference fails. */
+                    }
+                  }
+                  if (issued.key) set({ profile: issued.profile, key: issued.key })
+                  else done(issued.profile, true)
+                })
               }}
             >
               <label>
-                Sign-in key
+                First name or nickname
                 <input
-                  type="password"
-                  name="key"
-                  autoComplete="current-password"
-                  placeholder="GM-…"
-                  required
-                  maxLength={130}
+                  name="name"
+                  defaultValue={ticket?.name}
+                  autoComplete="nickname"
+                  maxLength={64}
+                  placeholder="Optional"
                 />
               </label>
-              <button className="outline" disabled={busy}>
-                <KeyRound size={17} /> Use my sign-in key
+              <label>
+                How will you use grademy?
+                <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                  <option value="student">I’m studying</option>
+                  <option value="parent">I’m a parent</option>
+                  <option value="teacher">I’m a teacher or tutor</option>
+                </select>
+              </label>
+              <label className="tick">
+                <input type="checkbox" name="terms" required />
+                <span>
+                  I agree to the{' '}
+                  <a target="_blank" rel="noreferrer" href="/terms">
+                    beta terms
+                  </a>{' '}
+                  and have read the{' '}
+                  <a target="_blank" rel="noreferrer" href="/privacy">
+                    privacy notice
+                  </a>
+                  .
+                </span>
+              </label>
+              <button className="solid" disabled={busy}>
+                {busy ? 'Creating…' : 'Create free account'} <ArrowRight size={17} />
               </button>
             </form>
-            <button
-              className="textlink"
-              onClick={() => {
-                say('')
-                setCreate(true)
-              }}
-            >
-              Create a free account <ArrowRight size={16} />
-            </button>
-            <small>
-              <a href="/support">Having trouble signing in?</a>
-            </small>
-          </>
+          ) : (
+            <>
+              {!google && supportsPasskeys() && (
+                <button
+                  className="solid"
+                  disabled={busy}
+                  onClick={() => run(async () => done((await withPasskey()).profile))}
+                >
+                  <Fingerprint size={18} /> Sign in with a passkey
+                </button>
+              )}
+              <form
+                className="stack"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const key = new FormData(e.currentTarget).get('key')
+                  void run(async () =>
+                    done((await api<{ profile: Profile }>('/api/auth/key', { key })).profile),
+                  )
+                }}
+              >
+                <label>
+                  Sign-in key
+                  <input
+                    type="password"
+                    name="key"
+                    autoComplete="current-password"
+                    placeholder="GM-…"
+                    required
+                    maxLength={130}
+                  />
+                </label>
+                <button className="outline" disabled={busy}>
+                  <KeyRound size={17} /> Use my sign-in key
+                </button>
+              </form>
+            </>
+          ))}
+        {ticket && (
+          <button
+            className="textlink"
+            disabled={busy}
+            onClick={() => {
+              setTicket(undefined)
+              setCreate(false)
+              setManual(false)
+              say('')
+              setNotice('Sign in first, then link Google in Sign-in and security.')
+            }}
+          >
+            Already have an account?
+          </button>
+        )}
+        {!create && (
+          <small>
+            <a href="/support">Having trouble signing in?</a>
+          </small>
+        )}
+        {notice && !error && (
+          <p className="callout" role="status">
+            {notice}
+          </p>
         )}
         <ErrorLine message={error} />
       </div>
@@ -303,27 +436,23 @@ export function Consent({ profile }: { profile: Profile }) {
                 <h2>{offer.redirectHost}</h2>
               </div>
               <p>
-                The app calls itself <b>{offer.clientName}</b>. This name is unverified. Continue only if you
-                recognise the return address and started this connection.
+                <b>{offer.clientName}</b> is an unverified name. Only continue if you started this request and
+                recognise the return address.
               </p>
               {offer.redirectIsLoopback && (
-                <p className="callout">
-                  This is a local app. A process on this device can receive the connection.
-                </p>
+                <p className="callout">A local app on this device will receive the connection.</p>
               )}
               <ul>
                 <li>
-                  Read your subjects, preferences, deadlines and study history, including answers and
-                  feedback.
+                  Read subjects, deadlines, preferences and study history, including answers and feedback.
                 </li>
                 {offer.scope.includes('study:write') && (
-                  <li>Save and edit study material, questions, plans and results in your account.</li>
+                  <li>Save and edit study material, questions, plans and results.</li>
                 )}
                 {offer.scope.includes('offline_access') && <li>Stay connected between visits.</li>}
               </ul>
               <small>
-                You can revoke this connection in Account → AI connections. It cannot share your record with
-                other people or manage your sign-in.
+                Revoke access in Account → AI connections. The app cannot manage sharing or sign-in.
               </small>
             </div>
             <div className="row">

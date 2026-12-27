@@ -4,13 +4,13 @@ import { ArrowRight, Fingerprint, LogOut, Plus, RefreshCw } from 'lucide-react'
 import { MODES, type Profile } from '../domain/types'
 import { Copy, Entry, ErrorLine, Modal, assistants, formats, stamp, useTask } from './ui'
 import { api, selectAccount } from './api'
+import { startGoogle } from './google'
 import { useStudy } from './study'
 import { addPasskey, SignInKey, supportsPasskeys } from './Access'
 import { SetupGuide } from './Site'
 import { Portability } from './Portability'
-import type { PassInfo } from './StudyPass'
+import type { ConnectionStatus, ConnectionsData } from './ConnectionStatus'
 
-type ConnectionStatus = { readAt?: number | null; savedAt?: number | null; hasStatus?: boolean }
 function ConnectionProof({ status, write }: { status: ConnectionStatus; write: boolean }) {
   const {
     data: { profile },
@@ -29,25 +29,6 @@ function ConnectionProof({ status, write }: { status: ConnectionStatus; write: b
       {savedAt && <> · Saved {stamp(savedAt, profile.timezone)}</>}
     </small>
   )
-}
-type ConnectionsData = {
-  pass: PassInfo | null
-  oauth: boolean
-  providers: (ConnectionStatus & {
-    id: string
-    scope: string[]
-    host: string
-    domain?: string
-    createdAt: number
-  })[]
-  keys: (ConnectionStatus & {
-    id: string
-    label: string
-    canWrite: number
-    expiresAt: number
-    lastUsed?: number
-  })[]
-  passkeys: { credentialId: string; createdAt: number }[]
 }
 function useConnections() {
   const [links, set] = useState<ConnectionsData>()
@@ -92,27 +73,10 @@ export function Account() {
               />
             </>
           )}
-          <Entry
-            title="Teaching preferences"
-            detail="Your profile, role, time and methods"
-            run={() => open({ kind: 'preferences' })}
-          />
-          <Entry
-            title="AI connections"
-            detail="Connect or remove assistants"
-            run={() => open({ kind: 'connections' })}
-          />
-          <Entry title="Setup guide" detail="Copy a prompt for your AI" run={() => open({ kind: 'setup' })} />
-          <Entry
-            title="Sign-in and security"
-            detail="Add a passkey or replace your key"
-            run={() => open({ kind: 'access' })}
-          />
-          <Entry
-            title="Your data"
-            detail="Back up, import or delete your record"
-            run={() => open({ kind: 'data' })}
-          />
+          <Entry title="Teaching preferences" run={() => open({ kind: 'preferences' })} />
+          <Entry title="AI connections" run={() => open({ kind: 'connections' })} />
+          <Entry title="Sign-in and security" run={() => open({ kind: 'access' })} />
+          <Entry title="Your data" run={() => open({ kind: 'data' })} />
         </div>
         <ReminderSettings />
         <div className="apart">
@@ -324,23 +288,16 @@ export function Connections() {
         {links && (
           <>
             <div className="apart">
-              <p className="dim">
-                {links.providers.length + links.keys.length
-                  ? 'Recent activity on this study record.'
-                  : 'No assistants connected yet.'}
-              </p>
+              <button className="solid start" onClick={() => open({ kind: 'setup' })}>
+                Connect an AI <ArrowRight size={16} />
+              </button>
               <button className="icon" aria-label="Refresh connections" onClick={() => run(load)}>
                 <RefreshCw size={17} />
               </button>
             </div>
             {[...links.providers, ...links.keys].some(
               (g) => g.hasStatus !== false && !g.readAt && !g.savedAt,
-            ) && (
-              <small>
-                Ask your assistant to check your grademy subjects, then refresh here. A save time appears
-                after it saves work you approve.
-              </small>
-            )}
+            ) && <small>Ask your AI to check your subjects, then refresh.</small>}
             {links.providers.map((g) => (
               <div className="apart divided" key={g.id}>
                 <div>
@@ -396,27 +353,18 @@ export function Connections() {
                 )}
               </div>
             ))}
-            <button className="solid start" onClick={() => open({ kind: 'setup' })}>
-              Connect an AI <ArrowRight size={16} />
-            </button>
             <Entry
               title="One-time study pass"
-              detail={
-                links.pass
-                  ? 'Active · Review, replace or revoke'
-                  : 'Share one subject summary with an assistant that can make web requests'
-              }
+              detail={links.pass ? 'Active' : undefined}
               run={() => open({ kind: 'study-pass', subjectId: links.pass?.subjectId })}
             />
-            <div className="server-url">
-              <code>{location.origin}/mcp</code>
-              <Copy label="Copy address" value={location.origin + '/mcp'} />
-            </div>
-            <small>
-              {links.oauth
-                ? 'Use OAuth in a compatible assistant. Review the return address before allowing access.'
-                : 'This instance supports personal connection keys. A cloud assistant cannot reach your laptop’s localhost.'}
-            </small>
+            <details>
+              <summary>Server address</summary>
+              <div className="server-url">
+                <code>{location.origin}/mcp</code>
+                <Copy label="Copy address" value={location.origin + '/mcp'} />
+              </div>
+            </details>
             <details open={showKeys} onToggle={(event) => show(event.currentTarget.open)}>
               <summary>Personal connection key</summary>
               {!secret ? (
@@ -471,13 +419,75 @@ export function Security() {
   const { open, data } = useStudy()
   const { links, run, load, busy, error } = useConnections()
   const [secret, set] = useState('')
+  const [google, setGoogle] = useState<{ enabled: boolean; linked?: boolean; hasKey?: boolean }>()
+  const [removing, remove] = useState(false)
+  const [problem, setProblem] = useState(false)
+  useEffect(() => {
+    let active = true
+    void api<NonNullable<typeof google>>('/api/auth/google/status')
+      .then((status) => {
+        if (active) setGoogle(status)
+      })
+      .catch(() => {
+        if (active) setProblem(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+  const firstKey = google?.enabled && google.hasKey === false
   return (
     <Modal title="Sign-in and security" close={() => open(null)}>
       {secret ? (
         <SignInKey value={secret} allowPasskey={false} next={() => open(null)} />
       ) : (
         <div className="stack">
-          <p>Keep your sign-in key safe. You can also register a passkey on this device.</p>
+          {google?.enabled && (
+            <div className="stack divided">
+              <div className="apart">
+                <strong>Google{google.linked ? ' · Connected' : ''}</strong>
+                {!google.linked ? (
+                  <button className="textlink" disabled={busy} onClick={() => run(() => startGoogle('link'))}>
+                    Link Google
+                  </button>
+                ) : (
+                  !firstKey &&
+                  !removing && (
+                    <button className="textlink" disabled={busy} onClick={() => remove(true)}>
+                      Remove Google
+                    </button>
+                  )
+                )}
+              </div>
+              {firstKey && <small>Save a sign-in key before removing Google.</small>}
+              {removing && (
+                <>
+                  <p>Remove Google and sign out other devices? Keep your sign-in key handy.</p>
+                  <div className="row">
+                    <button
+                      className="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          await api('/api/auth/google/unlink', { confirm: true })
+                          setGoogle({ enabled: true, linked: false, hasKey: true })
+                          remove(false)
+                        })
+                      }
+                    >
+                      Remove and sign out other devices
+                    </button>
+                    <button disabled={busy} onClick={() => remove(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          {problem && (
+            <ErrorLine message="Couldn’t check Google sign-in. Reopen your settings to try again." />
+          )}
           {links?.passkeys.map((k) => (
             <div className="apart divided" key={k.credentialId}>
               <div>
@@ -512,17 +522,17 @@ export function Security() {
             </button>
           )}
           <details>
-            <summary>Replace my sign-in key</summary>
+            <summary>{firstKey ? 'Create a sign-in key' : 'Replace my sign-in key'}</summary>
             <p>
-              The old key will stop working. Other browser sessions will be signed out. Passkeys and AI
-              connections will remain active.
+              {!firstKey && 'The old key will stop working. '}Other browser sessions will be signed out.
+              Passkeys and AI connections will remain active.
             </p>
             <button
               className="outline"
               disabled={busy}
               onClick={() => run(async () => set((await api<{ key: string }>('/api/auth/rotate', {})).key))}
             >
-              Replace key and sign out other devices
+              {firstKey ? 'Create' : 'Replace'} key and sign out other devices
             </button>
           </details>
           <ErrorLine message={error} />
@@ -580,11 +590,21 @@ export function Delete() {
     </Modal>
   )
 }
-export function SetupModal() {
-  const { data, open } = useStudy()
+export function SetupModal({ initial }: { initial?: string }) {
+  const { data, open, refresh } = useStudy()
   return (
-    <Modal title="Set up your tutor" close={() => open(null)} wide>
-      <SetupGuide compact profile={data.profile} subjects={data.subjects} />
+    <Modal title="Connect your AI" close={() => open(null)} wide>
+      <SetupGuide compact profile={data.profile} initial={initial} />
+      <button
+        className="textlink setup-done"
+        onClick={() => {
+          open(null)
+          location.hash = 'progress'
+          void refresh().catch(() => {})
+        }}
+      >
+        View progress <ArrowRight size={15} />
+      </button>
     </Modal>
   )
 }

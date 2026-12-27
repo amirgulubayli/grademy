@@ -283,26 +283,18 @@ button.subject-row:hover {
 .map.days-28 {
   gap: 2px;
 }
-.next,
-.suggestion,
-.mini-guide {
+.suggestion {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 20px;
   align-items: center;
   padding: 2px 0 6px;
 }
-.next h2 {
-  font-size: 17px;
-}
-.next p,
-.suggestion p,
-.mini-guide p {
+.suggestion p {
   color: var(--dim);
   font-size: 14px;
   margin-top: 4px;
 }
-.next small,
 .suggestion small {
   font-size: 12px;
   font-weight: 720;
@@ -400,9 +392,6 @@ button.subject-row:hover {
   color: var(--dim);
   font-size: 13px;
   white-space: nowrap;
-}
-.mini-guide p {
-  max-width: 70ch;
 }
 .filters {
   display: flex;
@@ -504,13 +493,8 @@ button.subject-row:hover {
     gap: 5px;
     min-height: 66px;
   }
-  .next,
-  .suggestion,
-  .mini-guide {
+  .suggestion {
     gap: 13px;
-  }
-  .next .solid {
-    padding: 0 12px;
   }
   .history .end {
     font-size: 11px;
@@ -614,31 +598,21 @@ button.subject-row:hover {
   .map i {
     max-width: 12px;
   }
-  .next h2 {
-    font-size: 16px;
-  }
-  .next p,
-  .suggestion p,
-  .mini-guide p {
+  .suggestion p {
     font-size: 13px;
   }
-  .next small,
   .suggestion small {
     font-size: 11px;
   }
-  .next,
   .suggestion {
-    gap: 10px;
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .suggestion > button {
+    justify-self: start;
   }
   .suggestion:first-child h3 {
-    font-size: 19px;
-  }
-  .mini-guide {
-    grid-template-columns: 1fr;
-    gap: 2px;
-  }
-  .mini-guide .textlink {
-    justify-self: start;
+    font-size: 18px;
   }
   .dock a {
     font-size: 11px;
@@ -689,11 +663,6 @@ button.subject-row:hover {
   .dock a,
   .filters button {
     font-size: 10.5px;
-  }
-  .next .solid svg,
-  .suggestion .solid svg,
-  .suggestion .outline svg {
-    display: none;
   }
   .pagehead h1 {
     font-size: 23px;
@@ -821,4 +790,135 @@ button.subject-row:hover {
 }
 .breakdown .work-prompt {
   overflow-wrap: anywhere;
+}
+
+/* A seven-day record with a single baseline, independent of the practice budget. */
+.week-stats h2,
+.recent-work h2,
+.progress-empty h2 {
+  font-size: 18px;
+}
+.week-stats dl {
+  display: grid;
+  grid-template-columns: 1.1fr 0.93fr 1fr;
+  margin: 20px 0 0;
+  border-bottom: 1px solid var(--fine);
+  padding-bottom: 21px;
+}
+.week-stats dl > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+.week-stats dl > div + div {
+  border-left: 1px solid var(--fine);
+  padding-left: clamp(10px, 3.5vw, 38px);
+}
+.week-stats dt,
+.recent-date,
+.recent-title small {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 660;
+}
+.week-stats dd {
+  font-size: clamp(24px, 4.6vw, 39px);
+  letter-spacing: -0.045em;
+  font-weight: 810;
+  line-height: 1.1;
+  margin: 0;
+}
+.week-stats dd span {
+  font-size: 0.65em;
+  color: var(--dim);
+}
+.study-days {
+  display: flex;
+  gap: 4px;
+}
+.study-days span {
+  width: clamp(10px, 1.8vw, 15px);
+  aspect-ratio: 1;
+  background: var(--fine);
+}
+.study-days .studied {
+  background: var(--coral);
+}
+.recent-work .textlink,
+.progress-empty .textlink {
+  font-size: 13px;
+}
+.recent-row {
+  display: flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+  width: 100%;
+  gap: 12px;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--fine);
+}
+a.recent-row:hover strong {
+  text-decoration: underline;
+}
+.recent-work > button.textlink {
+  margin-top: 10px;
+}
+.recent-title {
+  flex: 1;
+  min-width: 0;
+}
+.recent-title > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.recent-title small {
+  margin-top: 3px;
+}
+.recent-row svg,
+.recent-date {
+  flex: none;
+}
+.progress-empty {
+  padding: 22px 0;
+  border-block: 1px solid var(--fine);
+}
+.progress-empty .row {
+  margin-top: 8px;
+}
+.practice-options > summary {
+  padding: 12px 0;
+}
+.practice-options + .stack > .academic-entry:first-child {
+  border-block-start: 0;
+}
+.practice-options > .row {
+  gap: 8px 20px;
+  margin-top: 8px;
+}
+.practice-options > .row .textlink,
+.practice-head {
+  font-size: 13px;
+}
+@media (max-width: 540px) {
+  .week-stats dt {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .recent-title small,
+  .recent-date {
+    font-size: 12px;
+  }
+  .recent-row {
+    gap: 8px;
+  }
+  .week-stats dl {
+    margin-top: 16px;
+  }
 }

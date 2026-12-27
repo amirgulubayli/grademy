@@ -2,7 +2,7 @@ import { studySummary } from '../domain/routine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, CalendarDays, ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { report } from '../domain/stats'
-import type { Recommendation, Subject, Workspace } from '../domain/types'
+import type { Subject, Workspace } from '../domain/types'
 import { colour, minutes, Square } from './ui'
 import { timeRows } from '../domain/effort'
 import { PlacementSummary } from './Placement'
@@ -217,11 +217,10 @@ type Props = {
   data: Workspace
   openSubject: (subject: Subject) => void
   add: () => void
-  choose: (r: Recommendation) => void
   range: number
   setRange: (v: number) => void
 }
-export function Overview({ data, openSubject, add, choose, range, setRange }: Props) {
+export function Overview({ data, openSubject, add, range, setRange }: Props) {
   const [index, select] = useState(0)
   const stats = useMemo(() => report(timeRows(data), data.now, range, data.profile.timezone), [data, range])
   const habits = useMemo(() => studySummary(data, range), [data, range])
@@ -230,7 +229,6 @@ export function Overview({ data, openSubject, add, choose, range, setRange }: Pr
     difference = row.time - stats.past.time
   const rest = range - row.active,
     active = data.subjects.filter((s) => !s.archived)
-  const recommended = data.plan.suggestions[0]
   const metrics = [
     [
       minutes(row.time),
@@ -298,19 +296,13 @@ export function Overview({ data, openSubject, add, choose, range, setRange }: Pr
           <div>
             <h2>Study habits</h2>
             <p>
-              {habits.activeDays} active {habits.activeDays === 1 ? 'day' : 'days'} in the last {range},
-              compared with {habits.previousActiveDays} in the previous {range}.
+              {habits.activeDays} active {habits.activeDays === 1 ? 'day' : 'days'} ·{' '}
+              {habits.previousActiveDays} in the previous {range} days
               {habits.medianReportedMinutes !== null && (
-                <> Your typical session lasted {minutes(habits.medianReportedMinutes)}.</>
+                <> · {minutes(habits.medianReportedMinutes)} median session</>
               )}
             </p>
-            <small>
-              Active subjects only
-              {habits.medianReportedMinutes !== null
-                ? ' · Median of ' + habits.reportedSessions + ' sessions with reported time'
-                : ''}
-              {habits.limitedHistory ? ' · Recent records only' : ''}
-            </small>
+            {habits.limitedHistory && <small>Recent records only</small>}
           </div>
           <div>
             <h2>Coming up</h2>
@@ -376,26 +368,9 @@ export function Overview({ data, openSubject, add, choose, range, setRange }: Pr
             })}
           </>
         ) : (
-          <p className="dim">Add a subject here or ask your connected assistant to set one up.</p>
+          <p className="dim">No subjects yet.</p>
         )}
       </section>
-      {recommended && (
-        <section className="next">
-          <div>
-            <small>Up next · {recommended.minutes} min</small>
-            <h2>{recommended.title}</h2>
-            <p>{recommended.reason}</p>
-          </div>
-          <button className="solid" onClick={() => choose(recommended)}>
-            {recommended.kind === 'resume' ? 'Continue' : 'Start'} <ArrowRight size={16} />
-          </button>
-        </section>
-      )}
-      {!recommended && (
-        <a href="#progress" className="textlink start">
-          How to get started <ArrowRight size={16} />
-        </a>
-      )}
       <details className="breakdown">
         <summary>How these figures work</summary>
         <div className="stack">

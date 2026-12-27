@@ -175,11 +175,16 @@ try {
   // End each viewport on a complete row, above the fixed bottom navigation.
   const frame = async (last, gap) => {
     await page.mouse.move(12, 12)
-    const bottom = await last.evaluate((node) => node.getBoundingClientRect().bottom)
-    const dock = await page
-      .locator('.dock')
-      .evaluate((node) => innerHeight - node.getBoundingClientRect().top)
-    await page.setViewportSize({ width: 1240, height: Math.ceil(bottom + dock + gap) })
+    // Changing the height can cross a breakpoint and change both the
+    // navigation height and row spacing. Measure again at the final width.
+    for (let pass = 0; pass < 4; pass++) {
+      const height = await last.evaluate((node, gap) => {
+        const dock = document.querySelector('.dock').getBoundingClientRect()
+        return Math.ceil(innerHeight - dock.top + node.getBoundingClientRect().bottom + gap)
+      }, gap)
+      if (page.viewportSize().height === height) break
+      await page.setViewportSize({ width: 1240, height })
+    }
     const covered = await last.evaluate(
       (node) =>
         node.getBoundingClientRect().bottom > document.querySelector('.dock').getBoundingClientRect().top,
@@ -189,14 +194,14 @@ try {
   for (const name of ['overview', 'progress']) {
     await page.goto(origin + '/app#' + name)
     await page
-      .locator(name === 'overview' ? '.subject-row' : '.suggestion')
+      .locator(name === 'overview' ? '.subject-row' : '.recent-row')
       .first()
       .waitFor({ timeout: 6000 })
     await page.evaluate(async () => {
       await document.fonts.ready
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     })
-    await frame(page.locator(name === 'overview' ? '.subject-row' : '.mini-guide').last(), 12)
+    await frame(page.locator(name === 'overview' ? '.subject-row' : '.practice-options > summary').last(), 12)
     await page.screenshot({ path: output + '/' + name + '.png', animations: 'disabled' })
   }
   await page.goto(origin + '/app#history')
