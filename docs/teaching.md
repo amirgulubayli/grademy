@@ -52,6 +52,20 @@ A format describes how the material is presented. A method describes the teachin
 
 See the [portable tutor guide](../skills/grademy/references/teaching.md) for examples across six fields.
 
+### Different ways to learn the same idea
+
+Choose a technique for the question the learner is trying to answer. Combine them as the lesson develops. The [interactive examples](https://grademy.io/#try) use percentages to keep the subject constant. **Try on my topic** passes a single opening instruction to the selected AI. It carries no answer or mark.
+
+| What the tutor needs to find out | Try first | What to do next |
+| --- | --- | --- |
+| Can they retrieve it without cues? | Active recall | Wait before giving a hint. Ask a different question later. |
+| Do they understand the relationship? | Connect the dots or draw it | Switch representations and ask what stayed the same. |
+| Can they do the next step? | Worked example | Model one step, then let them complete the next one. Remove the model on a fresh problem. |
+| Can they recognise a misconception? | Spot the error | Ask for a correction and the reason the original step failed. |
+| Can they explain why it works? | Teach it back | Listen for a missing condition and ask a focused follow-up. |
+| Does it transfer? | Apply it | Change the context and ask how they chose the method. |
+| Can they demonstrate it under assessment conditions? | Exam question | Agree timing and help first. Wait for the attempt, then use the marking criteria. |
+
 ### Why these teaching moves
 
 The [Institute of Education Sciences practice guide](https://ies.ed.gov/ncee/wwc/PracticeGuide/1) informs our use of spaced review, worked problems interspersed with independent practice, explanatory questions and links between everyday cases and general principles. The [Education Endowment Foundation on feedback](https://educationendowmentfoundation.org.uk/education-evidence/guidance-reports/feedback) informs the immediate revision step. Its [metacognition guidance](https://educationendowmentfoundation.org.uk/education-evidence/guidance-reports/metacognition) informs the short plan, self-check and gradual removal of support.

@@ -41,6 +41,58 @@ export function Sketch({ kind }: { kind: 'chat' | 'pencil' | 'calendar' }) {
   )
 }
 
+export function NotebookSketch() {
+  return (
+    <svg className="illustration guide-illustration" aria-hidden="true" viewBox="0 0 426 247">
+      <g className="ink">
+        {/* A single source, with three ways to revisit it. */}
+        <g transform="translate(45 41) rotate(-7 68 84)">
+          <path d="M7 8Q76 2 140 9L142 178Q70 174 6 179Z" fill="#facb67" />
+          <path d="M4 2Q70 -2 135 2L136 170Q65 165 3 172Z" fill="#fffdf7" />
+          <path d="M24 1Q26 80 23 169" stroke="#efaf9c" strokeWidth="1.5" />
+          {Array.from({ length: 7 }, (_, i) => (
+            <path key={i} d={`M13 ${16 + 22 * i} q-25 -7 -14 9`} />
+          ))}
+          <path d="M37 31Q72 27 111 30" stroke="#ffda71" strokeWidth="13" />
+          <path d="M36 28Q78 25 116 29M36 51L115 49M36 62Q65 62 81 61" />
+          <path d="M39 115L38 80M38 114L105 112M43 106Q59 92 71 96T101 78" />
+          <path d="M95 77l9-2 -1 9" />
+          <circle cx="71" cy="96" r="4.5" fill="#ff8a72" />
+          <path d="M37 134L115 132M38 145L98 144" />
+        </g>
+        <path
+          d="M204 111Q234 72 281 49M208 127Q253 123 306 125M203 145Q238 177 275 192"
+          stroke="var(--ink)"
+          strokeDasharray="4 8"
+        />
+        <path d="M271 45l13 1 -6 12M298 117l11 8 -10 7M270 182l9 12 -14 3" stroke="var(--ink)" />
+        <g transform="translate(304 9) rotate(8 35 34)">
+          <path d="M3 43C-1 -8 69 -10 66 44" fill="none" stroke="var(--ink)" strokeWidth="4" />
+          <path d="M12 38Q9 10 35 10T58 38" stroke="var(--ink)" />
+          <path d="M-1 43Q0 33 16 34L18 64Q2 66 0 57ZM68 43Q65 32 53 34L51 64Q67 67 68 55Z" fill="#91d9c9" />
+          <path d="M26 42v9m9-18v26m9-19v13" stroke="var(--focus)" strokeWidth="3.5" />
+        </g>
+        <g transform="translate(331 93) rotate(-4 39 30)">
+          <path d="M2 10Q2 1 12 1L72 3Q80 3 79 12L78 51Q78 60 68 60L10 59Q1 59 1 49Z" fill="#ff9a83" />
+          <path d="M32 16L33 44 56 30Z" fill="#fffdf7" />
+        </g>
+        <g transform="translate(295 164) rotate(7 39 36)">
+          <path d="M3 4L63 1 66 70 2 73Z" fill="#acbff1" />
+          <path d="M12 1L74 1 73 65 11 68Z" fill="#fffdf7" />
+          <path d="M22 19l5 5 9-12m-14 24 5 5 9-12" stroke="#23806f" strokeWidth="3" />
+          <path d="M44 19L62 18M45 36L63 35M44 52h16" />
+          <circle cx="28" cy="53" r="4.7" fill="#ffdc72" />
+        </g>
+        <path
+          d="M30 30l-9-13m21 5-1-11M22 41 7 37M385 184l11-7m-8 17 13 2"
+          stroke="var(--focus)"
+          strokeWidth="3.5"
+        />
+      </g>
+    </svg>
+  )
+}
+
 export function CourseSketch() {
   return (
     <svg aria-hidden="true" viewBox="0 0 440 255" className="illustration" xmlns="http://www.w3.org/2000/svg">

@@ -23,8 +23,8 @@ grademy is a free, open-source tutoring system that works inside the AI chat you
 
 ## Start in your usual chat
 
-1. [Get started](https://grademy.io/app?intent=create&setup=1) with Google or a sign-in key. Already have an account? Sign in as usual and link Google under **Account → Sign-in and security**.
-2. [Choose your AI](https://grademy.io/setup), select **Copy the prompt** and paste it into your chat. Approve access on grademy. **Setup help** has the server address if your assistant needs it.
+1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Paste it into your chat. **Setup help** has the server address if your assistant needs it.
+2. When the assistant requests access, sign in on grademy, review the permissions and approve. If you already have a key or passkey, use **Other sign-in options**. You can link Google later in **Account → Sign-in and security**.
 3. Tell your tutor what you’re studying or share your notes. After you approve a save, check **Progress** for the latest work and **History** for earlier sessions.
 
 **Setup help → Use without connecting** gives you a lesson in chat. You can save a recap yourself later. Never paste your sign-in key into a chat.

@@ -2,6 +2,10 @@
 
 These are checks on a software release and a small number of teaching interactions. They use fictional learners, courses and assignments. They do not measure learning gains.
 
+## 0.6.2 first visit and teaching examples
+
+[Public browser checks](../test/public.e2e.mjs) exercise the route from Get Started to a copyable prompt, including when the optional account check fails. They cover independent and hinted recall, changing teaching technique, resetting the prompt, downloading a guide and selecting all six NotebookLM outputs. [Prompt tests](../test/setup.test.ts) check the allowed lesson choices, chat-only fallback and exclusion of private URL values. [Sign-in tests](../test/google.e2e.mjs) exercise Google first and the alternative sign-in screen with a simulated provider.
+
 ## 0.6.1 account and setup checks
 
 The [Google account tests](../test/google.test.ts) use disposable SQLite and Cloudflare D1 databases with simulated identity responses. They cover code exchange, browser and session binding, one-time confirmation, duplicate signups, key recovery, unlinking and account deletion. The [browser tests](../test/google.e2e.mjs) use the application’s account handlers and a simulated provider. They cover signup, returning to Progress, invitations, existing accounts, the assistant consent screen and rejecting an external return destination.

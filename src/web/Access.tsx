@@ -151,6 +151,7 @@ export function SignIn({
     selectAccount(p.id)
     onUser(p, isNew)
   }
+  const googleFirst = google && !ticket && !manual
   if (issued)
     return (
       <AccessPage>
@@ -159,8 +160,8 @@ export function SignIn({
     )
   return (
     <AccessPage>
-      <div className="stack">
-        {!ticket && (
+      <div className={googleFirst ? 'stack google-first' : 'stack'}>
+        {manual && !ticket && (
           <div className="choice">
             {['Sign in', 'New account'].map((text, i) => (
               <button
@@ -168,7 +169,6 @@ export function SignIn({
                 aria-pressed={create === (i === 1)}
                 onClick={() => {
                   setCreate(i === 1)
-                  setManual(!google)
                   setNotice(undefined)
                   say('')
                 }}
@@ -181,9 +181,11 @@ export function SignIn({
         <h1>
           {invitation
             ? invitationTitle[invitation.scope]
-            : create
-              ? 'Create your account'
-              : 'Sign in to grademy'}
+            : googleFirst
+              ? 'Welcome to grademy'
+              : create
+                ? 'Create your account'
+                : 'Sign in to grademy'}
         </h1>
         {location.pathname === '/authorize' && (
           <p className="callout">Sign in to review the connection request.</p>
@@ -198,29 +200,20 @@ export function SignIn({
               </>
             ) : invitation ? (
               <>
-                {create ? 'Create a free account' : 'Sign in or choose New account'} to request access. The
-                sender must approve you before you can see anything.
+                {create ? 'Create a free account' : 'Sign in'} to request access. The sender will need to
+                approve you.
               </>
             ) : (
               'Checking this invitation…'
             )}
           </p>
         )}
-        {google && !ticket && !manual && (
+        {googleFirst && (
           <>
             <button className="google-signin" disabled={busy} onClick={() => run(() => startGoogle('login'))}>
               <span aria-hidden="true" />
-              Continue with Google
+              {create ? 'Sign up with Google' : 'Sign in with Google'}
             </button>
-            {!create && supportsPasskeys() && (
-              <button
-                className="outline"
-                disabled={busy}
-                onClick={() => run(async () => done((await withPasskey()).profile))}
-              >
-                <Fingerprint size={18} /> Sign in with a passkey
-              </button>
-            )}
             <button
               className="textlink"
               disabled={busy}
@@ -230,7 +223,7 @@ export function SignIn({
                 say('')
               }}
             >
-              <KeyRound size={17} /> {create ? 'Create with a sign-in key' : 'Use a sign-in key'}
+              Other sign-in options <ArrowRight size={15} />
             </button>
           </>
         )}
@@ -258,7 +251,7 @@ export function SignIn({
               say('')
             }}
           >
-            All sign-in options
+            Back to Google
           </button>
         )}
         {(manual || ticket) &&
@@ -332,15 +325,6 @@ export function SignIn({
             </form>
           ) : (
             <>
-              {!google && supportsPasskeys() && (
-                <button
-                  className="solid"
-                  disabled={busy}
-                  onClick={() => run(async () => done((await withPasskey()).profile))}
-                >
-                  <Fingerprint size={18} /> Sign in with a passkey
-                </button>
-              )}
               <form
                 className="stack"
                 onSubmit={(e) => {
@@ -362,10 +346,19 @@ export function SignIn({
                     maxLength={130}
                   />
                 </label>
-                <button className="outline" disabled={busy}>
+                <button className="solid" disabled={busy}>
                   <KeyRound size={17} /> Use my sign-in key
                 </button>
               </form>
+              {supportsPasskeys() && (
+                <button
+                  className="textlink"
+                  disabled={busy}
+                  onClick={() => run(async () => done((await withPasskey()).profile))}
+                >
+                  <Fingerprint size={18} /> Use a saved passkey
+                </button>
+              )}
             </>
           ))}
         {ticket && (
@@ -375,7 +368,7 @@ export function SignIn({
             onClick={() => {
               setTicket(undefined)
               setCreate(false)
-              setManual(false)
+              setManual(true)
               say('')
               setNotice('Sign in first, then link Google in Sign-in and security.')
             }}
@@ -383,7 +376,7 @@ export function SignIn({
             Already have an account?
           </button>
         )}
-        {!create && (
+        {manual && !create && (
           <small>
             <a href="/support">Having trouble signing in?</a>
           </small>

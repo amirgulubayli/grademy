@@ -1,11 +1,11 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ConnectionStatusLine } from './ConnectionStatus'
 import type { Profile } from '../domain/types'
 import { Doodles, Marker } from './Artwork'
 import { assistants, Brand, Mark, Copy, homes, count } from './ui'
 import { StudyStory } from './StudyStory'
-import { repo, setupFor } from './setup'
+import { lessonStart, lessonStarts, repo, setupFor } from './setup'
 import { NotebookSteps, PromptControls } from './NotebookGuide'
 import { notebookReturn, notebookTransfer } from '../domain/notebook'
 import './site.css'
@@ -96,23 +96,23 @@ export function Landing({ profile }: { profile: Profile | null }) {
           <section className="hero">
             <Doodles />
             <h1>
-              Your tutor follows <br />
-              your{' '}
+              Studying with AI, <br />
+              optimized for{' '}
               <span className="em">
-                learning.
+                free.
                 <Marker />
               </span>
             </h1>
-            <p className="lede">It remembers where you got stuck and adapts to the way you learn best.</p>
+            <p className="lede">Your tutor follows your learning.</p>
             <div className="actions">
-              <a href={profile ? '/app' : signUp} className="solid coral">
-                {profile ? 'View progress' : 'Get Started'} <ArrowRight size={20} />
+              <a href="/setup" className="solid coral">
+                Get Started <ArrowRight size={20} />
               </a>
               <a className="outline" href={repo} target="_blank" rel="noreferrer">
                 <Mark name="GitHub" /> See us on GitHub
               </a>
             </div>
-            <p className="cost">Free with your existing AI subscription.</p>
+            <p className="cost">Works with your existing AI subscription.</p>
             <div className="partners" aria-label="Setup options">
               {assistants.map((name) => (
                 <a key={name} href={'/setup?ai=' + name}>
@@ -127,8 +127,8 @@ export function Landing({ profile }: { profile: Profile | null }) {
               Free to use. Open source<span>.</span>
             </h2>
             <div className="row">
-              <a href={profile ? '/app' : signUp} className="solid coral">
-                {profile ? 'Open grademy' : 'Set up your tutor'} <ArrowRight size={17} />
+              <a href="/setup" className="solid coral">
+                Set up your tutor <ArrowRight size={17} />
               </a>
               <a href={repo + '#run-locally'} className="textlink" rel="noreferrer" target="_blank">
                 <Mark name="GitHub" /> Run it locally
@@ -163,7 +163,17 @@ export function SetupGuide({
   const [plain, choosePlain] = useState(false)
   const [help, showHelp] = useState(false)
   const [copiedPrompt, copied] = useState(false)
-  const { portable, oauth, address, prompt } = setupFor(host, { promptOnly: plain })
+  const [method, setMethod] = useState(() =>
+    compact ? undefined : lessonStart(new URLSearchParams(location.search).get('method')),
+  )
+  const { portable, oauth, address, prompt } = setupFor(host, { promptOnly: plain, method })
+  function clearMethod() {
+    setMethod(undefined)
+    copied(false)
+    const url = new URL(location.href)
+    url.searchParams.delete('method')
+    history.replaceState(history.state, '', url)
+  }
   const notebook = host === 'NotebookLM'
   const desktop = !oauth && !portable
   const canToggle = !notebook && (oauth || host !== 'Gemini')
@@ -287,14 +297,16 @@ export function SetupGuide({
           {notebook ? (
             <NotebookSteps onCopied={() => count(profile, 'copy_prompt')} />
           ) : (
-            <div className="start-here" key={host + String(portable)}>
-              <p className="paste-here">
-                {desktop
-                  ? 'Paste the prompt into your desktop AI.'
-                  : portable
-                    ? 'Paste the prompt into ' + host + ' to study without syncing.'
-                    : 'Paste the prompt into ' + host + ' and approve access.'}
-              </p>
+            <div className="start-here" key={host + String(portable) + (method || '')}>
+              {method && (
+                <button
+                  className="lesson-choice"
+                  onClick={clearMethod}
+                  aria-label={'Clear lesson choice, ' + lessonStarts[method][0]}
+                >
+                  {lessonStarts[method][0]} <X size={14} />
+                </button>
+              )}
               <PromptControls
                 value={prompt}
                 onCopied={() => {
@@ -313,9 +325,13 @@ export function SetupGuide({
                   </a>
                 )}
               </PromptControls>
-              {portable && (
+              {(copiedPrompt || portable) && (
                 <small className="setup-note" role="status">
-                  Chat only · Save a recap in History.
+                  {portable
+                    ? 'Chat only · Save a recap in History.'
+                    : desktop
+                      ? 'Paste into your desktop AI.'
+                      : 'Paste into ' + host + ', then approve access.'}
                 </small>
               )}
               {!portable && profile && (
@@ -345,7 +361,8 @@ export function SetupGuide({
                 Connect instead
               </button>
             ) : (
-              !compact && (
+              !compact &&
+              (profile || !oauth) && (
                 <a className="textlink" href={profile ? '/app#progress' : signUp + '&ai=' + host}>
                   {profile ? 'View progress' : 'Create a free account'} <ArrowRight size={14} />
                 </a>
@@ -364,7 +381,7 @@ export function Setup({ profile }: { profile: Profile | null }) {
     <div className="public">
       <Header profile={profile} signIn={'/app?setup=1&ai=' + (selected || 'ChatGPT')} />
       <main className="reading connect-page">
-        <h1>Connect your AI</h1>
+        <h1>{selected === 'NotebookLM' ? 'Set up NotebookLM' : 'Connect your AI'}</h1>
         <SetupGuide profile={profile || undefined} initial={selected} onSelect={setSelected} />
       </main>
       <Footer />

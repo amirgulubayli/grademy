@@ -38,6 +38,7 @@ test('Role-specific tabs, private invitations, a class, feedback and withdrawal'
     await recipient.page.goto(url)
     if (scope === 'family') {
       await recipient.page.getByRole('heading', { name: 'Family invitation' }).waitFor()
+      await chooseKey(recipient.page, false)
       await recipient.button('New account').click()
       await chooseKey(recipient.page)
       await expect(recipient.page.getByLabel('How will you use grademy?')).toHaveValue('parent')

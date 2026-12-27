@@ -1,12 +1,12 @@
 # Study with grademy
 
-[Get started](https://grademy.io/app?intent=create&setup=1) · [Dashboard](https://grademy.io/app) · [Run locally](../README.md#run-locally) · [Host your own](hosting.md)
+[Get started](https://grademy.io/setup) · [Dashboard](https://grademy.io/app) · [Run locally](../README.md#run-locally) · [Host your own](hosting.md)
 
 ## A first session
 
-1. [Create your free account](https://grademy.io/app?intent=create&setup=1) with Google or a sign-in key. Choose a name and role, then accept the terms. If you choose a key, keep it in a password manager. It appears once.
-2. In **Connect your AI**, choose the assistant. Select **Copy the prompt** and paste it into the chat. If you prefer to try the prompt first, open [AI setup](https://grademy.io/setup) directly.
-3. Follow the connection request in your assistant. Approve access on grademy. If you need to add the server yourself, open **Setup help**. Keep sign-in keys out of chat.
+1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Paste it into your usual chat. You can also [try a lesson](https://grademy.io/#try) and choose **Try on my topic** to use that technique in your first chat. Only the technique carries over.
+2. Follow the connection request in the assistant. If the client needs a server address, open **Setup help**. Keep sign-in keys out of chat.
+3. Sign in on grademy and review the request before approving. Choose Google or **Other sign-in options** for an existing passkey or a private sign-in key. New accounts confirm a name, role and terms. A newly created sign-in key appears once. Keep it in a password manager.
 4. Tell the tutor what you’re studying, share a worksheet or pick up an unfinished question. For a new course, check the suggested subject, topics and any dates before agreeing to save them.
 
 **Already studying here?** Sign in with your existing method. Open **Account → Sign-in and security → Link Google** and confirm which account to use. This keeps your work together. You can add a passkey, create a backup key or remove Google after saving a key. Google sign-in does not grant your AI access.
@@ -41,7 +41,7 @@ https://grademy.io/mcp
 
 **Check access.** Ask “Use grademy to check my subjects.” Look for a successful `get_study_context` call. An empty subject list is a valid result for a new account. If there is no tool call, the assistant has yet to verify access. You can still study and save a summary yourself.
 
-**Gemini.** On the [Gemini setup page](https://grademy.io/setup?ai=Gemini), choose **Copy the prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Setup help → Use without connecting**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
+**Gemini.** On the [Gemini setup page](https://grademy.io/setup?ai=Gemini), choose **Copy this prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Setup help → Use without connecting**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
 
 **NotebookLM / Gemini Notebook.** Start in ChatGPT or Claude, or use Gemini. Choose a format on the [NotebookLM setup page](https://grademy.io/setup?ai=NotebookLM). Copy the prompt into your usual tutor chat and provide materials for one course. With your approval a connected tutor can use the course outline and recent work. For a plain chat, include only what you choose from **Subjects → a subject → Study summary**.
 

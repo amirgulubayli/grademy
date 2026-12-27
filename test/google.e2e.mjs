@@ -98,7 +98,9 @@ test(
   async (t) => {
     const { page, button, link, capture, errors, db } = await setup(t)
     await page.goto('/app?intent=create&setup=1&ai=Claude')
-    const login = button('Continue with Google')
+    const login = button('Sign up with Google')
+    await expect(button('New account')).toHaveCount(0)
+    await expect(button('Use a saved passkey')).toHaveCount(0)
     await expect(login).toBeVisible()
     await capture('google-start-phone')
     await login.click()
@@ -128,8 +130,10 @@ test(
     await button('Account and settings').click()
     await button('Sign out').click()
     await link('Sign in').click()
+    await expect(button('Sign in with Google')).toBeVisible()
+    await expect(page.locator('main')).not.toContainText(/passkey|New account/i)
     await capture('google-login-phone')
-    await login.click()
+    await button('Sign in with Google').click()
     await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     assert.equal(await db.prepare('SELECT count(*) AS n FROM users').first('n'), 1)
@@ -144,15 +148,15 @@ test(
     const { page, button, capture, state, db, errors } = await setup(t, 1280)
     state.cancel = true
     await page.goto('/app#invite=invitation-secret')
-    await button('Continue with Google').click()
+    await button('Sign in with Google').click()
     await expect(page.getByText('Google sign-in was cancelled.')).toBeVisible()
     assert.equal(new URL(page.url()).hash, '#invite=invitation-secret')
     assert.equal(new URL(page.url()).search, '')
     state.cancel = false
     await page.goto('/app')
     await capture('google-login-desktop')
+    await button('Other sign-in options').click()
     await button('New account').click()
-    await button('Create with a sign-in key').click()
     await page.getByLabel('First name or nickname').fill('Alex Sample')
     await page.locator('[name=terms]').check()
     await button('Create free account').click()
@@ -178,7 +182,7 @@ test(
     await button('Sign out').click()
     await page.waitForURL('**/')
     await page.goto('/authorize?state=assistant-secret&client_id=test')
-    await button('Continue with Google').click()
+    await button('Sign in with Google').click()
     await expect(page.getByText('Study demo')).toBeVisible()
     assert.equal(state.preview, '?state=assistant-secret&client_id=test')
     await expect(page.getByRole('heading', { name: 'Connect your study record?' })).toBeVisible()
@@ -192,7 +196,7 @@ test(
   async (t) => {
     const { page, button, capture, errors } = await setup(t, 320)
     await page.goto('/app')
-    await button('Continue with Google').waitFor()
+    await button('Sign in with Google').waitFor()
     await capture('google-login-320')
     await page.evaluate(() =>
       sessionStorage.setItem(
@@ -205,9 +209,12 @@ test(
       ),
     )
     await page.goto('/auth/callback?code=untrusted')
-    await expect(button('Continue with Google')).toBeVisible()
+    await expect(button('Sign in with Google')).toBeVisible()
     assert.equal(page.url(), origin + '/app')
-    await button('Use a sign-in key').click()
+    await button('Other sign-in options').click()
+    await button('Back to Google').click()
+    await expect(button('Sign in with Google')).toBeVisible()
+    await button('Other sign-in options').click()
     await expect(page.locator('input[name=key]')).toBeVisible()
     assert.deepEqual(errors, [])
   },

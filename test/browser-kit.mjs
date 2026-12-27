@@ -60,7 +60,7 @@ export async function visit(browser, width = 1280, height = 850) {
 // directly to the form. Exercise the same fallback path on both.
 export async function chooseKey(page, create = true) {
   const choice = page.getByRole('button', {
-    name: create ? 'Create with a sign-in key' : 'Use a sign-in key',
+    name: 'Other sign-in options',
     exact: true,
   })
   const form = page.locator(create ? 'input[name=name]' : 'input[name=key]')

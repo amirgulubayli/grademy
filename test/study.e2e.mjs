@@ -14,7 +14,7 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     await expect(link('See us on GitHub')).toHaveAttribute('href', 'https://github.com/amirgulubayli/grademy')
     await expect(button('Copy MCP setup prompt')).toHaveCount(0)
     await page.locator('.partners').getByRole('link', { name: 'ChatGPT' }).click()
-    await button('Copy the prompt').click()
+    await button('Copy this prompt').click()
     await button('Copied').waitFor()
     // Windows clipboards use CRLF, while HTML textarea values always use LF.
     const prompt = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')
@@ -27,7 +27,7 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     await expect(button('Save my place')).toHaveCount(0)
     await expect(button('Start in my AI')).toHaveCount(0)
     await expect(page.getByLabel('Suggested prompt')).toHaveCount(0)
-    await button('Copy the prompt').click()
+    await button('Copy this prompt').click()
     await button('Copied').waitFor()
     assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n'), prompt)
     await button('View prompt').click()
@@ -39,7 +39,7 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     await page.locator('.server-url').getByRole('button', { name: 'Copied' }).waitFor()
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), origin + '/mcp')
     await button('Use without connecting').click()
-    await button('Copy the prompt').click()
+    await button('Copy this prompt').click()
     await button('Copied').waitFor()
     const plain = await page.evaluate(() => navigator.clipboard.readText())
     assert.match(plain, /one useful question/)
@@ -54,7 +54,7 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     await expect(page.getByLabel('Suggested prompt')).toHaveCount(0)
     await button('View prompt').click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/Audio Overview/)
-    await button('Copy the prompt').click()
+    await button('Copy this prompt').click()
     await expect
       .poll(async () => page.evaluate(() => navigator.clipboard.readText()))
       .toContain('spoken walkthrough')
@@ -81,7 +81,7 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'clipboard', { value: undefined })
     })
-    await button('Copy the prompt').click()
+    await button('Copy this prompt').click()
     await expect(page.getByLabel('Copy manually')).toHaveValue(prompt)
     await fits(page, 'clipboard fallback')
     assert.deepEqual(errors, [])
@@ -103,7 +103,7 @@ test('One paste, sign-in in a second tab and an SDK save appear in Progress', { 
       'href',
       '/app?intent=create&setup=1&ai=Claude',
     )
-    await button('Copy the prompt').click()
+    await button('Copy this prompt').click()
     await button('Copied').waitFor()
     await expect(status).toHaveCount(0)
     // Another tab signed in through the same browser session. No second paste.
@@ -185,9 +185,17 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     await link('Get Started').waitFor()
     await snap('landing-phone')
     await link('Get Started').click()
+    await button('Copy this prompt').waitFor()
+    assert.equal(new URL(page.url()).pathname, '/setup')
+    if (local) await link('Create a free account').click()
+    else {
+      await link('Sign in').click()
+      await chooseKey(page, false)
+      await button('New account').click()
+    }
+    await chooseKey(page)
     await page.getByRole('heading', { name: 'Create your account' }).waitFor()
     await snap('signup-phone')
-    await chooseKey(page)
     await expect(page.getByLabel('How will you use grademy?').locator('option')).toHaveText([
       'I’m studying',
       'I’m a parent',
@@ -219,7 +227,7 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     const setup = page.getByRole('dialog', { name: 'Connect your AI' })
     await expect(setup).toBeVisible()
     await snap('setup-phone')
-    await button('Copy the prompt').click()
+    await button('Copy this prompt').click()
     await button('Copied').waitFor()
     const onboarding = await page.evaluate(() => navigator.clipboard.readText())
     assert.ok(onboarding.includes(origin + '/mcp') && onboarding.includes('get_study_context'))
@@ -477,7 +485,10 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     if (local) {
       await page.locator('input[name=key]').fill(key)
       await button('Use my sign-in key').click()
-    } else await button('Sign in with a passkey').click()
+    } else {
+      await chooseKey(page, false)
+      await button('Use a saved passkey').click()
+    }
     await page.getByRole('heading', { name: 'Progress', exact: true }).waitFor()
     const active = await api('/api/workspace')
     assert.equal(active.subjects[0].name, 'Maths')

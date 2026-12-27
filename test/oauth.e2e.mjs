@@ -75,6 +75,7 @@ test('A learner approves a registered client, resumes, refreshes and revokes it'
       return result.searchParams
     }
     await page.goto(authorize.href)
+    await chooseKey(page, false)
     await button('New account').click()
     await chooseKey(page)
     await page.locator('[name=name]').fill('Alex Sample')
@@ -209,7 +210,7 @@ test('Hosted prompt and permission states at phone and desktop widths', { skip: 
     await expect(button('Claude')).toHaveAttribute('aria-pressed', 'true')
     await expect(link('Open Claude')).toHaveAttribute('href', 'https://claude.ai/new')
     await capture('setup-390')
-    await button('Copy the prompt').click()
+    await button('Copy this prompt').click()
     await button('Copied').waitFor()
     await expect(link('Open Claude')).toBeVisible()
     const prompt = await page.evaluate(() => navigator.clipboard.readText())
@@ -270,7 +271,7 @@ test('Hosted prompt and permission states at phone and desktop widths', { skip: 
     await expect(setup.getByLabel('Suggested prompt')).toHaveCount(0)
     await expect(line).toHaveCount(0)
     await capture('account-390')
-    await button('Copy the prompt').click()
+    await button('Copy this prompt').click()
     await expect(line).toHaveText('Waiting for access')
     providers = [{ ...grant, host: 'ChatGPT', readAt: 40 }]
     await refresh()

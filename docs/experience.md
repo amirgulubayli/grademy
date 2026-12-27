@@ -4,7 +4,7 @@
 
 ## The public entry
 
-**Get Started** opens account creation, with a sign-in tab for returning users. **See us on GitHub** links to the public repository. The landing page links to a single setup screen with a choice of assistants.
+**Get Started** opens the setup prompt immediately. **Sign in** opens the account area. **See us on GitHub** links to the public repository. The landing page links to a single setup screen with a choice of assistants.
 
 ### Two ways in, one account
 
@@ -15,13 +15,13 @@ When setup regains focus, check for a signed-in session and the selected connect
 
 ### The copyable prompt
 
-[Setup](../src/web/setup.ts) builds the prompt from the instance origin and selected host. It contains the public repository link and no account data, query string or credentials. Keep the text behind **View prompt**. Ask one question using the learner’s existing material. Request permission before saving. Use the [teaching brief](../skills/grademy/SKILL.md) for more detail.
+[Setup](../src/web/setup.ts) builds the prompt from the instance origin, selected host and optional teaching example. The lesson link carries only a recognised method. Clearing it restores the default prompt. It contains the public repository link and no account data, query string or credentials. Keep the text behind **View prompt**. Ask one question using the learner’s existing material. Request permission before saving. Use the [teaching brief](../skills/grademy/SKILL.md) for more detail.
 
 **Setup help → Use without connecting** provides a portable lesson and a recap the learner can review. NotebookLM has a separate guide and format prompt.
 
 ### Sign-in and recovery
 
-The hosted service offers Google and a private sign-in key. Returning learners can also use a registered passkey. Choosing Google verifies identity first. A new learner then confirms a nickname, role and agreement to the terms. A returning learner goes to their previous destination. An existing key user signs in first to link Google in **Sign-in and security**. Creating a key displays it once. Keep credential entry on the sign-in page and keep AI approval separate.
+The hosted service offers Google first. **Other sign-in options** reveals the private sign-in key and registered passkey options. Choosing Google verifies identity first. A new learner then confirms a nickname, role and agreement to the terms. A returning learner goes to their previous destination. An existing key user signs in first to link Google in **Sign-in and security**. Creating a key displays it once. Keep credential entry on the sign-in page and keep AI approval separate.
 
 ## Native workspace
 

@@ -7,7 +7,7 @@ import {
   notebookTransfer,
   type NotebookFormat,
 } from '../src/domain/notebook'
-import { repo, setupFor } from '../src/web/setup'
+import { lessonStarts, repo, setupFor } from '../src/web/setup'
 
 const hosted = {
   origin: 'https://school.example:443/setup?code=private-code#invite=private-invite',
@@ -87,6 +87,28 @@ test('A single short prompt hands personalisation to the authorised connection',
     assert.match(prompt, /ask what I’m studying/)
     assert.doesNotMatch(prompt, /private-code|private-invite|access_token|#invite/)
   }
+})
+
+test('Lesson examples carry one approved starting technique into the learner’s own chat', () => {
+  const choices = Object.values(lessonStarts).map(([, instruction]) => instruction)
+  for (const [method, [, instruction]] of Object.entries(lessonStarts)) {
+    for (const promptOnly of [false, true]) {
+      const { prompt } = setupFor('ChatGPT', { ...hosted, method, promptOnly })
+      assert.deepEqual(
+        choices.filter((text) => prompt.includes(text)),
+        [instruction],
+      )
+      assert.doesNotMatch(prompt, /private-invite|private-code|£|percentages/i)
+      if (!promptOnly) {
+        assert.match(prompt, /deadlines, mistakes and due reviews/)
+        assert.ok(prompt.length < 800)
+      } else assert.doesNotMatch(prompt, /get_study_context|OAuth|MCP|https:/)
+    }
+  }
+  for (const method of ['private-code', 'constructor', '__proto__', 'toString', 'recall\nextra']) {
+    assert.deepEqual(setupFor('Gemini', { ...hosted, method }), setupFor('Gemini', hosted))
+  }
+  assert.equal(setupFor('NotebookLM', { ...hosted, method: 'recall' }).prompt, notebookPrompt('Quiz'))
 })
 
 test('NotebookLM can bring a single question back without a connection or a verified mark', () => {

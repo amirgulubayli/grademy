@@ -3,7 +3,26 @@ import { notebookPrompt } from '../domain/notebook'
 
 export const repo = 'https://github.com/amirgulubayli/grademy'
 
+// Only these public lesson choices can travel from a landing-page example into a prompt.
+export const lessonStarts = {
+  recall: ['Active recall', 'Ask one closed-book question. Wait for my answer before offering help.'],
+  connect: ['Connect the dots', 'Ask me to connect a new idea to one I know, then check the link.'],
+  draw: ['Draw it', 'Sketch a labelled diagram. Ask me to predict what changes.'],
+  worked: ['Worked example', 'Model one step, then leave the next step for me to try.'],
+  diagnose: ['Spot the error', 'Show a plausible mistake. Let me find and fix it before you explain.'],
+  explain: ['Teach it back', 'Ask me to explain the idea in my words. Probe one gap in my explanation.'],
+  apply: ['Apply it', 'Give me a new situation and ask which approach fits and why.'],
+  exam: ['Exam question', 'Write an original exam-style question. Hide the mark scheme until I try.'],
+} as const
+
+export type LessonStart = keyof typeof lessonStarts
+
+export function lessonStart(value?: string | null): LessonStart | undefined {
+  return value && Object.hasOwn(lessonStarts, value) ? (value as LessonStart) : undefined
+}
+
 type SetupOptions = {
+  method?: string
   origin?: string
   worker?: boolean
   promptOnly?: boolean
@@ -17,6 +36,7 @@ export function setupFor(
     origin = location.origin,
     worker = import.meta.env.MODE === 'worker',
     promptOnly = false,
+    method,
   }: SetupOptions = {},
 ) {
   const site = new URL(origin)
@@ -25,7 +45,9 @@ export function setupFor(
     worker && site.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(site.hostname)
   const portable = promptOnly || host === 'NotebookLM' || (host === 'Gemini' && !oauth)
   if (host === 'NotebookLM') return { portable, oauth, address, prompt: notebookPrompt('Quiz') }
-  if (portable) return { portable, oauth, address, prompt: portableTutor }
+  const choice = lessonStart(method)
+  const first = choice ? lessonStarts[choice][1] : ''
+  if (portable) return { portable, oauth, address, prompt: [portableTutor, first].filter(Boolean).join('\n') }
 
   const manual =
     host === 'Claude'
@@ -37,9 +59,9 @@ export function setupFor(
           : 'Use the remote server settings in this client.'
   const connection = oauth
     ? [
-        'Connect me to grademy via MCP. If already connected, skip setup.',
+        'Connect to grademy via MCP unless already connected.',
         address,
-        'Use Streamable HTTP and OAuth with dynamic registration. Let me sign in and approve in my browser. If you can’t start setup, walk me through it. ' +
+        'Use Streamable HTTP and OAuth with dynamic registration. Let me sign in and approve in my browser. Guide me if needed. ' +
           manual,
       ]
     : [
@@ -50,7 +72,9 @@ export function setupFor(
   const prompt = [
     ...connection,
     'Never ask for credentials in chat. Call get_study_context. Only confirm access if it succeeds. Respect canSave. Ask before saving and wait for a receipt.',
-    'Resume my work or ask what I’m studying. Use any notes I already shared. Ask one question at a time. If you can’t connect, continue in chat and offer a recap I can copy.',
+    'Use my notes, deadlines, mistakes and due reviews to suggest a next step, or ask what I’m studying.',
+    first || 'Ask one question at a time. Check later without hints.',
+    'If you can’t connect, continue in chat and offer a recap I can copy.',
     'Project ' + repo,
   ].join('\n')
   return { portable, oauth, address, prompt }

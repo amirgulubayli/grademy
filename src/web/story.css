@@ -465,9 +465,33 @@
 .marketing .demo-work {
   text-align: center;
 }
+.marketing .demo-head {
+  justify-content: center;
+  gap: 0 22px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.demo-work .demo-head .textlink {
+  margin-top: 0;
+}
+.demo-work .demo-head .textlink,
 .demo-work small {
-  font-weight: 780;
-  font-size: 0.93em;
+  font-weight: 730;
+  font-size: 14px;
+}
+.demo-work .recall-answer {
+  justify-content: center;
+  margin: 0;
+}
+.recall-answer input {
+  width: 8em;
+  min-width: 0;
+  font-size: 16px;
+  text-align: center;
+}
+.recall-answer .solid {
+  padding: 9px 16px;
+  font-size: 15px;
 }
 .pen-line {
   font:
@@ -575,9 +599,6 @@
   .lesson-demo {
     gap: 6%;
     grid-template-columns: 34fr 60fr;
-  }
-  .notebook-guide .row {
-    gap: 4px 12px;
   }
 }
 @media (max-width: 720px) {
@@ -687,8 +708,7 @@
     display: none;
   }
   .marketing .goals > div + div,
-  .marketing .recipients,
-  .marketing .notebook-guide {
+  .marketing .recipients {
     margin-top: 26px;
   }
   .marketing .metrics div {
@@ -760,6 +780,13 @@
   .marketing .chapter p,
   .marketing .pair p {
     font-size: 14px;
+  }
+  .marketing .demo-head {
+    gap: 0 12px;
+  }
+  .demo-work .demo-head .textlink,
+  .demo-work small {
+    font-size: 12px;
   }
   .marketing .fig-note {
     font-size: 11px;

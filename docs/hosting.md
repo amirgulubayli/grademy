@@ -94,6 +94,10 @@ npm run test:worker
 git diff --check
 ```
 
+### Upgrade to 0.6.2
+
+This update uses the same database and provider settings as 0.6.1. Deploy the web client and Worker together. Check that **Get Started** opens `/setup` before sign-in. If Google is configured, verify both the Google button and **Other sign-in options** on `/app`. Key-only installations still go straight to the key form.
+
 ### Upgrade to 0.6.1
 
 Apply migration **0016** before deploying this build, including on key-only installations. Check `/api/health` after migration and check that an existing sign-in key opens the original work. An older build cannot sign in a Google-only account. Keep the new table and prepare recovery keys before reverting.

@@ -212,6 +212,7 @@ try {
   await page.screenshot({ path: output + '/sessions.png', animations: 'disabled' })
   await page.setViewportSize({ width: 1240, height: 945 })
   await page.goto(origin + '/#try')
+  await page.getByRole('button', { name: 'Connect the dots', exact: true }).click()
   await page.getByRole('button', { name: 'Give me a hint' }).click()
   await page.getByRole('button', { name: '75%', exact: true }).click()
   await page.getByText('Correct with a hint.', { exact: true }).waitFor()
