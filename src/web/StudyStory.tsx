@@ -29,30 +29,30 @@ export function StudyStory() {
           <article>
             <Sketch kind="chat" />
             <div>
-              <h3>Start in your usual chat</h3>
+              <h3>Connect your AI</h3>
               <p>
-                Paste the setup prompt into the AI you already use. When it asks to connect, review the
-                request on Grademy.
+                Paste the <a href="/setup">setup prompt</a> into your usual chat, then sign in to Grademy and
+                approve the connection.
               </p>
             </div>
           </article>
           <article>
             <Sketch kind="pencil" />
             <div>
-              <h3>Bring a question</h3>
+              <h3>Grademy keeps track</h3>
               <p>
-                Show your tutor where you got stuck, whether it’s a line in your notes or a step in a
-                calculation.
+                Each answer you save updates your progress. If you get a question wrong, Grademy brings that
+                topic back sooner.
               </p>
             </div>
           </article>
           <article>
             <Sketch kind="calendar" />
             <div>
-              <h3>Continue next time</h3>
+              <h3>Your tutor takes the lead</h3>
               <p>
-                When you ask your tutor to save a lesson, it can use your last answer to plan where to start
-                next time.
+                Even in a new chat, your tutor checks your progress and deadlines, suggests what to study
+                first and explains why.
               </p>
             </div>
           </article>
