@@ -12,6 +12,14 @@ Use `get_course` before editing. Use `find_work` for a specific older item and `
 
 ## From the next upload to a lesson
 
+Infer `approach` from the intended task. Use `language` for communicating, `quantitative` for modelling or calculation, `argument` for defending a claim, `practical` for producing or demonstrating something and `concept` for explaining an idea. These are optional starting points. Use the existing task recipes for other requests. A name like “English” alone does not determine the approach.
+
+When `next.practice.feedbackPending` is true, read `get_work` with the returned work ID. Check the submitted words against their criteria before starting another exercise, unless the learner requests a change. Use the review guidance from `get_lesson_plan`. Ask before saving the judgement.
+
+For a new course, confirm a small outline and one real goal before calling `save_course`. Put any agreed target language, variety, context and support language in the goal. Supply `approach` for the initial topics and `coreTopics` for the approved priorities. Use `preview_course_update` to change an individual objective’s `approach` or `core` flag. Show the changes and wait for approval. Academic weights come only from a confirmed assessment.
+
+For language activities specify the focus actually used in `languageFocus` on `issue_activity` or `record_study`. The values are `interaction`, `comprehension`, `form` and `fluency`. For an open reply give criteria and omit the solution. After submission, use the returned review guidance. Give provisional feedback against the learner’s own words with `propose_assessment` if approved. If practising privately, call `get_lesson_plan` with `feedbackOnly: true` and the focus, keeping the answer in the host. No writes. In plain chat follow the same teaching sequence and offer an editable handover.
+
 Use the host to inspect the chosen page. For `get_study_context` pass `start` as `direct`, `go`, `choose`, `material`, `after-class` or `research`. Follow the returned opening. Use `get_lesson_plan` with a saved subject and topic, or just a provisional `objective` for private study. Pick an appropriate `material` status. With `voice: true` keep the question short enough to hold in memory and wait for a reply.
 
 1. Confirm a new course name before `save_course`. For an existing course, read `get_course`, then `read_course_section` for stable objective IDs and source references. Page using its two offsets. Only fetch an approved excerpt by `sourceId` when the question needs it.

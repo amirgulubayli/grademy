@@ -105,6 +105,216 @@ async function setup(t: TestContext, adaptive = true) {
     },
   }
 }
+test('an omitted focus keeps the language review rules without assigning a skill or copying an answer into the receipt', async (t) => {
+  const { a, b, write, web, api } = await setup(t)
+  const topic = 'Arrange a meeting'
+  const { id: subjectId } = await write('save_course', {
+    name: 'Italian',
+    topics: [topic],
+    approach: 'language',
+  })
+  const scope = { subjectId, topic }
+  const { id } = await write('issue_activity', {
+    ...scope,
+    mode: 'practice',
+    title: 'Choose a time',
+    prompt: 'Suggest a time to meet.',
+  })
+  const input = { id, version: 1, answer: 'Ci vediamo alle tre?', help: 'independent', operationId: op() }
+  const receipt = await a<{ version: number; criteria: string[]; review: unknown }>('submit_attempt', input)
+  assert.ok(receipt.review)
+  assert.equal(receipt.criteria.length, 2)
+  assert.doesNotMatch(JSON.stringify(receipt), /Ci vediamo/)
+  assert.equal((await web()).work.find((w) => w.id === id)?.details?.languageFocus, undefined)
+  const pending = await b('get_lesson_plan', scope)
+  assert.equal(pending.action, 'feedback')
+  assert.equal(pending.workId, id)
+  const judgement = {
+    id,
+    version: receipt.version,
+    correct: true,
+    feedback: 'Time given.',
+    evaluation: receipt.criteria.map((criterion) => ({ criterion, result: 'unclear', evidence: 'alle tre' })),
+  }
+  await b('propose_assessment', { ...judgement, operationId: op() }, true)
+  await write('propose_assessment', { ...judgement, correct: null })
+  assert.deepEqual(await a('submit_attempt', input), receipt)
+  assert.notEqual((await b('get_lesson_plan', scope)).action, 'feedback')
+  await api('import', { backup: await api('export'), confirm: false })
+  assert.equal(aggregate((await web()).work).independent, 0)
+})
+
+test('a priority goal guides a conversation across clients, accepts alternative wording and checks later without awarding fluency', async (t) => {
+  const { a, b, web, write, advance, api } = await setup(t)
+  const topic = 'Making a polite request'
+  const course = {
+    name: 'Portuguese',
+    goal: 'Order lunch in Lisbon. Support in English.',
+    topics: ['Asking for the bill', topic, 'Reading a menu'],
+    approach: 'language',
+    coreTopics: [topic],
+  }
+  await a('save_course', { ...course, operationId: op(), coreTopics: ['Unknown topic'] }, true)
+  const subjectId = (await write('save_course', course)).id
+  const focus = { subjectId, topic }
+  const next = (
+    await b<{ next: Workspace['plan']['suggestions'][number] }>('get_study_context', {
+      subjectId,
+      start: 'go',
+    })
+  ).next
+  assert.equal(next.topic, topic)
+  assert.equal(next.practice?.languageFocus, 'interaction')
+  assert.match(next.reason, /priority/)
+  assert.match(next.prompt, /natural|idiomatic/i)
+  assert.equal((await web()).plan.suggestions[0].topic, topic)
+  const recipe = await a('get_lesson_plan', focus)
+  assert.equal(recipe.first, next.teaching?.first)
+  assert.match(String(recipe.guidance), /pronunciation.*transcripts/)
+  const ask = {
+    ...focus,
+    mode: 'practice',
+    languageFocus: 'interaction',
+    title: 'Order a coffee',
+    prompt: 'O que vai querer?',
+  }
+  await a('issue_activity', { ...ask, operationId: op(), solution: 'Queria um café.' }, true)
+  const activity = await write('issue_activity', ask)
+  const input = {
+    id: activity.id,
+    version: 1,
+    answer: 'Pode trazer-me um café, por favor?',
+    help: 'independent',
+  }
+  const receipt = await write('submit_attempt', input)
+  assert.equal(receipt.verified, false)
+  assert.equal(receipt.keyMatch, undefined)
+  const { activity: item } = await b<{ activity: Work }>('get_work', { id: activity.id })
+  assert.equal(item.status, 'review')
+  assert.equal(item.details?.languageFocus, 'interaction')
+  assert.equal(item.details?.criteria?.length, 2)
+  const waiting = await b('get_lesson_plan', focus)
+  assert.equal(waiting.action, 'feedback')
+  assert.equal(waiting.workId, activity.id)
+  assert.match(String(waiting.first), /get_work/)
+  assert.equal((await web()).plan.suggestions[0].decisionId, waiting.decisionId)
+  const moved = await b('get_lesson_plan', { ...focus, languageFocus: 'form' })
+  assert.match(String(moved.first), /ending/)
+  const explicit = await b('get_lesson_plan', { ...focus, task: 'create' })
+  assert.doesNotMatch(String(explicit.first), /get_work/)
+  const feedback = {
+    id: activity.id,
+    version: receipt.version,
+    correct: true,
+    feedback: 'A clear, polite request.',
+  }
+  await a('propose_assessment', { ...feedback, operationId: op() }, true)
+  await write('propose_assessment', {
+    ...feedback,
+    evaluation: item.details!.criteria!.map((criterion, i) => ({
+      criterion,
+      result: 'met',
+      evidence: i ? 'por favor' : 'um café',
+    })),
+  })
+  assert.equal(aggregate((await web()).work).independent, 0)
+  const now = await b('get_lesson_plan', focus)
+  assert.deepEqual(now.practice, { approach: 'language', languageFocus: 'comprehension' })
+  advance(25 * 3600000)
+  const review = (
+    await b<{ next: Workspace['plan']['suggestions'][number] }>('get_study_context', {
+      ...focus,
+      start: 'go',
+    })
+  ).next
+  assert.equal(review.workId, activity.id)
+  assert.equal(review.kind, 'review')
+  assert.match(review.teaching!.first, /memory.*without cues/)
+  assert.equal(review.practice?.languageFocus, 'interaction')
+  assert.equal(review.stage, 'practise')
+  const backup = await api('export')
+  await api('import', { backup, confirm: false })
+  assert.match(JSON.stringify(backup), /"languageFocus":"interaction"/)
+  assert.match(JSON.stringify(backup), /"core":true/)
+})
+
+test('a learner gets the same draft and help back, then an unprompted opportunity instead of an artificial pass', async (t) => {
+  const { a, b, web, write } = await setup(t)
+  const topic = 'At the station'
+  const subjectId = (await write('save_course', { name: '日本語', topics: [topic], approach: 'language' })).id
+  const focus = { subjectId, topic }
+  const draft = await write('issue_activity', {
+    ...focus,
+    title: 'A ticket',
+    prompt: 'どちらまでですか。',
+    mode: 'practice',
+    languageFocus: 'interaction',
+  })
+  const hinted = await write('request_hint', { id: draft.id, version: 1, draft: '京都' })
+  const second = await b<{ opening: { action: string }; pending: Work }>('get_study_context', {
+    ...focus,
+    start: 'go',
+  })
+  assert.equal(second.opening.action, 'resume')
+  assert.equal(second.pending.answer, '京都')
+  assert.equal(second.pending.details?.languageFocus, 'interaction')
+  assert.equal(second.pending.help, 'assisted')
+  assert.match(second.pending.shownHint!, /phrase/)
+  const continuation = await b('get_lesson_plan', focus)
+  assert.equal(continuation.workId, draft.id)
+  assert.equal(continuation.action, 'resume')
+  await write('submit_attempt', {
+    id: draft.id,
+    version: hinted.version,
+    answer: '京都までお願いします。',
+    help: 'independent',
+  })
+  const data = await web()
+  assert.equal(data.work[0].firstAnswer, '京都')
+  assert.equal(data.work[0].help, 'assisted')
+  assert.equal(aggregate(data.work).independent, 0)
+  const waiting = await b('get_lesson_plan', focus)
+  assert.equal(waiting.workId, draft.id)
+  assert.equal(waiting.action, 'feedback')
+  assert.equal(data.plan.suggestions[0].practice?.feedbackPending, true)
+  assert.doesNotMatch(data.plan.suggestions[0].prompt, /京都/)
+  await write('propose_assessment', {
+    id: draft.id,
+    version: data.work[0].version,
+    correct: true,
+    feedback: 'The destination and polite request are clear.',
+    evaluation: data.work[0].details!.criteria!.map((criterion, i) => ({
+      criterion,
+      result: 'met',
+      evidence: i ? 'お願いします' : '京都まで',
+    })),
+  })
+  const plan = await a('get_lesson_plan', focus)
+  assert.deepEqual(plan.practice, { approach: 'language', languageFocus: 'interaction' })
+  assert.match(String(plan.first), /never the learner’s reply/)
+})
+
+test('a legacy assistant example cannot reject a different natural phrase but genuine numerical mismatches are preserved', async (t) => {
+  const { write, web, focus } = await setup(t)
+  const question = { ...focus, title: 'Example', mode: 'practice' }
+  const issue = await write('issue_activity', {
+    ...question,
+    prompt: 'Ask for coffee.',
+    solution: 'Queria um café.',
+  })
+  const submit = await write('submit_attempt', {
+    id: issue.id,
+    version: 1,
+    answer: 'Um café, por favor.',
+    help: 'independent',
+  })
+  assert.equal(submit.keyMatch, undefined)
+  assert.equal((await web()).work[0].status, 'review')
+  assert.notEqual((await web()).plan.suggestions[0].kind, 'repair')
+  const number = await write('issue_activity', { ...question, prompt: 'How many?', solution: '12' })
+  assert.equal((await write('submit_attempt', { id: number.id, version: 1, answer: '13' })).keyMatch, false)
+})
+
 for (const withLesson of [false, true])
   test('course outside the bank across two clients, explicit lesson = ' + withLesson, async (t) => {
     const { a, b, web, write, api, advance, focus } = await setup(t)

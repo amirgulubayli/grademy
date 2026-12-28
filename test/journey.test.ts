@@ -543,6 +543,89 @@ function connectedTutor(t: TestContext) {
   }
 }
 
+test('MCP clients and dashboard share the lesson focus, approved goals, draft and guided revision', async (t) => {
+  const web = browser()
+  await web.create()
+  t.after(() => web.remove().then(() => {}))
+  const connect = connectedTutor(t)
+  const first = await connect(web, 'Learner chat'),
+    second = await connect(web, 'Tutor chat'),
+    reader = await connect(web, 'Private practice', false)
+  const course = {
+    operationId: op(),
+    name: 'Español',
+    goal: 'Handle a café order in Spanish. Use English when I ask for help.',
+    topics: ['Baking terms', 'Order in a café', 'Read a menu'],
+    approach: 'language',
+    coreTopics: ['Order in a café'],
+  }
+  const { id: subjectId } = await first<{ id: string }>('save_course', course)
+  const scope = { subjectId, topic: course.topics[1] }
+  const context = await second<{ next: Recommendation; opening: { instruction: string } }>(
+    'get_study_context',
+    { subjectId, start: 'go' },
+  )
+  const { next } = context
+  assert.equal(next.topic, scope.topic)
+  assert.equal(next.practice?.languageFocus, 'interaction')
+  assert.equal(context.opening.instruction, next.teaching?.first)
+  assert.equal(next.decisionId, (await web.study()).plan.suggestions[0].decisionId)
+  const check = await reader('get_lesson_plan', scope)
+  assert.equal(check.canSave, false)
+  assert.equal(check.first, next.teaching?.first)
+  const item = {
+    ...scope,
+    operationId: op(),
+    mode: 'practice',
+    title: 'Two drinks',
+    prompt: 'Place your order.',
+    languageFocus: 'interaction',
+    criteria: ['Clear request', 'Plural agreement'],
+  }
+  await reader('issue_activity', item, true)
+  const q = await first<{ id: string }>('issue_activity', item)
+  await first('request_hint', { id: q.id, version: 1, operationId: op(), draft: 'Quiero dos café.' })
+  const state = await second<{ pending: Work }>('get_study_context', scope)
+  assert.equal(state.pending.answer, 'Quiero dos café.')
+  assert.equal(state.pending.help, 'assisted')
+  assert.equal(state.pending.details?.languageFocus, 'interaction')
+  const submission = await second('submit_attempt', {
+    id: q.id,
+    version: 2,
+    operationId: op(),
+    answer: 'Quiero dos cafés.',
+    help: 'independent',
+  })
+  assert.match(JSON.stringify(submission.review), /quantities agree/)
+  assert.equal(submission.verified, false)
+  const assessment = {
+    id: q.id,
+    version: 3,
+    feedback: 'Check the plural.',
+    correct: true,
+    evaluation: [
+      { criterion: 'Clear request', result: 'met', evidence: 'Quiero' },
+      { criterion: 'Plural agreement', result: 'unclear', evidence: 'dos cafés' },
+    ],
+  }
+  await second('propose_assessment', { ...assessment, operationId: op() }, true)
+  await second('propose_assessment', {
+    ...assessment,
+    operationId: op(),
+    feedback: 'The number and noun agree.',
+    evaluation: [assessment.evaluation[0], { ...assessment.evaluation[1], result: 'met' }],
+  })
+  const data = await web.study()
+  assert.equal(data.work[0].firstAnswer, 'Quiero dos café.')
+  assert.equal(data.work[0].help, 'assisted')
+  assert.equal(data.work[0].marker, 'model')
+  assert.equal(data.plan.objectives.find((o) => o.topic === scope.topic)?.stage, 'practise')
+  const resumed = await first<{ next: Recommendation }>('get_study_context', scope)
+  assert.equal(resumed.next.workId, q.id)
+  assert.equal(resumed.next.practice?.languageFocus, 'interaction')
+  assert.match(resumed.next.reason, /help/i)
+})
+
 test('a real MCP transport carries a reviewed source, draft, week and scoped feedback across two connections', async (t) => {
   const web = browser(),
     stranger = browser()

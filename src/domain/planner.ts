@@ -14,6 +14,7 @@ import { comparison, learningState, lessonOutcomes, taskTopic } from './learning
 import { currentReflection, distinctMisses, teach, methodLabels } from './teaching'
 import type { Mode, Plan, PlanInput, Recommendation, Subject, Work } from './types'
 import { practicePrompt } from './prompts'
+import { adaptTeaching, awaitingLanguageFeedback, practiceFocus } from './coaching'
 
 const dayMs = 86400000
 const iso = (day: number) => new Date(day * dayMs).toISOString().slice(0, 10)
@@ -104,6 +105,13 @@ export function plan(input: PlanInput): Plan {
         return { ...w, topic: labels.get(key)! }
       })
     const passes = input.prerequisiteEvidence ?? prerequisitePasses(subject, records)
+    // Consider useful foundations when choosing an entry point. Never assign
+    // them exam marks or use popularity to certify independent performance.
+    const unlocked = new Map<string, number>()
+    for (const row of subject.outline ?? []) {
+      if (row.retired || passes[objectiveId(subjectId, '', row.id)]) continue
+      for (const id of row.requires) unlocked.set(id, (unlocked.get(id) ?? 0) + 1)
+    }
     const placed = placementPriority(input, subjectId)
     const tasks = input.commitments
       .filter((c) => c.subjectId === subjectId && !c.done && validDate(c.date))
@@ -317,6 +325,14 @@ export function plan(input: PlanInput): Plan {
           ...(date && { due: date }),
         }
         const teaching = teach(base, history, now, prefs, outcomes, repeated)
+        const opens = node ? (unlocked.get(node.id) ?? 0) : 0
+        const entry = kind === 'new' && input.adaptive !== false && !prerequisite
+        const boost = entry ? Math.min(8, (node?.core ? 5 : 0) + Math.min(4, opens * 2)) : 0
+        if (boost) {
+          base.reason = opens
+            ? 'This is a building block for ' + (opens === 1 ? 'one more topic.' : opens + ' other topics.')
+            : 'You chose this as a priority for your goal.'
+        }
         if (
           teaching &&
           !placementMove &&
@@ -353,6 +369,13 @@ export function plan(input: PlanInput): Plan {
                   ? 'recall'
                   : 'practice'
         }
+        if (teaching && !placementMove) {
+          const skill = practiceFocus(node?.approach, input.adaptive === false ? [] : history, kind)
+          if (skill) {
+            base.practice = skill
+            adaptTeaching(teaching, skill, base)
+          }
+        }
         if (placementMove && teaching) {
           teaching.first = placementMove.first
           teaching.reason = placementMove.reason
@@ -376,6 +399,8 @@ export function plan(input: PlanInput): Plan {
           teaching?.method,
           base.purpose,
           placementMove?.kind,
+          ...(item.practice ? [item.practice.approach, item.practice.languageFocus] : []),
+          ...(item.practice?.feedbackPending ? ['feedback'] : []),
         ])
         const requestedHelp = report && report.signal !== 'clearer' && report.signal !== 'stretch'
         options.push({
@@ -385,7 +410,8 @@ export function plan(input: PlanInput): Plan {
             (pin ? 200 : 0) +
             (placementMove ? 0 : importance) +
             (input.adaptive !== false ? Math.min(10, (node?.weight ?? 0) / 10) : 0) +
-            neglect,
+            neglect +
+            boost,
           age: assignment ? -days : Number.isFinite(overdue) ? overdue : -Infinity,
         })
       }
@@ -444,7 +470,21 @@ export function plan(input: PlanInput): Plan {
         )
       if (pending || (!focus && (dismissed || deferred))) continue
       const criterion = recent?.details?.evaluation?.find((c) => c.result === 'revise')
-      if (criterion && recent && !recent.correction && overdue < 0 && input.adaptive !== false) {
+      if (
+        input.adaptive !== false &&
+        recent &&
+        recent === history.at(-1) &&
+        awaitingLanguageFeedback(recent, node?.approach)
+      ) {
+        add(
+          'practice',
+          'Review your reply · ' + topic,
+          'Your last reply is waiting for feedback.',
+          'practice',
+          55,
+          recent,
+        )
+      } else if (criterion && recent && !recent.correction && overdue < 0 && input.adaptive !== false) {
         add(
           'repair',
           'Revise one part of “' + topic + '”',

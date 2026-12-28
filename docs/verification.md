@@ -2,6 +2,27 @@
 
 These are checks on a software release and a small number of teaching interactions. They use fictional learners, courses and assignments. They do not measure learning gains.
 
+## 0.7.0 practice and feedback
+
+The [practice guide](practice.md) gives an example you can try. The following checks used fictional work.
+
+| Check | What we observed |
+| --- | --- |
+| MCP and Progress | [Two tutors and a read-only client](../test/journey.test.ts) agreed on the selected objective, recovered a draft and kept the original hint after a revision. The dashboard showed the same decision. |
+| Starting point | [Course tests](../test/coaching.test.ts) check priority topics, prerequisites, deadlines, overrides and changing direction. An approved priority can affect where to start. It cannot add marks. |
+| Feedback | [Language cases](../test/universal.test.ts) cover alternative phrasing, unfinished feedback, skipping to a requested activity, a retry after a lost receipt, backup preview and a later check without hints. |
+
+We also used the Gemini API with Grademy's MCP instructions and a small selection of read-only tools. The bridge called a local MCP server with synthetic data. In a first exercise the model had to request a lesson plan. Gemini 2.5 Flash Lite started exchanges in Portuguese, Japanese, Turkish and Spanish without supplying the learner's reply. In separate feedback trials it sometimes missed a Spanish plural error. With Gemini 3.1 Flash Lite, the same review guidance elicited a request for self-correction, acceptance of an alternative and a refusal to grade pronunciation from text. We also checked a debugging task, a historical source, a travel calculation and a prediction about shadows.
+
+In a second exercise the model was free to call tools or answer directly. We offered `get_study_context`, `get_lesson_plan` and `get_work`. Gemini 3.1 Flash Lite retrieved the saved goal before the first question. In a fresh conversation after a submission it retrieved the answer and asked about the plural before giving a correction. These are individual observations from a test client. The tools and instructions available in a native app may differ. No live provider is called in CI.
+
+### Try it across two chats
+
+1. Connect a test account. Approve a Spanish goal of ordering two coffees in Madrid with help in English. Choose conversation practice.
+2. Ask to begin. Check that the tutor gives you the first turn. Submit *Quiero dos café, por favor* as an open reply. Save it and leave before the feedback is recorded.
+3. In a new connected chat say *I have five minutes. Pick up where we left off in Grademy. Go.* Check that the saved reply is reviewed. A useful response identifies what was clear and invites one repair.
+4. Try another natural wording such as *¿Me pone dos cafés, por favor?* Check that it is considered on its merits. Make sure the first effort and any help remain visible in History. Ask for a fresh exchange later without the original cue.
+
 ## 0.6.2 first visit and teaching examples
 
 [Public browser checks](../test/public.e2e.mjs) exercise the route from Get Started to a copyable prompt, including when the optional account check fails. They cover independent and hinted recall, changing teaching technique, resetting the prompt, downloading a guide and selecting all six NotebookLM outputs. [Prompt tests](../test/setup.test.ts) check the allowed lesson choices, chat-only fallback and exclusion of private URL values. [Sign-in tests](../test/google.e2e.mjs) exercise Google first and the alternative sign-in screen with a simulated provider.

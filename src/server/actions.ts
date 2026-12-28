@@ -9,11 +9,11 @@ import { classCheckInChanged } from '../domain/checkins'
 import { ensure, id, ApiError, type Context } from './http'
 import { digest } from './identity'
 import { getSubject, getWork } from './records'
-import { matchesKey, normalise } from './marking'
+import { matchesKey, normalise, quantityKey } from './marking'
 import { topicKey, itemKey, familyKey } from '../domain/evidence'
 import { studySchemas, type StudyAction } from './contracts'
 import { makePractice } from './practice'
-import type { Work, Reflection } from '../domain/types'
+import type { Work, WorkDetails, Reflection } from '../domain/types'
 import { canReflect } from '../domain/teaching'
 import type { z } from 'zod'
 
@@ -29,6 +29,7 @@ type Receipt = {
   independent?: boolean
   verified?: boolean
   keyMatch?: boolean
+  languageReview?: Pick<WorkDetails, 'languageFocus' | 'criteria'>
   placementVersion?: number
 }
 type Change = {
@@ -143,6 +144,11 @@ async function prepareChange(
     const p = studySchemas.save_course.parse(body)
     ensure(Boolean(p.id) === Boolean(p.version), 400, 'To edit a subject, include its current version.')
     if (p.id) {
+      ensure(
+        !p.approach && !p.coreTopics,
+        400,
+        'Preview changes to existing objectives with preview_course_update.',
+      )
       const current = await getSubject(ctx, p.id)
       ensure(
         actor.client === 'web' || (p.archived === undefined && !current.archived),
@@ -180,6 +186,19 @@ async function prepareChange(
       )
     }
     ensure(p.name, 400, 'Include a name for the new subject.')
+    const priority = new Set(p.coreTopics?.map(topicKey))
+    const outline = (p.topics ?? []).map((name) => ({
+      ...newObjective(name),
+      ...(p.approach && { approach: p.approach }),
+      ...(priority.has(topicKey(name)) && { core: true }),
+    }))
+    ensure(!p.approach || outline.length, 400, 'Include a topic to practise with this approach.')
+    ensure(
+      outline.filter((row) => row.core).length === priority.size,
+      400,
+      'Choose priority topics from the agreed outline.',
+    )
+    validateCourse(outline, [])
     const count = Number(
       await db.prepare('SELECT COUNT(*) FROM subjects WHERE owner=?').bind(owner).first<number>('COUNT(*)'),
     )
@@ -197,7 +216,7 @@ async function prepareChange(
           p.goal ?? '',
           p.source ?? '',
           JSON.stringify(p.topics ?? []),
-          JSON.stringify((p.topics ?? []).map(newObjective)),
+          JSON.stringify(outline),
           p.colour ?? count % 7,
           p.deadline ?? '',
           now,
@@ -435,6 +454,15 @@ async function prepareChange(
         'Review each named criterion exactly once.',
       )
       details.evaluation = results
+      if ((details.languageFocus || details.languageReview) && actor.client === 'mcp')
+        ensure(
+          p.correct === null ||
+            (p.correct
+              ? results.every((r) => r.result === 'met')
+              : results.some((r) => r.result === 'revise')),
+          400,
+          'Make the provisional feedback agree with the criteria. Use null when unsure.',
+        )
     }
     // A review changes the judgement. Keep the time of the learner's answer
     // so a later review cannot move a reported period into a new session.
@@ -527,7 +555,9 @@ async function prepareChange(
     const draft = input.draft ?? old.answer
     const hint =
       old.hint ||
-      'Identify the quantity or claim being asked for. Which one principle connects it to what you already know?'
+      (details.languageFocus || details.languageReview
+        ? 'Who are you talking to, and what do you want them to understand? Start with the simplest phrase you know.'
+        : 'What do you need to work out or show? Start with one thing you know.')
     return build(
       db
         .prepare(
@@ -559,15 +589,26 @@ async function prepareChange(
       400,
       'Choose one of the supplied options.',
     )
-  const correct = old.answer_key ? matchesKey(p.answer, old.answer_key, !!old.choices) : null
+  const match = old.answer_key ? matchesKey(p.answer, old.answer_key, !!old.choices) : null
+  // Older clients may send a single model phrase for an open question.
+  // Different wording cannot diagnose an error. Route it to review instead.
+  const alternative =
+    match === false &&
+    !old.choices &&
+    old.key_origin === 'assistant' &&
+    !!old.answer_key &&
+    !quantityKey(old.answer_key)
+  const correct = alternative ? null : match
   const help = old.help === 'assisted' ? 'assisted' : p.help
   const status = correct === null ? 'review' : 'completed'
   const verified = correct !== null && (old.key_origin === 'built-in' || old.key_origin === 'computed')
   const feedback =
     correct === null
-      ? old.answer_key
-        ? 'Please check the method and units. This answer needs a review.'
-        : 'Waiting for feedback.'
+      ? alternative
+        ? 'The wording differs from the example. Check the meaning before marking this answer.'
+        : old.answer_key
+          ? 'Please check the method and units. This answer needs a review.'
+          : 'Waiting for feedback.'
       : !correct && details.confidence === 'sure'
         ? 'Tell me which step led to this answer. We can compare it with a different example.'
         : [
@@ -606,6 +647,9 @@ async function prepareChange(
     {
       correct: verified ? correct : null,
       keyMatch: correct ?? undefined,
+      ...(status === 'review' && actor.client === 'mcp' && (details.languageFocus || details.languageReview)
+        ? { languageReview: { languageFocus: details.languageFocus, criteria: details.criteria } }
+        : {}),
       feedback,
       status,
       keyOrigin: old.key_origin,
@@ -679,6 +723,7 @@ async function newWork(
     topic?: string
     sourceId?: string
     task?: import('../domain/tutor').Task
+    languageFocus?: import('../domain/types').LanguageFocus
   }
   const ref = link.sourceId ? subject.materials?.find((r) => r.id === link.sourceId) : undefined
   ensure(!link.sourceId || ref, 400, 'Choose an approved source version in this subject.')
@@ -718,6 +763,7 @@ async function newWork(
       objectiveRef: objective?.id,
       sourceId: ref?.id,
       task: link.task,
+      languageFocus: link.languageFocus,
       parentId: link.parentId,
       criterion: action === 'issue_activity' || action === 'record_study' ? link.criterion : undefined,
       confidence: link.confidence,
@@ -778,6 +824,27 @@ async function newWork(
       source: 'grademy original practice',
     })
   } else p = studySchemas.issue_activity.parse(body)
+  const openLanguage =
+    action === 'issue_activity' && (objective?.approach === 'language' || !!p.languageFocus) && !p.choices
+  if (openLanguage) {
+    ensure(
+      !p.solution,
+      400,
+      'A natural reply can have several valid phrasings. Omit solution and use criteria for an open language task.',
+    )
+    p.criteria ??=
+      p.languageFocus === 'comprehension'
+        ? ['Identifies the intended message', 'Uses a relevant detail from the message']
+        : p.languageFocus === 'form'
+          ? ['Recognises the intended meaning', 'Uses or explains the target pattern in context']
+          : ['Conveys the intended meaning', 'Uses language appropriate to the situation']
+    p.hint ||=
+      p.languageFocus === 'comprehension'
+        ? 'Which word or phrase tells you what the speaker needs?'
+        : p.languageFocus === 'form'
+          ? 'Compare the two phrases. Which small change affects the meaning or tone?'
+          : 'Think about your listener. What short phrase would get the main idea across?'
+  }
   ensure(
     !p.criteria || (!p.solution && new Set(p.criteria.map(normalise)).size === p.criteria.length),
     400,
@@ -793,7 +860,15 @@ async function newWork(
   }
   return {
     ...base,
-    details: { ...base.details, calculation, steps: p.steps, criteria: p.criteria },
+    // Apply the same review rules when a client omitted the focus. Do not
+    // invent evidence that the learner practised a particular skill.
+    details: {
+      ...base.details,
+      ...(openLanguage && !p.languageFocus ? { languageReview: true as const } : {}),
+      calculation,
+      steps: p.steps,
+      criteria: p.criteria,
+    },
     topic: objective?.label ?? p.topic,
     title: p.title,
     kind: p.visual ? 'graph' : 'check',

@@ -29,6 +29,10 @@ When connected, use `get_placement` for the starting point, `get_timetable` for 
 
 ## Teach
 
+- Start from what the learner wants to do. Pick one skill they can use often, one prerequisite that unlocks the next task or a gap that matters for an approaching deadline. Explain the choice briefly. Keep the rest of the syllabus available. Never promise a fixed 80/20 result or invent exam weights.
+- For a new goal use `get_lesson_plan` with a short objective and the appropriate approach. Follow the learner’s immediate request. For saved work honour the selected draft, `next.practice`, previous help and the current course. Save only agreed goals, priority topics and work.
+- For a language, begin a real exchange in the requested variety. Let the learner speak first. Check the meaning, the listener and one feature of their actual words. Accept idiomatic alternatives. Use one repair cue and wait before giving a model. Never grade pronunciation from text. See [language practice](references/teaching.md#learning-a-language) for a worked sequence.
+
 - If the learner needs a menu, use short action labels and minutes. Keep the diagnostic, answer, hints and worked example out of those choices. Wait. On “Go”, ask one question. On a direct request, skip the menu.
 - On a partly correct or wrong attempt, ask one short question about the first missing step. Stop for their revision. If they specifically ask for the full explanation, give it before offering a fresh check.
 - Check any worked numbers before sharing them, including hypothetical counterexamples. Use `check_worked_example` when it fits. Use `issue_calculation` to create a new arithmetic exercise for the learner. Check the claim behind a number separately.

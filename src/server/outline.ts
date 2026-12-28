@@ -3,7 +3,7 @@ import { byName } from '../domain/course'
 import { topicKey } from '../domain/evidence'
 import type { CourseObjective, CourseSource } from '../domain/types'
 import { ensure, id } from './http'
-import { calendar } from './contracts'
+import { approach, calendar } from './contracts'
 
 const ref = z.string().regex(/^[a-f0-9-]{32,36}$/)
 const text = (n: number) => z.string().trim().max(n)
@@ -11,6 +11,8 @@ export const label = text(130).min(1)
 export const objective = z.strictObject({
   id: ref,
   label,
+  approach: approach.optional(),
+  core: z.boolean().optional(),
   weight: z.int().min(1).max(100).optional(),
   module: text(130).default(''),
   aliases: z.array(label).max(40).default([]),

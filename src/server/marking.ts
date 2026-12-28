@@ -14,6 +14,7 @@ function quantity(text: string) {
   return { a, b, unit: suffix }
 }
 export const normalise = (s: string) => s.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en')
+export const quantityKey = (s: string) => !!quantity(s)
 export function matchesKey(answer: string, key: string, choice = false): boolean | null {
   if (choice) return answer === key
   const target = quantity(key)

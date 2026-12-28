@@ -105,6 +105,7 @@ test('A single short prompt hands personalisation to the authorised connection',
     assert.ok(prompt.length < 800)
     assert.match(prompt, /Ask before saving and wait for a receipt/)
     assert.match(prompt, /Respect canSave/)
+    assert.match(prompt, /get_lesson_plan/)
     assert.match(prompt, /If you can’t connect, continue in chat/)
     assert.match(prompt, /ask what I’m studying/)
     assert.doesNotMatch(prompt, /private-code|private-invite|access_token|#invite/)

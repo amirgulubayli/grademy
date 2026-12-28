@@ -29,6 +29,8 @@ Grademy is a free, open-source tutoring system for the AI chat you already use. 
 
 If your AI can’t connect, choose **Setup help → Use without connecting** and ask for a recap to save in **History**. Never paste a sign-in key into a chat.
 
+Try a real goal, such as “I have five minutes to practise ordering breakfast in Spanish. Let me speak first.” Your tutor can pick a useful skill, give one correction and return to it in a different situation. [See a language lesson and examples from other subjects](docs/practice.md).
+
 <details>
 <summary><strong>Already using an MCP client?</strong> Copy the server address</summary>
 

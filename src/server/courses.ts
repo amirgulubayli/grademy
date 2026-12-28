@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { activeTopics, byName, canonicalTopic } from '../domain/course'
 import { topicKey } from '../domain/evidence'
 import type { Commitment, CourseSource, Subject } from '../domain/types'
-import { commitment, course, operationId, subjectId } from './contracts'
+import { approach, commitment, course, operationId, subjectId } from './contracts'
+import { approachLabels } from '../domain/coaching'
 import { ensure, id, type Context } from './http'
 import { digest, version } from './identity'
 import { getSubject } from './records'
@@ -23,6 +24,14 @@ const patch = z.strictObject({
     .optional()
     .describe('Required to rename an existing objective. Omit for a new topic.'),
   label,
+  approach: approach
+    .nullable()
+    .optional()
+    .describe('How to practise this objective. Use null to return to general tutoring.'),
+  core: z
+    .boolean()
+    .optional()
+    .describe('A learner-approved priority for this goal, independent of exam weights.'),
   weight: z
     .int()
     .min(1)
@@ -65,8 +74,10 @@ type Difference = {
 }
 export function compactCourse(subject: Subject) {
   const { outline, materials, topics, ...rest } = subject
+  const priority = outline?.filter((o) => o.core && !o.retired).map((o) => o.label)
   return {
     ...rest,
+    ...(priority?.length && { coreTopics: priority.slice(0, 8) }),
     topics: topics.slice(0, 80),
     objectiveCount: topics.length,
     sourceCount: materials?.length ?? 0,
@@ -171,6 +182,10 @@ async function prepare(ctx: Context, p: Proposal) {
     }
     current.label = input.label
     current.module = input.module ?? current.module
+    if (input.approach === null) delete current.approach
+    else if (input.approach !== undefined) current.approach = input.approach
+    if (input.core === false) delete current.core
+    else if (input.core === true) current.core = true
     if (input.weight === null) delete current.weight
     else if (input.weight !== undefined) current.weight = input.weight
     delete current.retired
@@ -185,6 +200,8 @@ async function prepare(ctx: Context, p: Proposal) {
     [
       row.module,
       row.label,
+      row.approach ? approachLabels[row.approach] : '',
+      row.core ? 'Priority topic' : '',
       row.weight ? row.weight + '% of assessment' : '',
       ...(row.requires.length
         ? ['After ' + row.requires.map((k) => outline.find((o) => o.id === k)?.label).join(', ')]

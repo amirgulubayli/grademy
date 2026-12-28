@@ -7,6 +7,7 @@ import { evidenceLabel, isAssessment, verified } from '../domain/evidence'
 import { retryPrompt } from '../domain/prompts'
 import { MODES, SIGNALS, type Work } from '../domain/types'
 import { canReflect, methodLabels, signalLabels } from '../domain/teaching'
+import { focusLabels } from '../domain/coaching'
 import { plan } from '../domain/planner'
 import { api } from './api'
 import { useStudy, save } from './study'
@@ -737,6 +738,7 @@ export function WorkDialog({ id }: { id: string }) {
                 ? evidenceLabel(w)
                 : 'Saved ' + nice[w.kind].toLowerCase()}
               {w.teachingMethod ? ' · ' + methodLabels[w.teachingMethod] : ''}
+              {w.details?.languageFocus ? ' · ' + focusLabels[w.details.languageFocus] : ''}
               {w.help === 'assisted' ? ' · Help used' : ''}
               {w.minutes ? ' · ' + minutes(w.minutes) + ' ' + w.timeKind : ''}
             </small>

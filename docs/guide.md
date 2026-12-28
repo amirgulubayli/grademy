@@ -4,6 +4,8 @@
 
 ## A first session
 
+Start with one thing you want to do. [See a five-minute language lesson and other examples](practice.md). For an existing course you can change a topic’s practice approach in **Subjects → Update course → How to practise**.
+
 1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Paste it into the chat where you want to study. If you [try a lesson](https://grademy.io/#try) first, **Try on my topic** brings the teaching method into your prompt without copying your example answers.
 2. Follow the connection request in your chat. If you need a server address, open **Setup help**. Keep sign-in keys out of chat.
 3. Sign in to Grademy and review the permissions before approving. You can choose Google or open **Other sign-in options** for a passkey or private sign-in key. New users confirm their name, role and agreement to the terms. If you create a sign-in key, store it in a password manager while it’s visible.

@@ -100,7 +100,7 @@ async function route(req: Request, env: Runtime) {
       )
       .first<number>('n')
     return json(
-      { service: 'grademy', version: '0.6.3', ready: ok === 27, oauth: !!oauth },
+      { service: 'grademy', version: '0.7.0', ready: ok === 27, oauth: !!oauth },
       ok === 27 ? 200 : 503,
     )
   }

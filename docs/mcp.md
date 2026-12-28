@@ -95,6 +95,12 @@ The private `studySummary` covers the last seven local days, active days in the 
 
 ## Adaptive teaching
 
+For a new skill, pass a short `objective` to `get_lesson_plan` with the most useful `approach`. Choose `language`, `quantitative`, `argument`, `practical`, `concept` or omit it. Reuse a saved objective with `subjectId` and `topic`. A `task` requests a particular activity. An approach guides how to teach it. A running paper takes precedence. [Worked examples](practice.md)
+
+On creation, `save_course` accepts an optional `approach` for the starting topics and a list of `coreTopics` from those labels. Show the goal and priorities before saving. For individual edits use `preview_course_update` with an objective’s `approach` and `core`, show the differences and call `apply_course_update` only after approval. Clear with `null` and `false` respectively. Neither field changes the official assessment weights. Read the approved values with `read_course_section`.
+
+For language practice, use `next.practice.languageFocus` or request one focus on the lesson plan. Record the actual focus on an agreed activity or lesson. Use `interaction`, `comprehension`, `form` or `fluency`. Open language activities take criteria and no answer key. After submission, use the returned review guidance with the original answer. Record an assessment only with approval. A mismatch with a model’s free-text example goes to review. Choose `get_lesson_plan` with `feedbackOnly: true` and a focus for private feedback without sending the answer or saving work.
+
 `get_study_context` and `get_next_action` return a short teaching decision on each new, mapped recommendation. Use `next.teaching.first` for one turn, wait and choose `ifStuck` or `ifReady` based on the answer. Save only the actual method used. `later` describes the follow-up. A draft resumes in place. If `activeTimer` is present, return the paper link and wait for submission. A client that supports MCP resources can also read `grademy://guides/teaching` for the [full teaching examples](../skills/grademy/references/teaching.md).
 
 Ask permission before saving a report. For example, after a learner says “I lose track when we jump from line two to line three”, the signal is `pace`. If they agree to remember the step, include it in up to 160 characters. Reports replace both fields together. The server sets the time and whether the learner or an assistant saved it. An assistant can clear an assistant-entered report with `signal: null` and no step. Only History can change a learner-entered report.

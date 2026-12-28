@@ -163,6 +163,7 @@ export function includeAgenda(
       overdue: expired,
       objectiveId: objectiveId(id, topic, node?.id),
       stage: target?.stage,
+      practice: checkStep ? target?.practice : undefined,
       eligibleAt: active ? block.startAt : undefined,
       expiresAt: expired
         ? undefined

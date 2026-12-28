@@ -30,6 +30,9 @@ test('a new course, reviewed edits, a pinned week and a portable graph work by k
     await dialog.getByLabel('Objective to update').selectOption({ label: 'Fair comparisons' })
     await dialog.getByLabel('Objective name').fill('Evaluate two designs')
     await dialog.getByLabel('Module').fill('Experiment design')
+    await dialog.getByText('How to practise', { exact: true }).click()
+    await dialog.getByLabel('Skill to practise').selectOption('argument')
+    await dialog.getByLabel('Prioritise this topic').check()
     await dialog.getByText('Source or revised edition').click()
     await dialog.getByLabel('Source title').fill('Workshop notes')
     await dialog.getByLabel('Page, section or timestamp').fill('Slide 6')
@@ -40,10 +43,12 @@ test('a new course, reviewed edits, a pinned week and a portable graph work by k
     await dialog.getByLabel('Minutes left').fill('40')
     await button('Preview changes').click()
     await expect(dialog).toContainText('Evaluate two designs')
+    await expect(dialog).toContainText('Evidence and argument · Priority topic')
     await expect(dialog).toContainText('Workshop notes')
     await screenshot('course-preview')
     assert.equal((await api('/api/workspace')).subjects[0].version, 1)
     await button('Edit selection').click()
+    await expect(dialog.getByLabel('Skill to practise')).toHaveValue('argument')
     await expect(dialog.getByLabel('Selected passage')).toHaveValue(
       'The groups had different starting points.',
     )
@@ -51,6 +56,18 @@ test('a new course, reviewed edits, a pinned week and a portable graph work by k
     await button('Save approved changes').click()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByText(/Previously Fair comparisons/)).toBeVisible()
+    await expect(page.getByText(/Previously Fair comparisons/)).toContainText(
+      'Evidence and argument · Priority topic',
+    )
+    const stage = page.locator('.course-topics .end').first()
+    await expect(stage).toHaveText('Starting point')
+    const fragments = await stage.evaluate((el) => {
+      const range = document.createRange()
+      range.setStart(el.firstChild, 0)
+      range.setEnd(el.firstChild, 'Starting'.length)
+      return range.getClientRects().length
+    })
+    assert.equal(fragments, 1, 'The topic stage must wrap at word boundaries')
     await page.getByText(/Sources and editions/).click()
     await page.getByText(/Workshop notes · v1/).click()
     await expect(page.getByText('The groups had different starting points.')).toBeVisible()

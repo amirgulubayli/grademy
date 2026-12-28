@@ -1,6 +1,13 @@
 /** Times are Unix milliseconds. Calendar deadlines are ISO days in the learner's zone. */
 export const MODES = ['explain', 'visual', 'practice', 'recall', 'exam', 'teach-back', 'research'] as const
 export type Mode = (typeof MODES)[number]
+// A course can mix skills. Keep these on the objective, independent of
+// presentation preferences and the assessment's actual mark distribution.
+export const APPROACHES = ['language', 'quantitative', 'argument', 'practical', 'concept'] as const
+export type Approach = (typeof APPROACHES)[number]
+export const LANGUAGE_FOCUS = ['interaction', 'comprehension', 'form', 'fluency'] as const
+export type LanguageFocus = (typeof LANGUAGE_FOCUS)[number]
+export type PracticeFocus = { approach: Approach; languageFocus?: LanguageFocus; feedbackPending?: true }
 // A format is where the work happens. A teaching method describes what the
 // learner actually did in a lesson. A suggestion never fills in this field.
 export const METHODS = [
@@ -54,6 +61,8 @@ export type CourseObjective = {
   id: string
   label: string
   module: string
+  approach?: Approach
+  core?: boolean
   weight?: number
   aliases: string[]
   requires: string[]
@@ -85,6 +94,8 @@ export type CriterionResult = {
   next?: string
 }
 export type WorkDetails = {
+  languageFocus?: LanguageFocus
+  languageReview?: true
   confidence?: 'sure' | 'guess' | 'unsure'
   response?: 'skip' | 'not-covered' | 'inaccessible' | 'disputed'
   criterion?: string
@@ -197,6 +208,7 @@ export type PlanInput = {
   topic?: string
 }
 export type Recommendation = {
+  practice?: PracticeFocus
   decisionId?: string
   prerequisite?: { id: string; label: string }
   assessmentId?: string

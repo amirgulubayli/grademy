@@ -1,6 +1,6 @@
 import { taskNames } from '../domain/tutor'
 import { z } from 'zod'
-import { MODES, METHODS, SIGNALS } from '../domain/types'
+import { APPROACHES, LANGUAGE_FOCUS, MODES, METHODS, SIGNALS } from '../domain/types'
 import { topicKey } from '../domain/evidence'
 import { string, version } from './identity'
 
@@ -9,6 +9,14 @@ export const operationId = z
   .regex(/^[A-Za-z0-9_.:-]{8,128}$/)
   .describe('Unique per change. Reuse exactly for a network retry only.')
 export const subjectId = z.string().uuid()
+export const approach = z
+  .enum(APPROACHES)
+  .describe(
+    'Infer the skill from the goal. Language use, calculations, evidence and argument, practical performance or conceptual understanding. Omit if unclear.',
+  )
+export const languageFocus = z
+  .enum(LANGUAGE_FOCUS)
+  .describe('Only for language learning. The actual practice in this item, not a level or result.')
 export const calendar = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -184,6 +192,7 @@ export const steps = z.array(string(260)).min(1).max(6)
 export const activity = z
   .object({
     ...base,
+    languageFocus: languageFocus.optional(),
     prompt: string(5000),
     steps: steps.optional(),
     criteria: criteria.optional(),
@@ -199,6 +208,7 @@ export const activity = z
 export const record = z
   .object({
     ...base,
+    languageFocus: languageFocus.optional(),
     confidence: placementDetails.confidence,
     kind: z.enum(['note', 'resource', 'lesson', 'check', 'graph']),
     teachingMethod: z
@@ -253,7 +263,18 @@ export const filter = z
   .strict()
 export const workRef = z.object({ id: itemRef }).strict()
 export const studySchemas = {
-  save_course: course.partial({ name: true }),
+  save_course: course.partial({ name: true }).extend({
+    approach: approach
+      .optional()
+      .describe(
+        'For a new course only. Apply this approach to its starting topics. Use preview_course_update for individual changes.',
+      ),
+    coreTopics: topics
+      .optional()
+      .describe(
+        'New course only. A few confirmed topics that are especially useful for the goal. Use exact topic labels, never invented exam weights.',
+      ),
+  }),
   save_commitment: commitment.partial({ title: true, date: true }).extend({
     classCheckIn: z
       .strictObject({ id: string(100), revision: z.int().min(0) })

@@ -8,6 +8,7 @@ import { api } from './api'
 import { Modal, Entry, ErrorLine, useTask } from './ui'
 import { stageLabel } from '../domain/learning'
 import { plan } from '../domain/planner'
+import { approachLabels } from '../domain/coaching'
 
 type Preview = {
   preview: string
@@ -42,6 +43,8 @@ function EditOutline({ subject, close }: { subject: Subject; close: () => void }
               id: objectiveId || undefined,
               label: name,
               module: value('module'),
+              approach: value('approach') || null,
+              core: f.has('core'),
               weight: value('weight') ? Number(value('weight')) : null,
               prerequisites: f.getAll('requires'),
             },
@@ -144,6 +147,26 @@ function EditOutline({ subject, close }: { subject: Subject; close: () => void }
               placeholder="Only if the course specifies one"
             />
           </label>
+          <details className="breakdown">
+            <summary>How to practise</summary>
+            <div className="stack">
+              <label>
+                Skill to practise
+                <select name="approach" defaultValue={current?.approach ?? ''}>
+                  <option value="">Let my tutor decide</option>
+                  {Object.entries(approachLabels).map(([key, name]) => (
+                    <option key={key} value={key}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="tick">
+                <input name="core" type="checkbox" defaultChecked={current?.core} />
+                Prioritise this topic when starting the course
+              </label>
+            </div>
+          </details>
           {nodes.some((o) => o.id !== objectiveId) && (
             <details className="breakdown">
               <summary>What comes first?</summary>
@@ -337,6 +360,8 @@ function describe(o: CourseObjective | undefined, subject: Subject) {
   const required = o.requires.map((id) => subject.outline?.find((n) => n.id === id)?.label).filter(Boolean)
   return [
     o.module,
+    o.approach ? approachLabels[o.approach] : '',
+    o.core ? 'Priority topic' : '',
     o.weight ? o.weight + '% of assessment' : '',
     required.length ? 'After ' + required.join(', ') : '',
     o.aliases.length ? 'Previously ' + o.aliases.join(', ') : '',
@@ -377,7 +402,7 @@ export function CourseOutline({ subject: s }: { subject: Subject }) {
         />
       )}
       {topics.length ? (
-        <div className="list">
+        <div className="list course-topics">
           {topics.slice(0, limit).map((t) => (
             <Entry
               key={t}

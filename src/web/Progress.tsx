@@ -4,6 +4,7 @@ import { openLesson, sourceRules } from '../domain/tutor'
 import { useMemo, useState, useEffect, useRef } from 'react'
 import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, ChevronRight, Clock3, Plus } from 'lucide-react'
 import { methodLabels } from '../domain/teaching'
+import { focusLabels } from '../domain/coaching'
 import { stageLabel } from '../domain/learning'
 import { plan } from '../domain/planner'
 import { report } from '../domain/stats'
@@ -307,7 +308,8 @@ export function Progress({
                         <Square index={subject.colour} />
                         {subject.name}
                         {linked && !p.needsTaskTopic && p.topic !== p.title ? ' · ' + p.topic : ''} ·{' '}
-                        {formats[p.mode]} · {p.minutes} min
+                        {p.practice?.languageFocus ? focusLabels[p.practice.languageFocus] : formats[p.mode]}{' '}
+                        · {p.minutes} min
                       </small>
                       <h3>{p.title}</h3>
                       <p>{p.reason}</p>
@@ -424,6 +426,7 @@ export function Practice({ item: p }: { item: Recommendation }) {
   useEffect(() => {
     if (
       p.kind === 'resume' ||
+      p.practice?.approach === 'language' ||
       p.assessmentId ||
       p.needsTaskTopic ||
       data.work.some((w) => w.paperDeadline && w.status === 'open')
@@ -455,7 +458,9 @@ export function Practice({ item: p }: { item: Recommendation }) {
     <Modal title={p.title} close={() => open(null)} wide>
       <div className="stack">
         <small>
-          {subject.name} · {formats[p.mode]} · {p.minutes} min
+          {subject.name} ·{' '}
+          {p.practice?.languageFocus ? focusLabels[p.practice.languageFocus] : formats[p.mode]} · {p.minutes}{' '}
+          min
         </small>
         <p>{p.reason}</p>
         {objective && objective.stage !== 'diagnose' && (
@@ -472,7 +477,7 @@ export function Practice({ item: p }: { item: Recommendation }) {
             </a>
           </p>
         )}
-        {!p.assessmentId && p.teaching && (
+        {!p.assessmentId && p.teaching && !p.practice?.feedbackPending && (
           <details>
             <summary>How we’ll practise · {methodLabels[p.teaching.method]}</summary>
             {p.reason !== p.teaching.reason && <p>{p.teaching.reason}</p>}

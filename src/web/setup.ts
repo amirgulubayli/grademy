@@ -110,6 +110,7 @@ export function setupFor(
     ...connection,
     'Never ask for credentials in chat. Call get_study_context. Only confirm access if it succeeds. Respect canSave. Ask before saving and wait for a receipt.',
     'Use my notes, deadlines, mistakes and due reviews to suggest a next step, or ask what I’m studying.',
+    'Use get_lesson_plan to match practice to my goal.',
     first || 'Ask one question at a time. Check later without hints.',
     'If you can’t connect, continue in chat and offer a recap I can copy.',
     'Project ' + repo,

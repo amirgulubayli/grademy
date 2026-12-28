@@ -2,6 +2,10 @@
 
 [Back to grademy](../README.md) · [User guide](guide.md) · [Report a problem](../SECURITY.md)
 
+## Updating to 0.7.0
+
+This release adds optional fields to the course outline and work details. An installation on 0.6.3 needs no database migration, new model key or scheduled job. Update the app, server and skill together. Export a backup before changing versions and use the current reader for backups that contain practice preferences. An older build may not recognise new fields.
+
 ## Laptop edition
 
 Extract the [laptop ZIP](https://github.com/amirgulubayli/grademy/releases/latest/download/grademy-local.zip), then run `node start.mjs` with Node.js 22.21 or newer. This starts the compiled website and MCP service at `http://127.0.0.1:4173`. Source builds use `npm ci`, `npm run build` and `npm start`. No external model, telemetry collector or Cloudflare login is required.

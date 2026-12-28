@@ -15,6 +15,7 @@ import {
   steps,
   criteria,
   evaluation,
+  languageFocus,
   calculation,
   diagramState,
 } from './contracts'
@@ -82,6 +83,8 @@ const item = record.omit({ operationId: true }).extend({
       sourceId: z.string().max(64).optional(),
       objectiveRef: z.string().max(64).optional(),
       task: z.enum(taskNames).optional(),
+      languageFocus: languageFocus.optional(),
+      languageReview: z.literal(true).optional(),
     })
     .optional(),
   answer: z.string().max(5000),
