@@ -61,14 +61,14 @@ export function StudyStory() {
       <section className="chapter pair reverse" aria-labelledby="teaching-title">
         <div>
           <h2 id="teaching-title">
-            Explanations that start with your answer<span>.</span>
+            A tutor that adapts to you<span>.</span>
           </h2>
           <p>
-            A bike costs £72 after a 20% discount. If you try adding 20% back on, your tutor might sketch the
-            two prices side by side and ask, “Which one represents 100%?”
+            When you get stuck, your tutor looks at what you’ve tried. It can give you a hint, draw a diagram
+            or work through a similar example so you can finish the problem yourself.
           </p>
           <a className="textlink" href="#try">
-            Explore lesson modes <ArrowRight size={15} />
+            Try a sample question <ArrowRight size={15} />
           </a>
         </div>
         <figure>
