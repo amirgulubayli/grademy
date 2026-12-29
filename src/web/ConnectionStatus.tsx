@@ -107,7 +107,10 @@ export function ConnectionStatusLine({
     advice = 'Check your connection again before relying on your tutor to save this lesson.'
   } else if (proof) {
     if (proof.activity === 'Access approved' || proof.activity === 'Key created') {
-      advice = 'To check that your tutor can read your record, ask “Which subjects can you see in Grademy?”'
+      advice =
+        oauth && (host === 'ChatGPT' || host === 'Gemini')
+          ? 'Start a new chat, type @ and select Grademy. Then ask “What should I practise today?”'
+          : 'Ask your tutor “Which subjects can you see in Grademy?”'
     } else if (proof.permission === 'Read only') {
       advice =
         'Your tutor can read your work. To save a new lesson yourself, ask for a recap and paste it into History.'

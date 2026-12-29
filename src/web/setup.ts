@@ -27,6 +27,7 @@ export type SetupChoice = {
   method?: LessonStart
   format: NotebookFormat
   plain: boolean
+  connect?: boolean
 }
 
 // Keep the same starting point through sign-in. Never forward a return URL,
@@ -36,11 +37,13 @@ export function readSetup(search: string, preferred?: string): SetupChoice {
   const host =
     assistants.find((a) => a === params.get('ai')) ?? assistants.find((a) => a === preferred) ?? 'ChatGPT'
   const format = params.get('format')
+  const plain = host !== 'NotebookLM' && params.get('mode') === 'chat'
   return {
     host,
     method: lessonStart(params.get('method')),
     format: format && Object.hasOwn(notebookFormats, format) ? (format as NotebookFormat) : 'Quiz',
-    plain: host !== 'NotebookLM' && params.get('mode') === 'chat',
+    plain,
+    ...(host !== 'NotebookLM' && !plain && params.get('step') === 'connect' && { connect: true }),
   }
 }
 
@@ -54,6 +57,7 @@ export function setupLink(choice: SetupChoice, route: 'setup' | 'login' | 'signu
   } else {
     if (choice.method) params.set('method', choice.method)
     if (choice.plain) params.set('mode', 'chat')
+    else if (choice.connect) params.set('step', 'connect')
   }
   return (route === 'setup' ? '/setup?' : '/app?') + params.toString()
 }
@@ -86,34 +90,36 @@ export function setupFor(
   const first = choice ? lessonStarts[choice][1] : ''
   if (portable) return { portable, oauth, address, prompt: [portableTutor, first].filter(Boolean).join('\n') }
 
-  const manual =
-    host === 'Claude'
-      ? 'Use Connectors → Add custom connector.'
-      : host === 'Gemini'
-        ? 'On the web, look under Settings → Connected Apps → Custom apps.'
-        : host === 'ChatGPT'
-          ? 'Look for Add custom MCP server at https://chatgpt.com/plugins.'
-          : 'Use the remote server settings in this client.'
-  const connection = oauth
-    ? [
-        'Connect to grademy via MCP unless already connected.',
-        address,
-        'Use Streamable HTTP and OAuth with dynamic registration. Let me sign in and approve in my browser. Guide me if needed. ' +
-          manual,
-      ]
-    : [
-        'Help me connect grademy via MCP in a desktop client on this laptop.',
-        address,
-        'Use Streamable HTTP. I’ll enter my bearer key in the client’s credential settings. A cloud chat cannot reach localhost.',
-      ]
+  // A chat without tools needs one working link. Putting the configuration
+  // alongside that link encourages assistants to repeat it as a checklist.
+  const selected = assistants.find((a) => a === host)
+  if (oauth && selected) {
+    const guide =
+      site.origin + setupLink({ host: selected, method: choice, format: 'Quiz', plain: false, connect: true })
+    const prompt = [
+      'Help me study with Grademy. If you don’t have the get_study_context tool, reply with just the next two lines and no introduction.',
+      `[Connect Grademy to ${selected}](${guide}) to keep your progress across chats.`,
+      'To start here without saving, tell me what you’re studying.',
+      [
+        'If you have the tool, call it first. If it fails, use the same two lines. Never invent progress or ask for credentials. On success, suggest one next step or ask what I’m studying. Ask before saving.',
+        first || 'Once I give a topic, start with one question. Skip menus and setup.',
+      ].join(' '),
+    ].join('\n\n')
+    return { portable, oauth, address, prompt }
+  }
+
   const prompt = [
-    ...connection,
-    'Never ask for credentials in chat. Call get_study_context. Only confirm access if it succeeds. Respect canSave. Ask before saving and wait for a receipt.',
-    'Use my notes, deadlines, mistakes and due reviews to suggest a next step, or ask what I’m studying.',
-    'Use get_lesson_plan to match practice to my goal.',
+    oauth
+      ? 'Help me connect Grademy in this client.'
+      : 'Help me connect Grademy in a desktop client on this laptop.',
+    address,
+    oauth
+      ? 'Use Streamable HTTP and OAuth. Let me review access in my browser.'
+      : 'Use Streamable HTTP. I’ll enter my bearer key in the client’s credential settings. A cloud chat cannot reach localhost.',
+    'Never ask for credentials. Call get_study_context. Only confirm access if it succeeds. Respect canSave. Ask before saving and wait for a receipt.',
+    'Use get_lesson_plan to suggest one next step, or ask what I’m studying.',
     first || 'Ask one question at a time. Check later without hints.',
     'If you can’t connect, continue in chat and offer a recap I can copy.',
-    'Project ' + repo,
   ].join('\n')
   return { portable, oauth, address, prompt }
 }

@@ -17,6 +17,10 @@ const hosted = {
 test('Setup retains public choices through sign-in while leaving answers and secrets behind', () => {
   for (const [search, query] of [
     ['?ai=Claude&method=diagnose&mode=chat', 'ai=Claude&method=diagnose&mode=chat'],
+    ['?ai=ChatGPT&method=draw&step=connect', 'ai=ChatGPT&method=draw&step=connect'],
+    ['?ai=Claude&step=connect&mode=chat', 'ai=Claude&mode=chat'],
+    ['?ai=NotebookLM&step=connect', 'ai=NotebookLM'],
+    ['?ai=Gemini&step=https://example.org', 'ai=Gemini'],
     ['?ai=NotebookLM&format=Audio%20Overview&method=exam&mode=chat', 'ai=NotebookLM&format=Audio+Overview'],
     ['?ai=Gemini&format=Infographic&method=draw', 'ai=Gemini&method=draw'],
     ['?ai=__proto__&method=constructor&format=toString', 'ai=ChatGPT'],
@@ -36,20 +40,34 @@ test('Setup retains public choices through sign-in while leaving answers and sec
   assert.equal(readSetup('', 'Claude').host, 'Claude')
 })
 
-test('A hosted prompt connects directly, asks for approval and checks access without a write', () => {
-  for (const host of ['ChatGPT', 'Claude', 'Gemini', 'Other']) {
+test('An assistant without access has a two-line reply with one safe link and a way to start immediately', () => {
+  for (const host of ['ChatGPT', 'Claude', 'Gemini']) {
     const { prompt, address, oauth, portable } = setupFor(host, hosted)
     assert.ok(oauth && !portable)
     assert.equal(address, 'https://school.example/mcp')
-    assert.ok(prompt.includes(address) && prompt.includes(repo))
-    assert.match(prompt, /MCP.*\n.*\/mcp\n.*OAuth.*approve/)
-    assert.match(prompt, /Call get_study_context\. Only confirm access if it succeeds/)
-    assert.match(prompt, /Never ask for credentials/)
+    const [condition, link, start, success, ...extra] = prompt.split('\n\n')
+    assert.match(condition, /don’t have the get_study_context tool.*two lines.*no introduction/)
+    assert.equal(
+      link,
+      `[Connect Grademy to ${host}](https://school.example/setup?ai=${host}&step=connect) to keep your progress across chats.`,
+    )
+    assert.equal(start, 'To start here without saving, tell me what you’re studying.')
+    assert.match(success, /call it first.*fails.*same two lines/)
+    assert.deepEqual(extra, [])
+    assert.equal(prompt.match(/https:\/\//g)?.length, 1)
+    assert.ok(!prompt.includes(address) && !prompt.includes(repo))
+    assert.doesNotMatch(
+      prompt,
+      /OAuth|MCP|canSave|receipt|registration|bearer|local browser|reply “connected”/i,
+    )
     assert.doesNotMatch(prompt, /private-code|private-invite|\.zip|save_course|workers\.dev/)
-    assert.equal(prompt.includes('chatgpt.com/plugins'), host === 'ChatGPT')
-    assert.equal(prompt.includes('Add custom connector'), host === 'Claude')
-    assert.equal(prompt.includes('Connected Apps → Custom apps'), host === 'Gemini')
   }
+})
+
+test('An unrecognised client gets its own server address without a guessed provider or unsafe link', () => {
+  const { prompt } = setupFor('Other](https://wrong.example)', hosted)
+  assert.match(prompt, /https:\/\/school\.example\/mcp\n.*OAuth.*review access/)
+  assert.doesNotMatch(prompt, /wrong\.example|private-code|private-invite/)
 })
 
 test('Laptop, loopback and reverse proxy setups keep secrets in the desktop client', () => {
@@ -102,11 +120,10 @@ test('NotebookLM starts with an offline-capable guide and a separate format prom
 test('A single short prompt hands personalisation to the authorised connection', () => {
   for (const host of ['ChatGPT', 'Claude', 'Gemini'] as const) {
     const { prompt } = setupFor(host, hosted)
-    assert.ok(prompt.length < 800)
-    assert.match(prompt, /Ask before saving and wait for a receipt/)
-    assert.match(prompt, /Respect canSave/)
-    assert.match(prompt, /get_lesson_plan/)
-    assert.match(prompt, /If you can’t connect, continue in chat/)
+    assert.ok(prompt.length < 600)
+    assert.match(prompt, /Ask before saving/i)
+    assert.match(prompt, /Never invent progress or ask for credentials/)
+    assert.match(prompt, /On success, suggest one next step/)
     assert.match(prompt, /ask what I’m studying/)
     assert.doesNotMatch(prompt, /private-code|private-invite|access_token|#invite/)
   }
@@ -123,7 +140,7 @@ test('Lesson examples carry one approved starting technique into the learner’s
       )
       assert.doesNotMatch(prompt, /private-invite|private-code|£|percentages/i)
       if (!promptOnly) {
-        assert.match(prompt, /deadlines, mistakes and due reviews/)
+        assert.ok(prompt.includes('/setup?ai=ChatGPT&method=' + method + '&step=connect'))
         assert.ok(prompt.length < 800)
       } else assert.doesNotMatch(prompt, /get_study_context|OAuth|MCP|https:/)
     }

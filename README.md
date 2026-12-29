@@ -23,11 +23,11 @@ Grademy is a free, open-source tutoring system for the AI chat you already use. 
 
 ## Start in your usual chat
 
-1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Paste it into your usual chat. If you need the server address, open **Setup help**.
-2. When your assistant requests access, sign in to Grademy and review the permissions before approving. You can use Google or choose **Other sign-in options** for a key or passkey.
+1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Send it in your usual chat.
+2. If your tutor offers a connection link, follow it to keep your progress across chats. Sign in to Grademy and review access when prompted. You can also start immediately by telling your tutor what you’re studying.
 3. Tell your tutor what you’re studying or share your notes. Once you’ve saved a lesson, open **Progress** for your latest work or **History** to revisit an earlier session.
 
-If your AI can’t connect, choose **Setup help → Use without connecting** and ask for a recap to save in **History**. Never paste a sign-in key into a chat.
+If the link is missing, open the instructions for [ChatGPT](https://grademy.io/setup?ai=ChatGPT&step=connect), [Claude](https://grademy.io/setup?ai=Claude&step=connect) or [Gemini](https://grademy.io/setup?ai=Gemini&step=connect). If your account doesn’t offer that option, choose **Use without connecting** and ask for a recap to save in **History**. Keep sign-in keys out of chat.
 
 Try a real goal, such as “I have five minutes to practise ordering breakfast in Spanish. Let me speak first.” Your tutor can pick a useful skill, give one correction and return to it in a different situation. [See a language lesson and examples from other subjects](docs/practice.md).
 

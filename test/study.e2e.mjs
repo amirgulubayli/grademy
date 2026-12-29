@@ -18,7 +18,7 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     await button('Copied').waitFor()
     // Windows clipboards use CRLF, while HTML textarea values always use LF.
     const prompt = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')
-    assert.ok(prompt.includes(origin + '/mcp'))
+    assert.ok(prompt.includes(origin + (local ? '/mcp' : '/setup?ai=ChatGPT&step=connect')))
     assert.match(prompt, /get_study_context/)
     assert.doesNotMatch(prompt, /never-copy-this|private-invite|\.zip/)
     await fits(page, 'setup after copy')
@@ -34,7 +34,17 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     await button('View prompt').click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(prompt)
     await button('Hide prompt').click()
-    await button('Setup help').click()
+    if (local) await button('Setup help').click()
+    else {
+      const guide = prompt.match(/\[Connect Grademy to ChatGPT\]\(([^)]+)\)/)?.[1]
+      assert.equal(guide, origin + '/setup?ai=ChatGPT&step=connect')
+      await page.goto(guide)
+      await expect(button('Copy this prompt')).toHaveCount(0)
+      await expect(link('Open ChatGPT Plugins')).toHaveAttribute('href', 'https://chatgpt.com/plugins')
+      await expect(link('Sign in')).toHaveAttribute('href', '/app?setup=1&ai=ChatGPT&step=connect')
+      await expect(link('Start a new chat')).toHaveAttribute('href', 'https://chatgpt.com/')
+      await fits(page, 'ChatGPT connection guide')
+    }
     await expect(page.locator('.server-url code')).toHaveText(origin + '/mcp')
     await button('Copy address').click()
     await page.locator('.server-url').getByRole('button', { name: 'Copied' }).waitFor()
@@ -71,7 +81,7 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     await expect(page.getByLabel('Suggested prompt')).toHaveCount(0)
     if (!local) {
       await button('View prompt').click()
-      await expect(page.getByLabel('Suggested prompt')).toHaveValue(/Connected Apps → Custom apps/)
+      await expect(page.getByLabel('Suggested prompt')).toHaveValue(/ai=Gemini&step=connect/)
       await button('Setup help').click()
       await button('Use without connecting').click()
     }
@@ -232,7 +242,10 @@ test('Setup, passkey, progress, graph, draft recovery, a timed paper and a backu
     await button('Copy this prompt').click()
     await button('Copied').waitFor()
     const onboarding = await page.evaluate(() => navigator.clipboard.readText())
-    assert.ok(onboarding.includes(origin + '/mcp') && onboarding.includes('get_study_context'))
+    assert.ok(
+      onboarding.includes(origin + (local ? '/mcp' : '/setup?ai=')) &&
+        onboarding.includes('get_study_context'),
+    )
     assert.ok(!onboarding.includes(key) && !onboarding.includes('Alex Sample'))
     await expect(setup.getByText('Waiting for access')).toBeVisible()
     await button('View progress').click()

@@ -190,7 +190,8 @@ test('the public prompt lets the connected tutor plan and keeps plain chat and N
   for (const host of ['Gemini', 'ChatGPT', 'Claude']) {
     const options = { origin: 'https://grademy.io', worker: true }
     const connected = setupFor(host, options)
-    assert.match(connected.prompt, /get_lesson_plan/)
+    assert.match(connected.prompt, /get_study_context/)
+    assert.match(connected.prompt, /Once I give a topic, start with one question/)
     assert.ok(connected.prompt.length < 800)
     const plain = setupFor(host, { ...options, promptOnly: true })
     assert.match(plain.prompt, /real exchange/)

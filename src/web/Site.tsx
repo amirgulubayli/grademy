@@ -149,6 +149,83 @@ export function Landing({ profile }: { profile: Profile | null }) {
   )
 }
 
+const settings = {
+  ChatGPT: ['ChatGPT Plugins', 'https://chatgpt.com/plugins'],
+  Claude: ['Claude Connectors', 'https://claude.ai/customize/connectors'],
+  Gemini: ['Gemini Connected Apps', 'https://gemini.google.com/apps'],
+} as const
+
+function ConnectionSteps({
+  host,
+  address,
+  method,
+}: {
+  host: keyof typeof settings
+  address: string
+  method: SetupChoice['method']
+}) {
+  const [label, url] = settings[host]
+  const firstMessage = method ? lessonStarts[method][1] : 'What should I practise today?'
+  return (
+    <ol className="connection-steps">
+      <li>
+        <h2>Copy the server address</h2>
+        <div className="server-url">
+          <code>{address}</code>
+          <Copy label="Copy address" value={address} />
+        </div>
+      </li>
+      <li>
+        <h2>
+          <a href={url} rel="noreferrer" target="_blank">
+            Open {label} <ArrowUpRight size={16} />
+          </a>
+        </h2>
+        {host === 'ChatGPT' ? (
+          <>
+            <p>
+              Choose <strong>+ → Add custom MCP server</strong>. Name it <strong>Grademy</strong> and paste
+              the address. Select <strong>OAuth</strong> and, if asked, <strong>Dynamic</strong> registration.
+            </p>
+            <p>
+              Choose <strong>Create as a plugin</strong>, review the tools and install Grademy.
+            </p>
+          </>
+        ) : host === 'Claude' ? (
+          <p>
+            Choose <strong>+ Add → Add custom connector</strong> and paste the address. Select{' '}
+            <strong>OAuth</strong> and <strong>Automatic registration (DCR)</strong>, then connect.
+          </p>
+        ) : (
+          <p>
+            Under <strong>Custom apps</strong>, paste the address and follow the prompts to connect Grademy.
+          </p>
+        )}
+        <p>Sign in to Grademy when prompted and review access.</p>
+      </li>
+      <li>
+        <h2>
+          <a href={homes[host]} target="_blank" rel="noreferrer">
+            Start a new chat <ArrowUpRight size={16} />
+          </a>
+        </h2>
+        <p>
+          {host === 'Claude' ? (
+            <>
+              Turn on <strong>Grademy</strong> under <strong>+ → Connectors</strong>.
+            </>
+          ) : (
+            <>
+              Type <strong>@</strong> and select <strong>Grademy</strong>.
+            </>
+          )}{' '}
+          Try “{firstMessage}”
+        </p>
+      </li>
+    </ol>
+  )
+}
+
 export function SetupGuide({
   profile,
   choice,
@@ -163,19 +240,21 @@ export function SetupGuide({
   onSelect: (next: SetupChoice) => void
 }) {
   const { host, method, plain, format } = choice
-  const [help, showHelp] = useState(false)
+  const [openedHere, setOpenedHere] = useState(false)
   const [copiedPrompt, copied] = useState(false)
   const { portable, oauth, address, prompt } = setupFor(host, { promptOnly: plain, method })
   const notebook = host === 'NotebookLM'
   const desktop = !oauth && !portable
+  const direct = oauth && !portable
+  const help = openedHere || !!choice.connect
   const canToggle = !notebook && (oauth || host !== 'Gemini')
   const intro = portable
     ? `Paste the prompt into ${host} to study without connecting. You can save a recap in History when you finish.`
     : desktop
       ? 'Paste this prompt into an AI app on this laptop. It will guide you through connecting to your local study record.'
       : copiedPrompt
-        ? `Send the prompt in ${host} and follow the steps in your chat. Grademy will ask you to review any new request for access.`
-        : `Paste this prompt into ${host} to connect your tutor to Grademy. You can review the request before sharing your work.`
+        ? `Open ${host}, paste the prompt and send it. If you need to connect Grademy, follow the link in the reply.`
+        : `Paste this prompt into ${host}. Your tutor will pick up your progress or show you how to connect Grademy.`
   const helpButton = useRef<HTMLButtonElement>(null)
   const returning = useRef(false)
   useEffect(() => {
@@ -184,12 +263,18 @@ export function SetupGuide({
       helpButton.current?.focus()
     }
   }, [help])
-  function change(fields: Partial<SetupChoice>) {
-    const next = { ...choice, ...fields }
+  function select(next: SetupChoice) {
     onSelect(next)
-    showHelp(false)
-    copied(false)
     if (!compact) history.replaceState(history.state, '', setupLink(next))
+  }
+  function showHelp(open: boolean) {
+    setOpenedHere(open)
+    if (direct || choice.connect) select({ ...choice, connect: open })
+  }
+  function change(fields: Partial<SetupChoice>) {
+    select({ ...choice, connect: false, ...fields })
+    setOpenedHere(false)
+    copied(false)
   }
   return (
     <div className={'setup-guide stack' + (compact ? ' compact' : '')}>
@@ -209,7 +294,7 @@ export function SetupGuide({
         <div className="setup-help stack">
           <button
             type="button"
-            autoFocus
+            autoFocus={openedHere}
             className="textlink start"
             onClick={() => {
               returning.current = true
@@ -243,52 +328,30 @@ export function SetupGuide({
             </>
           ) : !portable ? (
             <>
-              <h2>{desktop ? 'Connect on this laptop' : 'Add Grademy to ' + host}</h2>
-              <div className="server-url">
-                <code>{address}</code>
-                <Copy label="Copy address" value={address} variant="textlink" />
-              </div>
               {desktop ? (
-                <p>
-                  Choose Streamable HTTP in your desktop app and put a{' '}
-                  <a href="/app#connections">connection key</a> in its private bearer token field. Never paste
-                  a key into a chat.
-                </p>
-              ) : (
                 <>
-                  {host === 'Gemini' ? (
-                    <p>
-                      In Gemini, open Settings, then Connected Apps. Look for Custom apps.{' '}
-                      <a
-                        href="https://support.google.com/gemini/answer/17209137"
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Check availability
-                      </a>
-                    </p>
-                  ) : host === 'Claude' ? (
-                    <p>In Claude, open Connectors and choose Add, then Add custom connector.</p>
-                  ) : (
-                    <p>
-                      In{' '}
-                      <a href="https://chatgpt.com/plugins" target="_blank" rel="noreferrer">
-                        ChatGPT Plugins
-                      </a>
-                      , use the plus button and choose Add custom MCP server.
-                    </p>
-                  )}
+                  <h2>Connect on this laptop</h2>
+                  <div className="server-url">
+                    <code>{address}</code>
+                    <Copy label="Copy address" value={address} variant="textlink" />
+                  </div>
                   <p>
-                    Paste the address above and choose OAuth with automatic registration. Sign in to Grademy
-                    to review the request.
+                    Choose Streamable HTTP in your desktop app and put a{' '}
+                    <a href="/app#connections">connection key</a> in its private bearer token field. Never
+                    paste a key into a chat.
                   </p>
+                  <p>To check the connection, ask your tutor, “Which subjects can you see in Grademy?”</p>
                 </>
+              ) : (
+                <ConnectionSteps host={host} address={address} method={method} />
               )}
-              <p>To check the connection, ask your tutor, “Which subjects can you see in Grademy?”</p>
               {canToggle && (
-                <button className="textlink start" onClick={() => change({ plain: true })}>
-                  Use without connecting <ArrowRight size={14} />
-                </button>
+                <div className="setup-alternative row">
+                  {direct && <span>Can’t find that option?</span>}
+                  <button className="textlink start" onClick={() => change({ plain: true })}>
+                    Use without connecting <ArrowRight size={14} />
+                  </button>
+                </div>
               )}
             </>
           ) : (
@@ -305,7 +368,7 @@ export function SetupGuide({
               One-time study pass <ArrowRight size={14} />
             </a>
           )}
-          {!compact && (
+          {!compact && !direct && (
             <a className="textlink" href={repo + '#run-locally'}>
               Run locally <ArrowUpRight size={14} />
             </a>
@@ -403,7 +466,13 @@ export function Setup({ profile }: { profile: Profile | null }) {
       <Header profile={profile} signIn={setupLink(choice, 'login')} />
       <main className="reading connect-page">
         <div className="public-heading">
-          <h1>{choice.host === 'NotebookLM' ? 'Set up NotebookLM' : 'Connect your AI'}</h1>
+          <h1>
+            {choice.host === 'NotebookLM'
+              ? 'Set up NotebookLM'
+              : choice.connect
+                ? 'Connect ' + choice.host
+                : 'Connect your AI'}
+          </h1>
           <Sketch kind="chat" />
         </div>
         <SetupGuide profile={profile || undefined} choice={choice} onSelect={setSelected} />

@@ -125,6 +125,11 @@ test('account, role and origin boundaries, client handover, revocation and delet
   const statusOf = async (label: string) =>
     ((await a.request('/api/connections')).keys as LinkStatus[]).find((k) => k.label === label)!
   assert.equal((await statusOf('Chat one')).readAt, undefined)
+  // The short public setup prompt leaves planning and save checks to the server.
+  const guidance = x.getInstructions() ?? ''
+  assert.match(guidance, /get_lesson_plan/)
+  assert.match(guidance, /canSave/)
+  assert.match(guidance, /receipt/)
   await setPause(true)
   assert.equal((await call(x, 'get_study_context', {})).canSave, false)
   await call(x, 'save_course', { name: 'Private practice', operationId: op() }, true)

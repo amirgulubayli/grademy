@@ -2,6 +2,10 @@
 
 [Back to grademy](../README.md) · [User guide](guide.md) · [Report a problem](../SECURITY.md)
 
+## Updating to 0.7.1
+
+The hosted prompt sends learners to your own `/setup` page with a public AI choice and `step=connect`. Serve that route with its query string intact. It contains no proof of access. Real access still requires authorisation and a successful tool call. The laptop edition keeps its local connection instructions. No database change is needed from 0.7.0.
+
 ## Updating to 0.7.0
 
 This release adds optional fields to the course outline and work details. An installation on 0.6.3 needs no database migration, new model key or scheduled job. Update the app, server and skill together. Export a backup before changing versions and use the current reader for backups that contain practice preferences. An older build may not recognise new fields.

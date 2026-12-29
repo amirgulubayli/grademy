@@ -7,7 +7,7 @@
 Start with one thing you want to do. [See a five-minute language lesson and other examples](practice.md). For an existing course you can change a topic’s practice approach in **Subjects → Update course → How to practise**.
 
 1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Paste it into the chat where you want to study. If you [try a lesson](https://grademy.io/#try) first, **Try on my topic** brings the teaching method into your prompt without copying your example answers.
-2. Follow the connection request in your chat. If you need a server address, open **Setup help**. Keep sign-in keys out of chat.
+2. If you’re connected, the tutor can start straight away. Otherwise, follow the setup link in its reply or open **Setup help**. To try a lesson without saving, tell the tutor what you’re studying. Keep sign-in keys out of chat.
 3. Sign in to Grademy and review the permissions before approving. You can choose Google or open **Other sign-in options** for a passkey or private sign-in key. New users confirm their name, role and agreement to the terms. If you create a sign-in key, store it in a password manager while it’s visible.
 4. Tell the tutor what you’re studying, share a worksheet or pick up an unfinished question. For a new course, check the suggested subject, topics and any dates before agreeing to save them.
 
@@ -37,7 +37,7 @@ Use the hosted MCP endpoint below or your own deployment. Add each assistant sep
 https://grademy.io/mcp
 ```
 
-**ChatGPT.** Where supported, open [Plugins](https://chatgpt.com/plugins), choose **+** and **Add custom MCP server**. Name it grademy and use the address above. Choose OAuth and dynamic registration. Review the warning and select **Create as a plugin**. Inspect the tools, install privately, then use **@grademy** in a new chat. Sign in and review access when prompted. This direct connection needs no marketplace listing or download. [OpenAI connection guide](https://developers.openai.com/plugins/deploy/connect-chatgpt).
+**ChatGPT.** [Open the connection steps](https://grademy.io/setup?ai=ChatGPT&step=connect) and copy the address. Where supported, open [Plugins](https://chatgpt.com/plugins), choose **+** and **Add custom MCP server**. Name it Grademy and paste the address. Choose OAuth and, if asked, dynamic registration. Review the warning and select **Create as a plugin**. Inspect the tools and install it. When prompted, sign in to Grademy and review access. Start a new chat, type **@**, select **Grademy** and ask “What should I practise today?” You can skip installation if Grademy is already in the list. [OpenAI connection guide](https://developers.openai.com/plugins/deploy/connect-chatgpt).
 
 **Claude.** Where available, open **Connectors → + Add → Add custom connector**. Paste the hosted address, select OAuth with automatic registration (DCR) and sign in when prompted. The MCP server supplies a tutoring brief and a study prompt. If the client supports skills, the [skill directory](../skills/grademy/SKILL.md) contains the additional teaching and workspace guidance. [Claude connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
 

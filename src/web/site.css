@@ -335,6 +335,69 @@
   padding-bottom: 9px;
   gap: 2px 9px;
 }
+.connection-steps {
+  margin: 0;
+  padding-left: 1.55rem;
+}
+.connection-steps li {
+  padding-left: 7px;
+}
+.connection-steps li + li {
+  margin-top: 20px;
+}
+.connection-steps li::marker {
+  color: var(--focus);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.connection-steps h2 {
+  font-size: 18px;
+  line-height: 1.35;
+}
+.connection-steps h2 a {
+  text-underline-offset: 4px;
+  text-decoration: underline;
+  text-decoration-color: var(--coral);
+  text-decoration-thickness: 1.5px;
+}
+.connection-steps h2 svg {
+  vertical-align: middle;
+}
+.connection-steps p {
+  color: var(--dim);
+  margin-top: 6px;
+}
+.connection-steps strong {
+  color: var(--ink);
+}
+.connection-steps .server-url {
+  margin-top: 8px;
+  border: 0;
+  padding-bottom: 0;
+  gap: 8px 15px;
+  justify-content: flex-start;
+}
+.connection-steps code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.connection-steps .solid {
+  font-size: 14px;
+  padding: 9px 13px;
+}
+.setup-alternative {
+  font-size: 14px;
+  gap: 0 9px;
+  color: var(--dim);
+}
+.connection-steps + .setup-alternative {
+  border-top: 1px solid var(--fine);
+  margin-top: 5px;
+  padding-top: 10px;
+}
+.setup-alternative .textlink {
+  color: var(--ink);
+}
 .setup-end {
   border-top: 1px solid var(--fine);
   padding-top: 12px;
