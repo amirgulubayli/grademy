@@ -75,8 +75,6 @@ test('A learner approves a registered client, resumes, refreshes and revokes it'
       return result.searchParams
     }
     await page.goto(authorize.href)
-    await chooseKey(page, false)
-    await button('New account').click()
     await chooseKey(page)
     await page.locator('[name=name]').fill('Alex Sample')
     await page.locator('[name=terms]').check()
@@ -305,6 +303,10 @@ test('Hosted prompt and permission states at phone and desktop widths', { skip: 
     await page.setViewportSize({ width: 320, height: 660 })
     await fits(page, 'Gemini on a small phone')
     await button('Setup help').click()
+    await expect(link('Open Gemini')).toHaveAttribute('href', 'https://gemini.google.com/app')
+    await expect(page.locator('.connection-steps')).toBeHidden()
+    providers = []
+    await refresh()
     await expect(link('Open Gemini Connected Apps')).toHaveAttribute('href', 'https://gemini.google.com/apps')
     await fits(page, 'Gemini setup instructions on a small phone')
     await button('Use without connecting').click()
@@ -334,6 +336,23 @@ test('Hosted prompt and permission states at phone and desktop widths', { skip: 
     await capture('connected-390')
     await button('View progress').click()
     await expect(setup).toHaveCount(0)
+    await expect(link('Open ChatGPT')).toBeVisible()
+    await button('Copy first lesson prompt').click()
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toContain('Ask before saving')
+    providers = [{ ...grant, host: 'ChatGPT', readAt: 40, scope: ['study:read'] }]
+    await refresh()
+    await expect(page.getByText(/ChatGPT · Connected · Read only/)).toBeVisible()
+    await capture('first-lesson-390')
+    await page.reload()
+    await button('Copy first lesson prompt').click()
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toContain('Keep this lesson in chat')
+    providers = []
+    await refresh()
+    await expect(link('Open ChatGPT')).toHaveCount(0)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Progress')
     await page.reload()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Progress')

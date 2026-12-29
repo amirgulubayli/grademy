@@ -64,8 +64,10 @@ export async function chooseKey(page, create = true) {
     exact: true,
   })
   const form = page.locator(create ? 'input[name=name]' : 'input[name=key]')
-  await choice.or(form).first().waitFor()
+  const tab = page.getByRole('button', { name: create ? 'New account' : 'Sign in', exact: true })
+  await choice.or(form).or(tab).first().waitFor()
   if (await choice.isVisible()) await choice.click()
+  else if (!(await form.isVisible())) await tab.click()
   await form.waitFor()
 }
 

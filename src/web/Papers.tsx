@@ -108,14 +108,15 @@ function Library({ workspace, refresh, paperId, mockId }: Props) {
             </p>
             <h2>{paper.title}</h2>
             <p>
-              {paper.purpose
+              {paper.purpose || paper.source === 'grademy original'
                 ? ''
                 : paper.paperKind === 'provided'
                   ? 'Supplied paper · '
                   : paper.paperKind === 'extract'
                     ? 'Extract · '
                     : 'Original practice · '}
-              {paper.source} · {paper.count} {paper.count === 1 ? 'question' : 'questions'} · {paper.marks}{' '}
+              {paper.source === 'grademy original' ? 'Grademy original' : paper.source} · {paper.count}{' '}
+              {paper.count === 1 ? 'question' : 'questions'} · {paper.marks}{' '}
               {paper.marks === 1 ? 'mark' : 'marks'}
             </p>
             {paper.conditions && <p>Agreed conditions · {paper.conditions}</p>}
@@ -581,6 +582,24 @@ function Runner({ initial, back, update }: { initial: Paper; back: () => void; u
 function Review({ paper: p, updated }: { paper: Paper; updated: () => Promise<void> }) {
   const { data, open } = useStudy()
   const subject = data.subjects.find((s) => s.id === p.subjectId && !s.archived)
+  const missed = p.questions.findIndex((q) => q.result?.correct === false || q.review?.result === 'revise')
+  function practise(i: number) {
+    const q = p.questions[i]
+    if (!subject || !q.result) return
+    open({
+      kind: 'suggestion',
+      item: retryPrompt(
+        subject,
+        {
+          id: p.id + '-' + i,
+          topic: q.topic,
+          paperId: p.id,
+          correct: q.review?.result === 'revise' ? false : q.result.correct,
+        },
+        data.profile.preferences.minutes,
+      ),
+    })
+  }
   const trusted = p.keyOrigin === 'built-in'
   const total = (filter: (v: boolean | null) => boolean) =>
     p.questions.reduce((n, q) => n + (filter(q.result!.correct) ? q.marks : 0), 0)
@@ -593,6 +612,11 @@ function Review({ paper: p, updated }: { paper: Paper; updated: () => Promise<vo
       <h3>
         {p.deadline === p.sealed ? 'Time expired' : 'Submitted'} · {new Date(p.sealed!).toLocaleString()}
       </h3>
+      {subject && missed >= 0 && (
+        <button className="textlink start" onClick={() => practise(missed)}>
+          Try a fresh question on {p.questions[missed].topic}
+        </button>
+      )}
       {written < p.marks && (
         <p>
           {total((v) => v === true)} / {p.marks - written} marks checked against the supplied key
@@ -631,25 +655,7 @@ function Review({ paper: p, updated }: { paper: Paper; updated: () => Promise<vo
             {q.criterion && <p>Criterion · {q.criterion}</p>}
             {r.correct === null && <WrittenReview paper={p} index={i} updated={updated} />}
             {subject && (
-              <button
-                type="button"
-                className="textlink"
-                onClick={() =>
-                  open({
-                    kind: 'suggestion',
-                    item: retryPrompt(
-                      subject,
-                      {
-                        id: p.id + '-' + i,
-                        topic: q.topic,
-                        paperId: p.id,
-                        correct: q.review?.result === 'revise' ? false : r.correct,
-                      },
-                      data.profile.preferences.minutes,
-                    ),
-                  })
-                }
-              >
+              <button type="button" className="textlink" onClick={() => practise(i)}>
                 {q.review?.result === 'revise'
                   ? 'Practise this step'
                   : r.correct === false

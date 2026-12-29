@@ -13,15 +13,25 @@ function weekday(date: string) {
     timeZone: 'UTC',
   })
 }
-function Blocks({ plan, data }: { plan: ReturnType<typeof weekPlan>; data: Workspace }) {
+function Blocks({
+  plan,
+  data,
+  summary = true,
+}: {
+  summary?: boolean
+  plan: ReturnType<typeof weekPlan>
+  data: Workspace
+}) {
   if (!plan.configured)
     return <p className="dim">Add the time you have left each day to fit in deadlines and reviews.</p>
   return (
     <div className="stack" aria-live="polite">
-      <p>
-        <b>{minutes(plan.scheduled)} scheduled</b>
-        {plan.unscheduled > 0 ? ' · ' + minutes(plan.unscheduled) + ' still to fit in' : ''}
-      </p>
+      {summary && (
+        <p>
+          <b>{minutes(plan.scheduled)} scheduled</b>
+          {plan.unscheduled > 0 ? ' · ' + minutes(plan.unscheduled) + ' still to fit in' : ''}
+        </p>
+      )}
       {plan.days
         .filter((d) => d.minutes > 0)
         .map((d) => (
@@ -132,8 +142,16 @@ function EditWeek({ close }: { close: () => void }) {
         }}
       >
         <p>
-          Enter the minutes you still have for study each day. Leave a day blank to use the free time in your
-          timetable, or enter 0 to keep it clear. Times follow {base.profile.timezone}.
+          Enter available minutes. Leave blank to follow your timetable or enter 0 for a day off. Times follow{' '}
+          {base.profile.timezone}.
+        </p>
+        <p role="status">
+          <strong>{minutes(preview.scheduled)} scheduled</strong>
+          {preview.unscheduled > 0
+            ? ' · ' + minutes(preview.unscheduled) + ' still to fit in'
+            : preview.configured && !preview.conflicts.length && preview.scheduled > 0
+              ? ' · All planned work fits'
+              : ''}
         </p>
         <div className="week-inputs">
           {dates.map((date, i) => (
@@ -144,10 +162,13 @@ function EditWeek({ close }: { close: () => void }) {
                 inputMode="numeric"
                 min={0}
                 max={1440}
-                placeholder="0"
+                placeholder="Auto"
                 value={values[i]}
                 onChange={(e) => setValues(values.map((v, j) => (j === i ? e.target.value : v)))}
               />
+              <small>
+                {values[i] === '' ? 'Timetable' : Number(values[i]) === 0 ? 'Day off' : 'Minutes'}
+              </small>
             </label>
           ))}
         </div>
@@ -214,7 +235,7 @@ function EditWeek({ close }: { close: () => void }) {
             Pin a task to a day
           </button>
         )}
-        <Blocks data={base} plan={preview} />
+        <Blocks data={base} plan={preview} summary={false} />
         <small>
           Tasks, reviews and confirmed assessment sessions share your available time. Only the work you log
           counts towards your study total.

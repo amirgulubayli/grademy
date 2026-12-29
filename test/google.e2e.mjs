@@ -233,6 +233,9 @@ test(
     await expect(button('Continue with Google')).toBeVisible()
     await button('Use a saved key').click()
     await expect(page.locator('input[name=key]')).toBeVisible()
+    await page.getByText('Lost your sign-in key?').click()
+    await expect(page.getByText(/Within 15 minutes/)).toContainText('download a backup')
+    await fits(page, 'Account recovery')
     assert.deepEqual(errors, [])
   },
 )

@@ -280,22 +280,35 @@ export function Subjects({ id }: { id?: string }) {
         )}
         {found.length ? (
           <div className="list">
-            {found.map((s) => (
-              <Entry
-                key={s.id}
-                index={s.colour}
-                title={s.name}
-                detail={s.goal || s.topics.slice(0, 3).join(' · ')}
-                end={
-                  s.deadline
-                    ? formatDate(s.deadline)
-                    : s.topics.length
-                      ? s.topics.length + (s.topics.length === 1 ? ' topic' : ' topics')
-                      : ''
-                }
-                run={() => show(s)}
-              />
-            ))}
+            {found.map((s) => {
+              const task = upcoming
+                .filter((c) => c.subjectId === s.id)
+                .sort((a, b) => a.date.localeCompare(b.date))[0]
+              const next = data.plan.suggestions.find((p) => p.subjectId === s.id)
+              const due = [s.deadline, task?.date].filter((date): date is string => !!date).sort()[0]
+              return (
+                <Entry
+                  key={s.id}
+                  index={s.colour}
+                  title={s.name}
+                  detail={
+                    task && task.date === due
+                      ? task.title
+                      : next?.topic
+                        ? 'Next · ' + next.topic
+                        : s.goal || s.topics.slice(0, 3).join(' · ')
+                  }
+                  end={
+                    due
+                      ? (due < today ? 'Overdue · ' : 'Due ') + formatDate(due)
+                      : s.topics.length
+                        ? s.topics.length + (s.topics.length === 1 ? ' topic' : ' topics')
+                        : ''
+                  }
+                  run={() => show(s)}
+                />
+              )
+            })}
           </div>
         ) : query && !archived.length ? (
           <div className="row" role="status">

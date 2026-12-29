@@ -49,7 +49,7 @@ export function localStudy(t: TestContext, clock = '2027-01-11T12:00:00Z', optio
       return data
     }
     const web = () => api<Workspace>('workspace')
-    await api('auth/create', { name, timezone: 'Europe/London', adult: true })
+    const { key: signInKey } = await api('auth/create', { name, timezone: 'Europe/London', adult: true })
     account = (await web()).profile.id
     async function connect(label: string, canWrite = true) {
       const { key } = await api('connections/key', { label, canWrite })
@@ -76,7 +76,11 @@ export function localStudy(t: TestContext, clock = '2027-01-11T12:00:00Z', optio
         return result.structuredContent as T
       }
     }
-    return { api, web, connect, account }
+    async function signInAgain() {
+      await api('auth/logout', {})
+      await api('auth/key', { key: signInKey })
+    }
+    return { api, web, connect, account, signInAgain }
   }
   return { db, origin, learner, route, advance, now: () => now }
 }

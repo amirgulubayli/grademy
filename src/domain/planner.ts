@@ -511,9 +511,11 @@ export function plan(input: PlanInput): Plan {
         add(
           'repair',
           `Retry ${topic} unaided`,
-          verified(recent)
-            ? 'A marked item was missed. Check it again without help.'
-            : 'The provisional mark suggests a gap. Check the reasoning before retrying.',
+          recent.help === 'assisted'
+            ? 'You had help last time. Try the same skill on a new question without hints.'
+            : verified(recent)
+              ? 'You missed the last question. Try a different one on the same skill.'
+              : 'Your last answer hasn’t been verified. Check the reasoning before trying another question.',
           'practice',
           52,
           recent,
@@ -553,7 +555,7 @@ export function plan(input: PlanInput): Plan {
         add(
           'new',
           `Try one question on ${topic}`,
-          'Start with a short check to find your next step.',
+          'You haven’t tried this topic here yet. One answer will help your tutor choose where to begin.',
           'practice',
           16,
         )

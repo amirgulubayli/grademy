@@ -413,9 +413,18 @@ export function SignIn({
           </button>
         )}
         {manual && !create && (
-          <small>
-            <a href="/support">Having trouble signing in?</a>
-          </small>
+          <details>
+            <summary>Lost your sign-in key?</summary>
+            <p>
+              Try a linked Google account or a saved passkey. If you’re still signed in elsewhere, keep that
+              session open.
+            </p>
+            <p>
+              Within 15 minutes of signing in, you can replace the key under Account → Sign-in and security.
+              After that, download a backup from Account → Your data before signing out.
+            </p>
+            <a href="/support">Sign-in help</a>
+          </details>
         )}
         {!googleFirst && notice && !error && (
           <p className="callout" role="status">

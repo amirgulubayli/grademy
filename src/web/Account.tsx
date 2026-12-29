@@ -480,6 +480,9 @@ export function Security() {
                   )
                 )}
               </div>
+              {!google.linked && (
+                <small>Link Google while you’re signed in so you can get back in if you lose your key.</small>
+              )}
               {firstKey && <small>Save a sign-in key before removing Google.</small>}
               {removing && (
                 <>

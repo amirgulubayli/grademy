@@ -342,12 +342,21 @@ export function SetupGuide({
                   </p>
                   <p>To check the connection, ask your tutor, “Which subjects can you see in Grademy?”</p>
                 </>
+              ) : profile ? (
+                <ConnectionStatusLine
+                  profile={profile}
+                  key={profile.id + host}
+                  host={host}
+                  oauth
+                  watch
+                  intro=""
+                  guide={<ConnectionSteps host={host} address={address} method={method} />}
+                />
               ) : (
                 <ConnectionSteps host={host} address={address} method={method} />
               )}
               {canToggle && (
                 <div className="setup-alternative row">
-                  {direct && <span>Can’t find that option?</span>}
                   <button className="textlink start" onClick={() => change({ plain: true })}>
                     Use without connecting <ArrowRight size={14} />
                   </button>
@@ -523,9 +532,11 @@ export function Policy({ path }: { path: string }) {
         </p>
         <h2>How do I get back into my account?</h2>
         <p>
-          Use your linked Google account or choose <strong>Use a saved key</strong> for a saved passkey or a
-          private sign-in key. If you’re signed in on another device, you can add a passkey or replace your
-          key there. Without a working sign-in method, we can’t verify that the record is yours.
+          Try your linked Google account first. If you saved a key, choose <strong>Use a saved key</strong>{' '}
+          for a passkey or a private sign-in key. If you signed in within the last 15 minutes, you can replace
+          a lost key in Sign-in and security. Otherwise, keep any open session and download a backup under
+          Account → Your data. Importing a backup into another account won’t restore access to the original
+          account.
         </p>
         <h2>What does Grademy cost?</h2>
         <p>

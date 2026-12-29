@@ -201,7 +201,7 @@ try {
       await document.fonts.ready
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     })
-    await frame(page.locator(name === 'overview' ? '.subject-row' : '.practice-options > summary').last(), 12)
+    await frame(page.locator(name === 'overview' ? '.subject-row' : '.recent-row').last(), 12)
     await page.screenshot({ path: output + '/' + name + '.png', animations: 'disabled' })
   }
   await page.goto(origin + '/app#history')

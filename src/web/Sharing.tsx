@@ -452,7 +452,7 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
                 </p>
                 <div className="sh-row">
                   <label>
-                    What to share
+                    Who are you inviting?
                     <select
                       value={scope}
                       onChange={(e) => {
@@ -471,7 +471,7 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
                         .filter(([key]) => key !== 'class' || teaching || rooms.length)
                         .map(([key, text]) => (
                           <option value={key} key={key}>
-                            {text}
+                            {text.split(' · ')[0]}
                           </option>
                         ))}
                     </select>
@@ -504,6 +504,10 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
                     </select>
                   </label>
                 </div>
+                <p role="status">
+                  They’ll see {descriptions[scope].split(' · ')[1]} for {days} {days === 1 ? 'day' : 'days'}{' '}
+                  from today.
+                </p>
                 {scope === 'family' && (
                   <div className="sh-options">
                     <label>
@@ -553,8 +557,9 @@ function SharingPanel({ workspace, invite, view, refresh, subjectId: targetId, p
                         : scope === 'family'
                           ? 'Counts cover all completed checks, including new ones. '
                           : ''}
-                      Your drafts, notes and other subjects stay private. You both have 24 hours to complete
-                      the invitation. If you remove access later, they can keep any copies they made.
+                      Access lasts {days} {days === 1 ? 'day' : 'days'} from today. Your drafts, notes and
+                      other subjects stay private. You both have 24 hours to complete the invitation. If you
+                      remove access later, they can keep any copies they made.
                     </p>
                     <button
                       className="sh-primary"

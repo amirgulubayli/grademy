@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react'
 import type { Profile } from '../domain/types'
 import type { PassInfo } from './StudyPass'
 import { api } from './api'
-import { stamp } from './ui'
+import { homes, stamp } from './ui'
 
 export type ConnectionStatus = { readAt?: number | null; savedAt?: number | null; hasStatus?: boolean }
 export type ConnectionsData = {
@@ -47,19 +47,7 @@ export function connectionProof(links: ConnectionsData, host: string, paused = f
   return { name: grant.name, activity, permission, savedAt: grant.savedAt }
 }
 
-export function ConnectionStatusLine({
-  profile,
-  host,
-  watch,
-  oauth,
-  intro,
-}: {
-  profile: Profile
-  host: string
-  watch: boolean
-  oauth: boolean
-  intro: string
-}) {
+export function useConnections(profile: Profile, watch: boolean) {
   const [status, setStatus] = useState<ConnectionsData>()
   const [error, failed] = useState(false)
   const [refresh, check] = useState(0)
@@ -101,7 +89,42 @@ export function ConnectionStatusLine({
       document.removeEventListener('visibilitychange', read)
     }
   }, [profile.id, watch, refresh])
+  return { status, error, check }
+}
+
+export function ConnectionStatusLine({
+  profile,
+  host,
+  watch,
+  oauth,
+  intro,
+  guide,
+}: {
+  profile: Profile
+  host: string
+  watch: boolean
+  oauth: boolean
+  intro: string
+  guide?: React.ReactNode
+}) {
+  const { status, error, check } = useConnections(profile, watch)
   const proof = status && connectionProof(status, host, profile.preferences.pauseSaves, oauth)
+  if (guide && (!proof || error))
+    return error ? (
+      <>
+        <p role="alert">
+          Couldn’t check access.{' '}
+          <button className="textlink" onClick={() => check((i) => i + 1)}>
+            Check again
+          </button>
+        </p>
+        {guide}
+      </>
+    ) : status ? (
+      guide
+    ) : (
+      <p role="status">Checking access…</p>
+    )
   let advice = intro
   if (error) {
     advice = 'Check your connection again before relying on your tutor to save this lesson.'
@@ -110,7 +133,9 @@ export function ConnectionStatusLine({
       advice =
         oauth && (host === 'ChatGPT' || host === 'Gemini')
           ? 'Start a new chat, type @ and select Grademy. Then ask “What should I practise today?”'
-          : 'Ask your tutor “Which subjects can you see in Grademy?”'
+          : oauth && host === 'Claude'
+            ? 'In Claude, turn on Grademy under + → Connectors. Ask “Which subjects can you see in Grademy?”'
+            : 'Ask your tutor “Which subjects can you see in Grademy?”'
     } else if (proof.permission === 'Read only') {
       advice =
         'Your tutor can read your work. To save a new lesson yourself, ask for a recap and paste it into History.'
@@ -142,6 +167,17 @@ export function ConnectionStatusLine({
       <p className="setup-intro" role="status">
         {advice}
       </p>
+      {guide && (
+        <a className="solid start" href={homes[host]} target="_blank" rel="noreferrer">
+          Open {host} <span aria-hidden="true">↗</span>
+        </a>
+      )}
+      {guide && (
+        <details>
+          <summary>Set up again</summary>
+          {guide}
+        </details>
+      )}
       {showStatus && (
         <div className="connection-line row">
           <small role="status">{label}</small>

@@ -15,7 +15,7 @@ Start with one thing you want to do. [See a five-minute language lesson and othe
 
 **Access approved** means the assistant has permission. **Connected** means it has read the study record. **Saved** includes the time of the last confirmed write. Use **Account → AI connections** to check or revoke access, or choose **Connect an AI** to add another assistant.
 
-**View progress** shows your last seven days and your most recent work. If you haven’t saved a lesson yet, you can add a subject or ask your tutor to save one. To practise a particular subject, open it in **Subjects** and select **Suggested practice**. You can also follow **See suggested practice** from a saved answer in History.
+**View progress** shows one next step, why it matters and your most recent work. Open **Last 7 days** for totals or **Overview** for trends. Before your first lesson, copy the first question prompt for your approved tutor or add a subject yourself. To practise a particular subject, open it in **Subjects** and select **Suggested practice**. You can also follow **See suggested practice** from a saved answer in History.
 
 If your assistant can’t connect, choose **Setup help → Use without connecting**. When you finish, ask your tutor for a recap and review it in **History → Paste a recap** before saving. Add a subject first if you don’t have one yet.
 
@@ -124,7 +124,7 @@ Select a metric in Overview to change the chart. The dashed line shows the prece
 
 Accuracy includes fresh unaided answers checked against a built-in key or a server-calculated result. The latter checks only the arithmetic. Assistant-supplied keys, learner-supplied keys and earlier keys with unknown origin are unverified. Hinted, self-marked, provisional or unknown-help responses are tracked separately. A key can be wrong. A high figure from a single question tells you little about a whole subject.
 
-**Progress → Suggested practice** lets you choose a time budget and see a recommendation and up to two alternatives. Open a topic under **Subjects** for a suggestion specific to it. The outline distinguishes a starting point, a need for explanation, practice, unaided success, later recall and application in a new setting. These labels describe saved evidence for one topic. It uses deadlines, unfinished work, missed questions and gaps since recall. A successful spaced check can lengthen the next review interval. A missed check can bring it forward. Comparisons of teaching formats require repeated independent checks on later days. Turn them off or specify a preferred method in Teaching preferences.
+**Progress** lets you choose a time budget. **More practice** shows up to two alternatives, a class review and paper creation. Open a topic under **Subjects** for a suggestion specific to it. The outline distinguishes a starting point, a need for explanation, practice, unaided success, later recall and application in a new setting. These labels describe saved evidence for one topic. It uses deadlines, unfinished work, missed questions and gaps since recall. A successful spaced check can lengthen the next review interval. A missed check can bring it forward. Comparisons of teaching formats require repeated independent checks on later days. Turn them off or specify a preferred method in Teaching preferences.
 
 ## Take a paper
 

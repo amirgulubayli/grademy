@@ -87,7 +87,7 @@ Your assistant writes questions from your material using [ten reusable question 
 
 In **Progress → Looking ahead → Plan my week**, enter available minutes and pin time for an assignment. See which deadlines and reviews fit. Only actual work goes into study time. [Read the guide](docs/guide.md) or [try the seven test courses](evals/unseen.json).
 
-![Progress showing seven days of study time, questions answered, unaided results and recent work](docs/images/progress.png)
+![Progress showing the next recommended exercise, available time and recent work](docs/images/progress.png)
 
 <details>
 <summary><strong>View study sessions and history</strong></summary>

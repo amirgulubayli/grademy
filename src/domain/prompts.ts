@@ -214,7 +214,7 @@ export function retryPrompt(
     prompt:
       practicePrompt(subject, base, false, false) +
       (w.paperId
-        ? ' Review the selected submitted paper item if available. Ask me for it if you cannot read it. Give a new question and wait.'
+        ? ' Review the selected submitted paper item if available. Ask me for it if you cannot read it. Ask me to explain the missed step first if I got it wrong. Give a new question and wait. Change the context, keep the same skill and hide the answer. Record any hints separately from an independent retry.'
         : ''),
   }
 }

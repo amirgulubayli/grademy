@@ -16,7 +16,8 @@ test('Role-specific tabs, private invitations, a class, feedback and withdrawal'
   const nav = (s, name) => s.page.locator('nav.dock').getByRole('link', { name, exact: true }).click()
   async function invite(sender, recipient, scope) {
     await nav(sender, 'Sharing')
-    await sender.page.getByLabel('What to share').selectOption(scope)
+    await sender.page.getByLabel('Who are you inviting?').selectOption(scope)
+    await expect(sender.page.getByText(/They’ll see .* for 7 days/)).toBeVisible()
     const choice = sender.page.locator('fieldset').locator('select').nth(1)
     await expect(choice.locator('option').nth(1)).toBeAttached()
     await choice.selectOption({ index: 1 })
@@ -38,8 +39,6 @@ test('Role-specific tabs, private invitations, a class, feedback and withdrawal'
     await recipient.page.goto(url)
     if (scope === 'family') {
       await recipient.page.getByRole('heading', { name: 'Family invitation' }).waitFor()
-      await chooseKey(recipient.page, false)
-      await recipient.button('New account').click()
       await chooseKey(recipient.page)
       await expect(recipient.page.getByLabel('How will you use Grademy?')).toHaveValue('parent')
       assert.equal(await recipient.page.getByText(/Physics|perpendicular/).count(), 0)

@@ -1,4 +1,5 @@
 import { WeekPlan, ReviewList } from './WeekPlan'
+import { useConnections, connectionProof } from './ConnectionStatus'
 import { api } from './api'
 import { openLesson, sourceRules } from '../domain/tutor'
 import { useMemo, useState, useEffect, useRef } from 'react'
@@ -11,6 +12,7 @@ import { report } from '../domain/stats'
 import { timeRows } from '../domain/effort'
 import type { Recommendation } from '../domain/types'
 import {
+  homes,
   Copy,
   ErrorLine,
   Modal,
@@ -28,6 +30,59 @@ import { PlacementPanel } from './Placement'
 import { CheckInPrompt } from './CheckIns'
 import { Effort, type TimeTarget } from './Effort'
 import { Academic } from './Academic'
+
+function FirstLesson() {
+  const { data, open } = useStudy()
+  const { status, error } = useConnections(data.profile, false)
+  const paused = data.profile.preferences.pauseSaves
+  const host =
+    status?.oauth && !error
+      ? [...status.providers]
+          .sort((a, b) => b.createdAt - a.createdAt)
+          .map((g) => (g.host === 'Google Connected Apps' ? 'Gemini' : g.host))
+          .find((h) => ['ChatGPT', 'Claude', 'Gemini'].includes(h))
+      : undefined
+  const proof = status && host && connectionProof(status, host, paused)
+  const prompt =
+    'Ask what I covered today or let me share my notes. Start with one question on the most important idea and wait for my answer. ' +
+    (proof && !proof.permission
+      ? 'Ask before saving the subject, my answer and any hints in Grademy.'
+      : 'Keep this lesson in chat and finish with a recap I can copy.')
+  return (
+    <section aria-label="Study activity" className="progress-empty pagehead">
+      <h2>{proof ? 'Your first lesson' : 'No saved activity yet'}</h2>
+      {host && proof ? (
+        <>
+          <small>
+            {host} · {proof.activity}
+            {proof.permission ? ' · ' + proof.permission : ''}
+          </small>
+          <p>
+            {host === 'Claude' ? 'Turn on Grademy in Connectors.' : 'Select @Grademy in your chat.'} Paste
+            this prompt to start with one question from today’s lesson.
+            {proof.permission ? ' You can paste a recap into History afterwards.' : ''}
+          </p>
+          <div className="row">
+            <Copy value={prompt} label="Copy first lesson prompt" />
+            <a href={homes[host]} target="_blank" rel="noreferrer" className="textlink">
+              Open {host} <ArrowUpRight size={15} />
+            </a>
+          </div>
+        </>
+      ) : (
+        <p>Connect your tutor to see your first saved answer here, or add a subject yourself.</p>
+      )}
+      <div className="row">
+        <button className={host ? 'textlink' : 'solid'} onClick={() => open({ kind: 'setup' })}>
+          AI setup <ArrowRight size={15} />
+        </button>
+        <button className="textlink" onClick={() => open({ kind: 'subject' })}>
+          <Plus size={15} /> Add a subject
+        </button>
+      </div>
+    </section>
+  )
+}
 
 function RecentProgress({ subjectId }: { subjectId?: string }) {
   const { data, open, view } = useStudy()
@@ -80,81 +135,10 @@ function RecentProgress({ subjectId }: { subjectId?: string }) {
           </div>
         </section>
       )
-    return (
-      <section aria-label="Study activity" className="progress-empty pagehead">
-        <h2>No saved activity yet</h2>
-        <p>
-          {data.profile.preferences.pauseSaves
-            ? 'Add a subject to keep your own notes and answers here.'
-            : 'Ask your connected tutor to save what you covered today, or add a subject here to start your own record.'}
-        </p>
-        <div className="row">
-          <button className="solid" onClick={() => open({ kind: 'subject' })}>
-            <Plus size={15} /> Add a subject
-          </button>
-          <button className="textlink" onClick={() => open({ kind: 'setup' })}>
-            AI setup <ArrowRight size={15} />
-          </button>
-        </div>
-      </section>
-    )
+    return <FirstLesson key={data.profile.id} />
   }
   return (
     <>
-      <section aria-label="Last 7 days" className="week-stats">
-        <div className="apart">
-          <h2>Last 7 days</h2>
-          <div
-            className="study-days"
-            aria-label={week.active + (week.active === 1 ? ' active day' : ' active days')}
-            role="img"
-          >
-            {week.data.map((day, i) => {
-              const studied = day.active > (week.data[i - 1]?.active ?? 0)
-              return (
-                <span
-                  key={day.date}
-                  className={studied ? 'studied' : ''}
-                  title={
-                    formatDate(day.date) +
-                    ' · ' +
-                    (studied && !day.time && !day.checks
-                      ? 'Lesson'
-                      : minutes(day.time) + ' · ' + day.checks + ' answered')
-                  }
-                />
-              )
-            })}
-          </div>
-        </div>
-        <dl>
-          <div>
-            <dt>Study time</dt>
-            <dd>{minutes(week.time)}</dd>
-          </div>
-          <div>
-            <dt>Answered</dt>
-            <dd>{week.checks}</dd>
-          </div>
-          <div>
-            <dt>Correct unaided</dt>
-            <dd aria-label={week.independent ? undefined : 'No verified unaided answers'}>
-              {week.independent ? (
-                <>
-                  {week.right}
-                  <span> / {week.independent}</span>
-                </>
-              ) : (
-                '—'
-              )}
-            </dd>
-          </div>
-        </dl>
-        {week.estimated > 0 && (
-          <small>Estimated time · {minutes(week.estimated)} (excluded from the total)</small>
-        )}
-        {data.partialHistory && <small>Recent records only</small>}
-      </section>
       {recent.length > 0 && (
         <section aria-label="Recent work" className="recent-work">
           <div className="apart">
@@ -172,7 +156,11 @@ function RecentProgress({ subjectId }: { subjectId?: string }) {
                 <span className="recent-title">
                   <strong>{w.title || w.topic}</strong>
                   <small>
-                    {[course?.name, w.topic !== w.title && w.topic !== course?.name ? w.topic : '']
+                    {[
+                      course?.name,
+                      w.help === 'assisted' ? 'With help' : w.help === 'independent' ? 'Unaided' : '',
+                      w.topic !== w.title && w.topic !== course?.name ? w.topic : '',
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </small>
@@ -186,6 +174,63 @@ function RecentProgress({ subjectId }: { subjectId?: string }) {
           })}
         </section>
       )}
+      <details>
+        <summary>Last 7 days</summary>
+        <section aria-label="Last 7 days" className="week-stats">
+          <div className="apart">
+            <h2>Study activity</h2>
+            <div
+              className="study-days"
+              aria-label={week.active + (week.active === 1 ? ' active day' : ' active days')}
+              role="img"
+            >
+              {week.data.map((day, i) => {
+                const studied = day.active > (week.data[i - 1]?.active ?? 0)
+                return (
+                  <span
+                    key={day.date}
+                    className={studied ? 'studied' : ''}
+                    title={
+                      formatDate(day.date) +
+                      ' · ' +
+                      (studied && !day.time && !day.checks
+                        ? 'Lesson'
+                        : minutes(day.time) + ' · ' + day.checks + ' answered')
+                    }
+                  />
+                )
+              })}
+            </div>
+          </div>
+          <dl>
+            <div>
+              <dt>Study time</dt>
+              <dd>{minutes(week.time)}</dd>
+            </div>
+            <div>
+              <dt>Answered</dt>
+              <dd>{week.checks}</dd>
+            </div>
+            <div>
+              <dt>Correct unaided</dt>
+              <dd aria-label={week.independent ? undefined : 'No verified unaided answers'}>
+                {week.independent ? (
+                  <>
+                    {week.right}
+                    <span> / {week.independent}</span>
+                  </>
+                ) : (
+                  '—'
+                )}
+              </dd>
+            </div>
+          </dl>
+          {week.estimated > 0 && (
+            <small>Estimated time · {minutes(week.estimated)} (excluded from the total)</small>
+          )}
+          {data.partialHistory && <small>Recent records only</small>}
+        </section>
+      </details>
     </>
   )
 }
@@ -223,12 +268,63 @@ export function Progress({
   useEffect(() => {
     const panel = practice.current
     if (!panel || !onPracticeLink || !subjectId) return
-    panel.open = true
-    const summary = panel.querySelector('summary')
+    panel.open = false
+    const summary =
+      panel.parentElement?.querySelector<HTMLElement>('article.suggestion') ?? panel.querySelector('summary')
     summary?.focus({ preventScroll: true })
-    summary?.scrollIntoView({ block: 'start' })
+    panel.parentElement?.scrollIntoView({ block: 'start' })
     onPracticeLink()
   }, [onPracticeLink, subjectId])
+  const draft =
+    selected.suggestions[0]?.kind === 'resume'
+      ? undefined
+      : selected.suggestions.slice(1, 3).find((p) => p.kind === 'resume')
+  const suggestion = (p: Recommendation) => {
+    const subject = data.subjects.find((s) => s.id === p.subjectId)!
+    const linked = data.commitments.find((c) => c.id === p.commitmentId)
+    return (
+      <article
+        className="suggestion"
+        tabIndex={-1}
+        key={p.commitmentId ?? [p.subjectId, p.kind, p.topic, p.title].join('/')}
+      >
+        <div>
+          <small className="row">
+            <Square index={subject.colour} />
+            {subject.name}
+            {linked && !p.needsTaskTopic && p.topic !== p.title ? ' · ' + p.topic : ''} ·{' '}
+            {p.practice?.languageFocus ? focusLabels[p.practice.languageFocus] : formats[p.mode]} ·{' '}
+            {p.minutes} min
+          </small>
+          <h3>{p.title}</h3>
+          <p>{p.reason}</p>
+          {linked && (
+            <button
+              className="textlink"
+              onClick={() => open({ kind: 'commitment', subjectId: linked.subjectId, item: linked })}
+            >
+              {p.overdue ? 'Reschedule or finish' : 'Update task'} <ArrowUpRight size={14} />
+            </button>
+          )}{' '}
+          {p.kind === 'resume' ? (
+            <button className="textlink" onClick={() => open({ kind: 'suggestion', item: p })}>
+              View suggested prompt <ArrowUpRight size={14} />
+            </button>
+          ) : (
+            <Copy
+              variant="textlink"
+              value={p.prompt}
+              label="Copy prompt"
+              onCopied={() => count(data.profile, 'copy_prompt')}
+            />
+          )}
+        </div>
+        <button className="textlink" onClick={() => choose(p)}>
+          {p.kind === 'resume' ? 'Open draft' : 'Practice options'} <ArrowRight size={15} />
+        </button>
+      </article>
+    )
+  }
   if (activeTimer)
     return (
       <section aria-labelledby="running-paper">
@@ -271,10 +367,8 @@ export function Progress({
           </button>
         </p>
       )}
-      <RecentProgress subjectId={selectedSubject?.id} />
       {courses.length > 0 && (
-        <details className="practice-options" ref={practice}>
-          <summary>Suggested practice</summary>
+        <section aria-label="Next practice">
           <div className="apart practice-head">
             <span>Time available</span>
             <label className="range">
@@ -294,84 +388,59 @@ export function Progress({
             </label>
           </div>
           {selected.suggestions.length > 0 ? (
-            <div className="list">
-              {selected.suggestions.slice(0, 3).map((p) => {
-                const subject = data.subjects.find((s) => s.id === p.subjectId)!
-                const linked = data.commitments.find((c) => c.id === p.commitmentId)
-                return (
-                  <article
-                    className="suggestion"
-                    key={p.commitmentId ?? [p.subjectId, p.kind, p.topic, p.title].join('/')}
-                  >
-                    <div>
-                      <small className="row">
-                        <Square index={subject.colour} />
-                        {subject.name}
-                        {linked && !p.needsTaskTopic && p.topic !== p.title ? ' · ' + p.topic : ''} ·{' '}
-                        {p.practice?.languageFocus ? focusLabels[p.practice.languageFocus] : formats[p.mode]}{' '}
-                        · {p.minutes} min
-                      </small>
-                      <h3>{p.title}</h3>
-                      <p>{p.reason}</p>
-                      {linked && (
-                        <button
-                          className="textlink"
-                          onClick={() =>
-                            open({ kind: 'commitment', subjectId: linked.subjectId, item: linked })
-                          }
-                        >
-                          {p.overdue ? 'Reschedule or finish' : 'Update task'} <ArrowUpRight size={14} />
-                        </button>
-                      )}{' '}
-                      {p.kind === 'resume' ? (
-                        <button className="textlink" onClick={() => open({ kind: 'suggestion', item: p })}>
-                          View suggested prompt <ArrowUpRight size={14} />
-                        </button>
-                      ) : (
-                        <Copy
-                          variant="textlink"
-                          value={p.prompt}
-                          label="Copy prompt"
-                          onCopied={() => count(data.profile, 'copy_prompt')}
-                        />
-                      )}
-                    </div>
-                    <button className="textlink" onClick={() => choose(p)}>
-                      {p.kind === 'resume' ? 'Open draft' : 'Practice options'} <ArrowRight size={15} />
-                    </button>
-                  </article>
-                )
-              })}
-            </div>
+            <div className="list">{suggestion(selected.suggestions[0])}</div>
           ) : (
             <p className="dim">No suggestions yet.</p>
           )}
-          <div className="row">
-            <button
-              className="textlink"
-              onClick={() =>
-                open({
-                  kind: 'prompt',
-                  title: 'What did you cover today?',
-                  value: [
-                    'I have ' + budget + ' minutes. Help me revisit today’s class. ' + openLesson,
-                    sourceRules,
-                    prefs.pauseSaves
-                      ? 'Keep this lesson private.'
-                      : 'If connected, check my saved subject first and ask before updating it. Otherwise finish with a short recap I can save.',
-                  ].join('\n'),
-                })
-              }
-            >
-              Review today’s class <ArrowRight size={15} />
-            </button>
+          {draft && (
+            <div className="apart">
+              <span>{draft.topic}</span>
+              <button className="textlink" onClick={() => choose(draft)}>
+                Open draft <ArrowRight size={15} />
+              </button>
+            </div>
+          )}
+          <details className="practice-options" ref={practice}>
+            <summary>More practice</summary>
+            <div className="list">
+              {selected.suggestions
+                .slice(1, 3)
+                .filter((item) => item !== draft)
+                .map(suggestion)}
+            </div>
+            <div className="row">
+              {draft && (
+                <button className="textlink" onClick={() => open({ kind: 'suggestion', item: draft })}>
+                  View draft prompt <ArrowUpRight size={14} />
+                </button>
+              )}
+              <button
+                className="textlink"
+                onClick={() =>
+                  open({
+                    kind: 'prompt',
+                    title: 'What did you cover today?',
+                    value: [
+                      'I have ' + budget + ' minutes. Help me revisit today’s class. ' + openLesson,
+                      sourceRules,
+                      prefs.pauseSaves
+                        ? 'Keep this lesson private.'
+                        : 'If connected, check my saved subject first and ask before updating it. Otherwise finish with a short recap I can save.',
+                    ].join('\n'),
+                  })
+                }
+              >
+                Review today’s class <ArrowRight size={15} />
+              </button>
 
-            <a className="textlink" href="#papers">
-              Create a paper <ArrowRight size={14} />
-            </a>
-          </div>
-        </details>
+              <a className="textlink" href="#papers">
+                Create a paper <ArrowRight size={14} />
+              </a>
+            </div>
+          </details>
+        </section>
       )}
+      <RecentProgress subjectId={selectedSubject?.id} />
       {!subjectId && <CheckInPrompt />}
       {courses.length > 0 && (
         <>
@@ -396,7 +465,7 @@ export function Progress({
             {total > 0 && (
               <p className="dim">
                 {commitments.length} {commitments.length === 1 ? 'task' : 'tasks'} due in the next 7 days ·{' '}
-                {minutes(total)} planned
+                {minutes(total)} of work left
               </p>
             )}
             <ReviewList subjectId={subjectId} reviews={selected.reviews} today={today} />
