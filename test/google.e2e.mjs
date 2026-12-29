@@ -23,6 +23,10 @@ async function setup(t, width = 390) {
         const { code_verifier, auth_code } = JSON.parse(init.body)
         assert.equal(auth_code, 'test-auth-code')
         assert.equal(createHash('sha256').update(code_verifier).digest('base64url'), state.challenge)
+        if (state.rejectOnce) {
+          state.rejectOnce = false
+          return new Response('private broker error', { status: 400 })
+        }
         return Response.json({
           access_token: 'broker',
           provider_token: 'google',
@@ -39,10 +43,11 @@ async function setup(t, width = 390) {
       })
     },
   }
-  const state = { cancel: false, challenge: '', preview: '' }
+  const state = { rejectOnce: false, cancel: false, challenge: '', preview: '' }
   await page.route(google.url + '/**', async (route) => {
     const target = new URL(route.request().url())
     assert.equal(target.pathname, '/auth/v1/authorize')
+    assert.equal(target.searchParams.get('scopes'), 'openid')
     assert.equal(target.searchParams.get('redirect_to'), origin + '/auth/callback')
     assert.doesNotMatch(target.href, /invitation-secret|assistant-secret|code_verifier/)
     state.challenge = target.searchParams.get('code_challenge')
@@ -100,7 +105,7 @@ test(
     await page.goto('/app?intent=create&setup=1&ai=Claude&method=recall')
     await expect(link('Back to setup')).toHaveAttribute('href', '/setup?ai=Claude&method=recall')
     await expect(page.locator('.auth-intro')).toContainText('Claude')
-    const login = button('Sign up with Google')
+    const login = button('Continue with Google')
     await expect(button('New account')).toHaveCount(0)
     await expect(button('Use a saved passkey')).toHaveCount(0)
     await expect(login).toBeVisible()
@@ -143,10 +148,10 @@ test(
     await button('Account and settings').click()
     await button('Sign out').click()
     await link('Sign in').click()
-    await expect(button('Sign in with Google')).toBeVisible()
+    await expect(button('Continue with Google')).toBeVisible()
     await expect(page.locator('main')).not.toContainText(/passkey|New account/i)
     await capture('google-login-phone')
-    await button('Sign in with Google').click()
+    await button('Continue with Google').click()
     await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     assert.equal(await db.prepare('SELECT count(*) AS n FROM users').first('n'), 1)
@@ -161,15 +166,14 @@ test(
     const { page, button, capture, state, db, errors } = await setup(t, 1280)
     state.cancel = true
     await page.goto('/app#invite=invitation-secret')
-    await button('Sign in with Google').click()
+    await button('Continue with Google').click()
     await expect(page.getByText('Google sign-in was cancelled.')).toBeVisible()
     assert.equal(new URL(page.url()).hash, '#invite=invitation-secret')
     assert.equal(new URL(page.url()).search, '')
     state.cancel = false
     await page.goto('/app')
     await capture('google-login-desktop')
-    await button('Other sign-in options').click()
-    await button('New account').click()
+    await button('Create an account without Google').click()
     await page.getByLabel('First name or nickname').fill('Alex Sample')
     await page.locator('[name=terms]').check()
     await button('Create free account').click()
@@ -195,7 +199,7 @@ test(
     await button('Sign out').click()
     await page.waitForURL('**/')
     await page.goto('/authorize?state=assistant-secret&client_id=test')
-    await button('Sign in with Google').click()
+    await button('Continue with Google').click()
     await expect(page.getByText('Study demo')).toBeVisible()
     assert.equal(state.preview, '?state=assistant-secret&client_id=test')
     await expect(page.getByRole('heading', { name: 'Connect your study record?' })).toBeVisible()
@@ -209,7 +213,7 @@ test(
   async (t) => {
     const { page, button, capture, errors } = await setup(t, 320)
     await page.goto('/app')
-    await button('Sign in with Google').waitFor()
+    await button('Continue with Google').waitFor()
     await capture('google-login-320')
     await page.evaluate(() =>
       sessionStorage.setItem(
@@ -222,13 +226,40 @@ test(
       ),
     )
     await page.goto('/auth/callback?code=untrusted')
-    await expect(button('Sign in with Google')).toBeVisible()
+    await expect(button('Continue with Google')).toBeVisible()
     assert.equal(page.url(), origin + '/app')
-    await button('Other sign-in options').click()
-    await button('Back to Google').click()
-    await expect(button('Sign in with Google')).toBeVisible()
-    await button('Other sign-in options').click()
+    await button('Use a saved key').click()
+    await button('Back to sign-in').click()
+    await expect(button('Continue with Google')).toBeVisible()
+    await button('Use a saved key').click()
     await expect(page.locator('input[name=key]')).toBeVisible()
     assert.deepEqual(errors, [])
+  },
+)
+
+test(
+  'A failed Google exchange can be retried without losing the assistant request or creating a duplicate account',
+  { skip: !local },
+  async (t) => {
+    const { page, button, state, db, capture } = await setup(t, 390)
+    state.rejectOnce = true
+    await page.goto('/authorize?state=assistant-secret&client_id=test')
+    await button('Continue with Google').click()
+    await expect(page.getByText(/We couldn’t confirm this sign-in/)).toBeVisible()
+    await expect(page.locator('main')).not.toContainText(/private broker error|GM-|New account|passkey/)
+    await expect(page.locator('.auth-intro')).toHaveCount(1)
+    await capture('google-retry-phone')
+    await button('Create an account without Google').click()
+    await expect(page.locator('input[name=name]')).toBeVisible()
+    await expect(page.locator('input[name=key]')).toHaveCount(0)
+    await button('Back to sign-in').click()
+    await button('Continue with Google').click()
+    await expect(page.getByText('alex@example.test')).toBeVisible()
+    assert.equal(await db.prepare('SELECT count(*) AS n FROM users').first('n'), 0)
+    await page.locator('input[name=terms]').check()
+    await button('Create free account').click()
+    await expect(page.getByText('Study demo')).toBeVisible()
+    assert.equal(state.preview, '?state=assistant-secret&client_id=test')
+    assert.equal(await db.prepare('SELECT count(*) AS n FROM users').first('n'), 1)
   },
 )

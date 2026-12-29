@@ -156,6 +156,12 @@ export function SignIn({
     selectAccount(p.id)
     onUser(p, isNew)
   }
+  function openManual(signup: boolean) {
+    setCreate(signup)
+    setManual(true)
+    setNotice(undefined)
+    say('')
+  }
   const googleFirst = google && !ticket && !manual
   const reviewing = location.pathname === '/authorize'
   const fromSetup =
@@ -169,7 +175,7 @@ export function SignIn({
   return (
     <AccessPage backToSetup={fromSetup && setupLink(fromSetup)}>
       <div className={googleFirst ? 'stack google-first' : 'stack'}>
-        {manual && !ticket && (
+        {manual && !google && !ticket && (
           <div className="choice">
             {['Sign in', 'New account'].map((text, i) => (
               <button
@@ -193,24 +199,29 @@ export function SignIn({
             : create
               ? 'Create your account'
               : googleFirst
-                ? 'Welcome to Grademy'
-                : 'Sign in to Grademy'}
+                ? reviewing
+                  ? 'Connect your tutor'
+                  : 'Welcome to Grademy'
+                : google
+                  ? 'Use your saved key'
+                  : 'Sign in to Grademy'}
         </h1>
-        {reviewing ? (
+        {googleFirst && !location.hash.startsWith('#invite=') && (
           <p className="auth-intro">
-            Sign in to see what this assistant wants to access before you decide whether to connect.
+            {reviewing
+              ? 'Sign in or create a free account. You’ll review permissions before connecting.'
+              : fromSetup
+                ? `Sign in or create a free account to continue with ${fromSetup.host}.`
+                : 'Sign in or create a free account to keep your progress across chats.'}
           </p>
-        ) : !location.hash.startsWith('#invite=') && googleFirst ? (
+        )}
+        {manual && google && !ticket && (
           <p className="auth-intro">
-            {fromSetup
-              ? create
-                ? `Your free Grademy account keeps the work you choose to save as you study with ${fromSetup.host}.`
-                : `Sign in or create a free account to continue with the prompt you chose for ${fromSetup.host}.`
-              : create
-                ? 'Use your Google account to keep your subjects and progress together across devices.'
-                : 'Sign in to see your progress, or create a free account if this is your first visit.'}
+            {create
+              ? 'We’ll give you a private key to save in your password manager. You’ll need it to sign in again.'
+              : 'Use the key you saved when you created your Grademy account.'}
           </p>
-        ) : null}
+        )}
         {location.hash.startsWith('#invite=') && (
           <p className="callout">
             {!token ? (
@@ -231,20 +242,20 @@ export function SignIn({
         )}
         {googleFirst && (
           <>
+            {notice && !error && (
+              <p className="callout" role="status">
+                {notice}
+              </p>
+            )}
             <button className="google-signin" disabled={busy} onClick={() => run(() => startGoogle('login'))}>
               <span aria-hidden="true" />
-              {create ? 'Sign up with Google' : 'Sign in with Google'}
+              {busy ? 'Opening Google…' : 'Continue with Google'}
             </button>
-            <button
-              className="textlink"
-              disabled={busy}
-              onClick={() => {
-                setManual(true)
-                setNotice(undefined)
-                say('')
-              }}
-            >
-              Other sign-in options <ArrowRight size={15} />
+            <button className="textlink" disabled={busy} onClick={() => openManual(true)}>
+              Create an account without Google <ArrowRight size={15} />
+            </button>
+            <button className="textlink" disabled={busy} onClick={() => openManual(false)}>
+              Use a saved key
             </button>
           </>
         )}
@@ -269,10 +280,12 @@ export function SignIn({
             disabled={busy}
             onClick={() => {
               setManual(false)
+              setNotice(undefined)
+              setCreate(params.get('intent') === 'create')
               say('')
             }}
           >
-            Back to Google
+            Back to sign-in
           </button>
         )}
         {(manual || ticket) &&
@@ -404,7 +417,7 @@ export function SignIn({
             <a href="/support">Having trouble signing in?</a>
           </small>
         )}
-        {notice && !error && (
+        {!googleFirst && notice && !error && (
           <p className="callout" role="status">
             {notice}
           </p>

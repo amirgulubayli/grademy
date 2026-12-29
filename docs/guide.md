@@ -8,7 +8,7 @@ Start with one thing you want to do. [See a five-minute language lesson and othe
 
 1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Paste it into the chat where you want to study. If you [try a lesson](https://grademy.io/#try) first, **Try on my topic** brings the teaching method into your prompt without copying your example answers.
 2. If you’re connected, the tutor can start straight away. Otherwise, follow the setup link in its reply or open **Setup help**. To try a lesson without saving, tell the tutor what you’re studying. Keep sign-in keys out of chat.
-3. Sign in to Grademy and review the permissions before approving. You can choose Google or open **Other sign-in options** for a passkey or private sign-in key. New users confirm their name, role and agreement to the terms. If you create a sign-in key, store it in a password manager while it’s visible.
+3. Sign in to Grademy and review the permissions before approving. You can choose Google or open **Use a saved key** for a passkey or private sign-in key. New users confirm their name, role and agreement to the terms. If you create a sign-in key, store it in a password manager while it’s visible.
 4. Tell the tutor what you’re studying, share a worksheet or pick up an unfinished question. For a new course, check the suggested subject, topics and any dates before agreeing to save them.
 
 **Already studying here?** Sign in with your existing method. Open **Account → Sign-in and security → Link Google** and confirm which account to use. This keeps your work together. You can add a passkey, create a backup key or remove Google after saving a key. Google sign-in does not grant your AI access.

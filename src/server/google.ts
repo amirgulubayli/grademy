@@ -9,7 +9,7 @@ export type GoogleConfig = {
 }
 
 const retry = 'This Google sign-in expired. Start again in the same tab.'
-const unavailable = 'Google sign-in didn’t finish. Try again or use another sign-in method.'
+const unavailable = 'We couldn’t reach the sign-in service. Try again in this tab.'
 const handle = z.string().regex(/^[\w-]{43}$/)
 const lifetime = 5 * 60_000
 const cookieName = (origin: string) => sessionName(origin) + '-google'
@@ -21,6 +21,7 @@ async function verifiedIdentity(config: GoogleConfig, code: string, verifier: st
   const auth = config.url + '/auth/v1'
   const apikey = config.publishableKey
   let sessionToken = ''
+  let problem = unavailable
   try {
     const exchange = await request(auth + '/token?grant_type=pkce', {
       method: 'POST',
@@ -29,6 +30,7 @@ async function verifiedIdentity(config: GoogleConfig, code: string, verifier: st
       redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     })
+    problem = 'We couldn’t confirm this sign-in. Choose your Google account again in this tab.'
     if (!exchange.ok) throw new Error()
     const session = z
       .object({
@@ -45,6 +47,7 @@ async function verifiedIdentity(config: GoogleConfig, code: string, verifier: st
       })
       .parse(await exchange.json())
     sessionToken = session.access_token
+    problem = 'We couldn’t verify your Google profile. Try again and allow access to your name and email.'
     if (!session.provider_token) throw new Error()
     const response = await request('https://openidconnect.googleapis.com/v1/userinfo', {
       method: 'GET',
@@ -61,6 +64,7 @@ async function verifiedIdentity(config: GoogleConfig, code: string, verifier: st
         given_name: z.string().trim().max(256).optional(),
       })
       .parse(await response.json())
+    problem = 'We couldn’t match your Google account. Try again with one account.'
     if (!session.user.identities.some((i) => i.provider === 'google' && i.identity_data?.sub === user.sub))
       throw new Error()
     return {
@@ -69,7 +73,7 @@ async function verifiedIdentity(config: GoogleConfig, code: string, verifier: st
       name: user.given_name?.slice(0, 64),
     }
   } catch {
-    throw new ApiError(401, unavailable)
+    throw new ApiError(401, problem)
   } finally {
     // End only the temporary broker session. Do not sign the person out on other devices.
     if (sessionToken) {
@@ -156,6 +160,8 @@ export async function googleRoute(
     const url = new URL('/auth/v1/authorize', config.url)
     url.search = new URLSearchParams({
       provider: 'google',
+      // Supabase already includes email and profile. UserInfo needs OpenID identity.
+      scopes: 'openid',
       redirect_to: origin + '/auth/callback',
       code_challenge: await digest(verifier),
       code_challenge_method: 's256',

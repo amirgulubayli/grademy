@@ -102,6 +102,7 @@ function service(db = openLocalDatabase(':memory:')) {
       const target = new URL(url)
       assert.equal(target.origin + target.pathname, broker + '/auth/v1/authorize')
       assert.equal(target.searchParams.get('provider'), 'google')
+      assert.equal(target.searchParams.get('scopes'), 'openid')
       assert.equal(target.searchParams.get('redirect_to'), origin + '/auth/callback')
       assert.equal(target.searchParams.get('code_challenge_method'), 's256')
       assert.doesNotMatch(url, /[?&](?:key|access_token|state)=/)

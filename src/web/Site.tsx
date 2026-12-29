@@ -523,9 +523,9 @@ export function Policy({ path }: { path: string }) {
         </p>
         <h2>How do I get back into my account?</h2>
         <p>
-          Use your linked Google account or choose <strong>Other sign-in options</strong> for a saved passkey
-          or a private sign-in key. If you’re signed in on another device, you can add a passkey or replace
-          your key there. Without a working sign-in method, we can’t verify that the record is yours.
+          Use your linked Google account or choose <strong>Use a saved key</strong> for a saved passkey or a
+          private sign-in key. If you’re signed in on another device, you can add a passkey or replace your
+          key there. Without a working sign-in method, we can’t verify that the record is yours.
         </p>
         <h2>What does Grademy cost?</h2>
         <p>
