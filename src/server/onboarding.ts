@@ -215,7 +215,7 @@ export async function applyOnboarding(ctx: Context, raw: unknown, via: 'dashboar
         savedAt: ctx.now,
         created: courses.map((s) => ({ subjectId: s.id, name: s.name })),
         retained: review.retained,
-        next: 'Call get_onboarding to choose one starting step.',
+        next: 'If asked to start, follow the named module immediately. Use its subjectId with get_lesson_plan and present_question for a short prerequisite check. Give a reason for the check instead of repeating the syllabus. Otherwise call get_onboarding to choose one starting step.',
       },
     }
   })

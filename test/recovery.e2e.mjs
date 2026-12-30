@@ -27,11 +27,13 @@ test('A programme travels across two connections and only the authorised one can
   try {
     await api('/api/auth/create', { name: 'Alex Sample', timezone: 'UTC', adult: true })
     await page.goto('/app#progress')
+    await page.getByRole('button', { name: 'Use Moodle', exact: true }).click()
     await page.getByText('Import a Moodle course', { exact: true }).click()
     await expect(
       page.getByText(/Your school can enable course imports|Only use a web service token/),
     ).toBeVisible()
     await fits(page, 'first course')
+    await page.keyboard.press('Escape')
     const a = await connect('First tutor'),
       b = await connect('Second tutor')
     assert.equal((await a('get_study_context', { planning: true })).opening.action, 'review-modules')
@@ -50,6 +52,16 @@ test('A programme travels across two connections and only the authorised one can
       confirm: true,
     })
     assert.equal(saved.created.length, 2)
+    assert.match(saved.next, /present_question/)
+    const plan = await a('get_lesson_plan', { subjectId: saved.created[0].subjectId, topic: 'Maps' })
+    assert.match(plan.lessonDirection, /present_question/)
+    const first = await a('present_question', {
+      topic: 'Maps',
+      prompt: 'Which scale shows more detail?',
+      choices: ['1:500', '1:5000'],
+    })
+    assert.equal(first.question.choices.length, 2)
+    assert.equal((await api('/api/workspace')).work.length, 0)
     const next = await b('get_study_context', { planning: true })
     assert.equal(next.recovery.moduleCount, 2)
     assert.equal(next.recovery.subjectsWithDate, 0)

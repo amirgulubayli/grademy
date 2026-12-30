@@ -71,13 +71,16 @@ test('An SDK host opens the served widget and records a draft, help and an answe
     const uri = tools.tools.find((t) => t.name === 'start_practice')._meta.ui.resourceUri
     const resource = await client.readResource({ uri })
     const html = resource.contents[0].text
+    const previous = await client.readResource({ uri: 'ui://grademy/practice-v1.html' })
+    assert.equal(previous.contents[0].text, html)
     const host = await build({
       stdin: {
         contents: `import {AppBridge,PostMessageTransport} from '@modelcontextprotocol/ext-apps/app-bridge'
       window.mount=async({html,result})=>{
-        const bridge=new AppBridge(null,{name:'Isolated test host',version:'1.0.0'},{serverTools:{},logging:{},updateModelContext:{}})
+        const bridge=new AppBridge(null,{name:'Isolated test host',version:'1.0.0'},{serverTools:{},logging:{},updateModelContext:{},message:{text:{}}})
         const frame=document.querySelector("iframe")
         bridge.oncalltool=async params=>window.studyCall({name:params.name,arguments:params.arguments})
+        bridge.onmessage=async ({content})=>{window.reply=content[0].text;return {isError:!!window.rejectReply}}
         bridge.onupdatemodelcontext=async()=>({})
         bridge.oninitialized=async()=>{await bridge.sendToolResult(result)}
         const transport=new PostMessageTransport(frame.contentWindow,frame.contentWindow)
@@ -176,6 +179,46 @@ test('An SDK host opens the served widget and records a draft, help and an answe
     assert.equal(finished.firstAnswer, 'Positive')
     assert.equal(finished.status, 'review')
     assert.equal(finished.correct, null)
+    await part.getByText('Review with my tutor').click()
+    await expect.poll(() => page.evaluate(() => window.reply)).toContain(finished.id)
+    const card = await client.callTool({
+      name: 'present_question',
+      arguments: {
+        topic: 'Methods 3 · Fourier series',
+        prompt: 'How does each function change when you replace x with −x?',
+        items: ['x²', 'x³', 'sin x'],
+        choices: ['Even', 'Odd', 'Neither'],
+        reasoning: 'What rule did you use?',
+        hint: 'Compare f(−x) with f(x) and −f(x).',
+      },
+    })
+    assert(!card.isError)
+    assert.equal(card.structuredContent.question.hint, undefined)
+    assert.equal(tools.tools.find((t) => t.name === 'present_question')._meta.ui.resourceUri, uri)
+    await page.reload()
+    await page.addScriptTag({ content: host.outputFiles[0].text })
+    await page.evaluate((props) => window.mount(props), { html, result: card })
+    const quick = page.frameLocator('iframe')
+    const send = quick.getByRole('button', { name: 'Send answer to tutor' })
+    await expect(send).toBeDisabled()
+    await quick.getByRole('group', { name: 'x²' }).getByText('Even').click()
+    await quick.getByRole('group', { name: 'x³' }).getByText('Odd').click()
+    await expect(send).toBeDisabled()
+    await quick.getByRole('group', { name: 'sin x' }).getByText('Odd').click()
+    await quick.getByText('Get a hint').click()
+    await expect(quick.getByText(/Compare f/)).toBeVisible()
+    await quick.getByLabel('What rule did you use?').fill('I substituted −x.')
+    await page.evaluate(() => (window.rejectReply = true))
+    await send.click()
+    await expect(quick.getByLabel('Reply for chat')).toHaveValue(/x² → Even/)
+    await page.evaluate(() => (window.rejectReply = false))
+    await send.click()
+    await expect(quick.getByText('Sent to chat')).toBeVisible()
+    const answer = await page.evaluate(() => window.reply)
+    assert.match(answer, /sin x → Odd/)
+    assert.match(answer, /I used a hint/)
+    assert.match(answer, /I substituted/)
+    assert.equal((await api('/api/workspace')).work.length, 2)
     assert.deepEqual(errors, [])
   } catch (e) {
     if (errors.length) t.diagnostic(errors.join(', '))

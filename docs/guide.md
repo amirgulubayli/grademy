@@ -2,6 +2,12 @@
 
 [Get started](https://grademy.io/setup) · [Dashboard](https://grademy.io/app) · [Run locally](../README.md#run-locally) · [Host your own](hosting.md)
 
+## Interactive questions in chat
+
+Start a study thread with Grademy and name the topic. For example, “Start Methods 3 with a quick check on symmetry.” On hosts that support MCP Apps, the tutor can present choices, a classification grid or a written response. Use **Get a hint** for a cue or **Explain first** for a worked example. **Send answer to tutor** sends your response to the current chat. If the host declines the message, copy the prepared text instead. The quick check does not create an attempt in Grademy.
+
+For tracked practice, approve a saved question. **Review with my tutor** asks the tutor to read the existing submission before moving on. You can still reply in plain chat. A host controls tool selection on each turn and can require a fresh mention or tool refresh. The server cannot pin itself to a conversation.
+
 ## Catch up across several courses
 
 Tell your connected tutor which courses you’re taking and where you’ve fallen behind. Share a syllabus if you have one. It can review up to 20 new modules together, show dependencies and ask before adding them. A month such as April stays an exam window until you confirm a date. Your degree and year are optional and appear in the approved course sources.

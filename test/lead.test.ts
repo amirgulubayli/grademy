@@ -77,3 +77,27 @@ test('MCP leads with synced Moodle tasks, isolates accounts and drops the snapsh
   await db.prepare('DELETE FROM moodle_connections WHERE owner=?').bind(student.account).run()
   assert.equal((await read('get_study_context', {})).moodle, undefined)
 })
+
+test('interactive questions are available without logging or course setup, including on read-only connections', async (t) => {
+  const { learner } = localStudy(t)
+  const student = await learner()
+  const chat = await student.connect('Read only', false)
+  const context = await chat('get_study_context', {})
+  assert.match(String(context.lessonDirection), /present_question/)
+  const lesson = await chat('get_lesson_plan', { objective: 'Fourier series', task: 'distinguish' })
+  assert.match(String(lesson.lessonDirection), /present_question/)
+  for (const q of [
+    {
+      topic: 'Methods 3',
+      prompt: 'Classify each function.',
+      items: ['x²', 'sin x'],
+      choices: ['Even', 'Odd', 'Neither'],
+    },
+    { topic: 'Spanish', prompt: 'Choose a greeting.', choices: ['Hola', 'Adiós'] },
+    { topic: 'History', prompt: 'What is the author assuming?' },
+  ]) {
+    const result = await chat('present_question', q)
+    assert.deepEqual(result.question, q)
+  }
+  assert.equal((await student.web()).work.length, 0)
+})
