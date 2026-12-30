@@ -2,7 +2,7 @@
 
 [Study guide](guide.md) · [Hosting](hosting.md) · [Contributing](../CONTRIBUTING.md)
 
-A learner can open Progress, answer one question and pick up in a different connected tutor. This works with **Only when I visit**, the default. No notification permission, scheduled worker or background model is required. Phone delivery is an optional, disabled-by-default pilot. The automated checks below use a local collector. Physical phone delivery, locked-screen behaviour and hosted limits still require a consenting pilot.
+A learner can open Progress, answer one question and pick up in a different connected tutor. This works with **Only when I visit**, the default. No notification permission, scheduled worker or background model is required. The hosted Grademy service supports opt-in Web Push. Self-hosted delivery is disabled by default. The automated checks below use a local collector. Physical phone delivery, locked-screen behaviour and hosted limits still require a consenting pilot.
 
 ## Set up a schedule
 
@@ -29,7 +29,7 @@ Connected clients read `get_check_in` or the check-in supplied on an unrestricte
 Run the normal [installation and migration steps](hosting.md). The additive [0012 migration](../migrations/0012_checkins.sql) depends on the academic plan in 0011. Local startup applies migrations in order. Always use a disposable database for tests.
 
 - Keep `GRADEMY_PUSH_ENABLED` unset for the ordinary deployment. This leaves delivery off and omits the Cloudflare trigger. No VAPID keys are needed for visits or the calendar.
-- For a separate pilot instance use a private VAPID key pair dedicated to that instance. For example, the [web-push CLI](https://github.com/web-push-libs/web-push#command-line) supports `web-push generate-vapid-keys --json`. Run it privately outside the checkout. Never paste keys, cookies or push endpoints in a tutor, public ticket or fixture.
+- Use a private VAPID key pair dedicated to each instance. Keep the same keys across releases. For example, the [web-push CLI](https://github.com/web-push-libs/web-push#command-line) supports `web-push generate-vapid-keys --json`. Run it privately outside the checkout. Never paste keys, cookies or push endpoints in a tutor, public ticket or fixture.
 - Set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` to the base64url strings. Set `VAPID_SUBJECT` to the operator’s monitored `mailto:` address or HTTPS contact URL. The subject is visible to the push broker. Only the public key goes to the signed-in browser. Key rotation requires enrolling devices again.
 - For Node, inject those three values and `GRADEMY_PUSH_ENABLED=on` into the server process at startup. The single process runs one bounded check per minute while awake. Keep the server running. A phone connecting to a laptop needs a trusted HTTPS origin. Loopback addresses on a phone refer to that phone.
 - For Cloudflare, supply the three VAPID values as [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/) on the isolated target. Set `GRADEMY_PUSH_ENABLED=on` in the build process before `npm run worker:build`. Inspect the prebuilt configuration for the right DB, three secret bindings and one [UTC Cron Trigger](https://developers.cloudflare.com/workers/configuration/cron-triggers/) every minute. Follow the dry run and deployment steps in the hosting guide. The source config contains no key values. Trigger changes can take time to propagate.

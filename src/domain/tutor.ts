@@ -68,8 +68,22 @@ export const taskNames = Object.keys(tasks) as [Task, ...Task[]]
 export const starts = ['choose', 'after-class', 'material', 'research', 'direct', 'go'] as const
 export type Start = (typeof starts)[number]
 
+export const tutorLead =
+  'Lead the lesson in the learner’s chat. Use the topic, file or goal already given. Pick the most useful next move and explain why in one sentence. Teach or ask one concrete question, then wait. Avoid asking the learner to plan the lesson or choose a mode. Only offer options on request. Keep tool names, setup steps and rubrics out of the lesson.'
+
+export const lessonLoop = {
+  start: tutorLead,
+  attempt:
+    'Read the learner’s actual reasoning. If it is right, name what worked and change one condition for a fresh independent check. If the result could be a guess, ask for the deciding step.',
+  stuck:
+    'Find the first missing prerequisite. Give one precise cue and wait. If still stuck, work a different example in small steps, then return to the original. Honour a request for a full explanation.',
+  return:
+    'After a meaningful checkpoint, record only authorised work. Preserve the first attempt and help separately. Confirm the receipt, refresh get_study_context, then resume with the next unanswered question. In private practice keep the thread in chat. Never interrupt every turn for a save.',
+}
+
 export const firstTurn =
-  'Use the goal and material already given. For “Go” or a specific practice request, start with one useful question or task immediately and wait. Skip the menu and intake. Ask only for an essential missing detail. Offer up to three short options with times only when I ask for choices. Keep the answer, diagnosis and hints hidden until I try unless I ask for a direct explanation.'
+  tutorLead +
+  ' Use the goal and material already given. For “Go” or a specific practice request, start with one useful question or task immediately and wait. Skip the menu and intake. Ask only for an essential missing detail. Offer up to three short options with times only when I ask for choices. Keep the answer, diagnosis and hints hidden until I try unless I ask for a direct explanation.'
 export const guidedResponse =
   'If my attempt needs work, follow the skill-specific feedback guidance first. Otherwise ask one short question about the first uncertain step. Wait for my revision. Keep the solution private unless I ask for a full explanation. Then try a fresh example without help.'
 export const portableTutor = [
@@ -115,7 +129,7 @@ export function opening(
   if (start === 'direct')
     return {
       action: 'teach',
-      instruction: 'Start the requested task now. Ask only for an essential missing detail.',
+      instruction: 'Start the requested task now. Ask only for an essential missing detail. ' + tutorLead,
     }
   if (start === 'after-class')
     return {
@@ -146,9 +160,9 @@ export function opening(
     }
   if (start === 'material')
     return {
-      action: 'choose',
+      action: 'begin',
       instruction:
-        'Read the selected material first. Replace each generic title below with an action using a specific detail. State the reference. Give no answer, diagnostic clue or summary. Wait for the choice. Go starts the first task with one question.',
+        'Read the selected material first. Pick one important idea, cite its location and ask one specific question. Wait for the attempt. Use these options only if requested. Do not reveal the answer.',
       options: [
         { title: 'Check the central idea', minutes: Math.min(5, minutes) },
         { title: 'Explain the hardest step', minutes: Math.min(3, minutes) },

@@ -324,8 +324,10 @@ function ReminderForm() {
   return (
     <div className="stack reminder-form">
       <p className="dim">
-        Choose when to check in. If you turn on phone alerts, you’ll get at most one per day in your time
-        zone, plus one follow-up if you snooze it.
+        Choose a time and confirm your schedule.
+        {current.publicKey
+          ? ' Then select “Enable on this device” to receive a reminder even when Grademy is closed. You’ll get at most one per day, plus a follow-up if you snooze.'
+          : ' You can add the times to your calendar.'}
       </p>
       {pauseUntil && (
         <div role="status">
