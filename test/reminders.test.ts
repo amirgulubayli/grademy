@@ -238,6 +238,17 @@ test('G13.3 · unavailable timetables and the start of a protected class suppres
   assert.equal(packets.length, 0)
 })
 
+test('a push broker redirect is a failed delivery and is never followed or retried', async (t) => {
+  const { advance, tick, packets, setStatus } = await fixture(t)
+  setStatus(307)
+  advance(minute)
+  assert.equal((await tick()).failed, 1)
+  assert.equal(packets[0].redirect, 'manual')
+  advance(minute)
+  assert.equal((await tick()).checked, 0)
+  assert.equal(packets.length, 1)
+})
+
 test('browser push registration is explicit, encrypted to its browser broker and never double-dispatched', async (t) => {
   const { api, settings, action, packets, advance, tick, jobs, subscription, web } = await fixture(t)
   const browser = await settings()
@@ -258,7 +269,7 @@ test('browser push registration is explicit, encrypted to its browser broker and
   assert.equal((await jobs())[0].state, 'accepted')
   assert.equal(packets.length, 1)
   const packet = packets[0]
-  assert.equal(packet.redirect, 'error')
+  assert.equal(packet.redirect, 'manual')
   assert.equal(packet.credentials, 'omit')
   const headers = new Headers(packet.headers)
   assert.equal(headers.get('content-encoding'), 'aes128gcm')

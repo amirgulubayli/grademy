@@ -18,7 +18,7 @@ async function service(t: TestContext) {
     assert.equal(url, 'https://' + host + '/webservice/rest/server.php')
     assert.equal(init.method, 'POST')
     assert.equal(init.credentials, 'omit')
-    assert.equal(init.redirect, 'error')
+    assert.equal(init.redirect, 'manual')
     const args = new URLSearchParams(String(init.body))
     assert.equal(args.get('wstoken'), token)
     const method = args.get('wsfunction')!

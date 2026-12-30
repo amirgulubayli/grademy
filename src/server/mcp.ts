@@ -150,7 +150,7 @@ export async function serveMcp(
       .run()
   }
   const server = new McpServer(
-    { name: 'grademy', version: '0.8.1' },
+    { name: 'grademy', version: '0.8.2' },
     { instructions: guide + planningInstructions },
   )
   function tool<S extends z.ZodObject>(

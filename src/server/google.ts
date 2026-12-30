@@ -27,7 +27,7 @@ async function verifiedIdentity(config: GoogleConfig, code: string, verifier: st
       method: 'POST',
       headers: { apikey, 'Content-Type': 'application/json' },
       body: JSON.stringify({ auth_code: code, code_verifier: verifier }),
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(10_000),
     })
     problem = 'We couldn’t confirm this sign-in. Choose your Google account again in this tab.'
@@ -52,7 +52,7 @@ async function verifiedIdentity(config: GoogleConfig, code: string, verifier: st
     const response = await request('https://openidconnect.googleapis.com/v1/userinfo', {
       method: 'GET',
       headers: { Authorization: 'Bearer ' + session.provider_token },
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(8_000),
     })
     if (!response.ok) throw new Error()
@@ -80,7 +80,7 @@ async function verifiedIdentity(config: GoogleConfig, code: string, verifier: st
       await request(auth + '/logout?scope=local', {
         method: 'POST',
         headers: { apikey, Authorization: 'Bearer ' + sessionToken },
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(2500),
       }).catch(() => {})
     }

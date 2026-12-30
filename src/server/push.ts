@@ -80,7 +80,7 @@ export async function preparePush(subscription: PushSubscription, config: PushCo
     const send = config.request ?? fetch
     const response = await send(subscription.endpoint, {
       ...payload,
-      redirect: 'error',
+      redirect: 'manual',
       credentials: 'omit',
       signal: AbortSignal.timeout(12_000),
     })

@@ -33,7 +33,7 @@ async function call(host: string, token: string, method: string, params: Record<
   const signal = AbortSignal.timeout(8000)
   const r = await fetch('https://' + host + '/webservice/rest/server.php', {
     method: 'POST',
-    redirect: 'error',
+    redirect: 'manual',
     credentials: 'omit',
     signal,
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

@@ -24,7 +24,7 @@ function service(db = openLocalDatabase(':memory:')) {
   let failure = ''
   async function request(url: string, init: RequestInit) {
     events.push(url)
-    assert.equal(init.redirect, 'error')
+    assert.equal(init.redirect, 'manual')
     const headers = new Headers(init.headers)
     if (url === broker + '/auth/v1/token?grant_type=pkce') {
       const body = JSON.parse(String(init.body))
