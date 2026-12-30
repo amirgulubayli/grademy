@@ -1,6 +1,8 @@
 import { handle, secureResponse } from './server/app'
 import { oauth } from './server/oauth'
 import { edgeRequest, gatewayError, publicAssetRequest, type TrustedEdge } from './server/edge'
+import { scheduledMoodleSync } from './server/moodle-sync'
+import { scheduledCalendars } from './server/feeds'
 import { runCheckIns } from './server/checkin-dispatch'
 import { pushConfig, type PushEnvironment } from './server/push'
 
@@ -9,6 +11,7 @@ declare const __GRADEMY_EDGE__: TrustedEdge | undefined
 
 declare const __GRADEMY_STUDY__: import('./server/http').StudyOptions
 type Env = {
+  GRADEMY_LTI?: string
   GRADEMY_FEED_KEY?: string
   GRADEMY_FEED_HOSTS?: string
   GRADEMY_MOODLE_HOSTS?: string
@@ -19,9 +22,23 @@ type Env = {
 export default {
   async scheduled(_event: ScheduledController, env: Env) {
     const config = pushConfig(env)
-    if (!config) return
-    const summary = await runCheckIns(env.DB, config, { study: __GRADEMY_STUDY__ })
-    if (summary.errors) console.warn('Study checks needing another read', summary.errors)
+    const reminders = config
+      ? runCheckIns(env.DB, config, { study: __GRADEMY_STUDY__ }).then((summary) => {
+          if (summary.errors) console.warn('Study checks needing another read', summary.errors)
+        })
+      : Promise.resolve()
+    const sync = async () => {
+      if (env.GRADEMY_FEED_KEY && env.GRADEMY_FEED_HOSTS) {
+        const now = Date.now()
+        const checks = await Promise.allSettled([
+          scheduledMoodleSync(env.DB, now, env.GRADEMY_MOODLE_HOSTS, env.GRADEMY_FEED_KEY),
+          scheduledCalendars(env.DB, now, { key: env.GRADEMY_FEED_KEY, hosts: env.GRADEMY_FEED_HOSTS }),
+        ])
+        if (checks.some((x) => x.status === 'rejected'))
+          console.warn('A scheduled course or calendar check failed')
+      }
+    }
+    await Promise.all([reminders, sync()])
   },
   async fetch(incoming: Request, env: Env, execution: ExecutionContext) {
     const asset = publicAssetRequest(incoming)
@@ -33,6 +50,7 @@ export default {
     return handle(req, {
       db: env.DB,
       push: pushConfig(env),
+      lti: env.GRADEMY_LTI,
       moodleHosts: env.GRADEMY_MOODLE_HOSTS,
       feeds:
         env.GRADEMY_FEED_KEY && env.GRADEMY_FEED_HOSTS

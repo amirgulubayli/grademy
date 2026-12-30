@@ -34,3 +34,46 @@ test('the tutor starts one task by default, preserves explicit choices and adapt
   assert.match(lesson.lessonLoop.return, /receipt/)
   assert.match(lesson.lessonLoop.attempt, /independent check/)
 })
+
+test('MCP leads with synced Moodle tasks, isolates accounts and drops the snapshot immediately on disconnect', async (t) => {
+  const { learner, db, now } = localStudy(t)
+  const student = await learner(),
+    other = await learner()
+  const read = await student.connect('Tutor'),
+    second = await other.connect('Different tutor')
+  const snapshot = {
+    changes: ['New assignment'],
+    courses: [
+      {
+        name: 'Methods',
+        sections: ['Series'],
+        resources: [],
+        assignments: [
+          { name: 'Fourier practice', dueAt: now() + 86400000, status: 'draft', grade: null, feedback: null },
+        ],
+      },
+    ],
+  }
+  await db
+    .prepare(
+      'INSERT INTO moodle_connections(owner,id,host,secret,snapshot,checked,next_check) VALUES(?,?,?,?,?,?,?)',
+    )
+    .bind(
+      student.account,
+      op(),
+      'moodle.test',
+      'secret-placeholder',
+      JSON.stringify(snapshot),
+      now(),
+      now() + 3600000,
+    )
+    .run()
+  const data = await read('get_study_context', {})
+  assert.match(JSON.stringify(data.opening), /upcoming Moodle/)
+  assert.match(String(data.tutorLead), /Moodle changes/)
+  assert.match(JSON.stringify(data.moodle), /Fourier practice/)
+  assert.doesNotMatch(JSON.stringify(data), /secret-placeholder/)
+  assert.equal((await second('get_study_context', {})).moodle, undefined)
+  await db.prepare('DELETE FROM moodle_connections WHERE owner=?').bind(student.account).run()
+  assert.equal((await read('get_study_context', {})).moodle, undefined)
+})

@@ -16,8 +16,8 @@ assert.ok(worker.env?.ASSETS, 'Missing static assets')
 const push = process.env.GRADEMY_PUSH_ENABLED === 'on'
 assert.deepEqual(
   worker.triggers ?? [],
-  push ? [{ type: 'scheduled', schedule: '* * * * *' }] : [],
-  'The reminder schedule differs from GRADEMY_PUSH_ENABLED. Rebuild before deploying.',
+  push || process.env.GRADEMY_FEED_HOSTS ? [{ type: 'scheduled', schedule: '* * * * *' }] : [],
+  'The schedule differs from enabled reminders or feed sync. Rebuild before deploying.',
 )
 assert.deepEqual(
   worker.env.GRADEMY_PUSH_ENABLED,

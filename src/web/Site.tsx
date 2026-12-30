@@ -575,6 +575,19 @@ export function Policy({ path }: { path: string }) {
           working alongside your latest answer. Use a nickname. We store public passkey details and a one-way
           check for your sign-in key if you set one up. We don’t need your AI password.
         </p>
+        <h2>Moodle and calendars</h2>
+        <p>
+          One-time course imports use your school token only for that request. If you choose ongoing sync, we
+          encrypt the token and keep the latest course outlines, resource titles, assignment dates, submission
+          status, grades and short feedback where your school allows them. Your connected tutors can read a
+          selection of these details. We do not download files or submitted answers.
+        </p>
+        <p>
+          We encrypt private calendar links. If you enable hourly Moodle calendar checks, we keep upcoming
+          deadline titles and times for your tutors. You can stop these checks or disconnect a course feed
+          under Timetable and assessments. Disconnecting removes the saved connection and its snapshot. It
+          cannot recall information already shared with an assistant or remove work you saved separately.
+        </p>
         <h2>Google sign-in is optional</h2>
         <p>
           If you choose Google, Google and Supabase Auth process your identity, including your name and email

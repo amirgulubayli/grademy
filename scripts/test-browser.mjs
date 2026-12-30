@@ -8,7 +8,14 @@ const port = process.env.PORT || '44231'
 if (!process.env.GRADEMY_TEST_ORIGIN && process.argv.length === 2) {
   const intake = spawn(
     process.execPath,
-    [process.argv[1], 'test/session-consent.e2e.mjs', 'test/recovery.e2e.mjs'],
+    [
+      process.argv[1],
+      'test/session-consent.e2e.mjs',
+      'test/recovery.e2e.mjs',
+      'test/moodle-ui.e2e.mjs',
+      'test/moodle-browser-import.e2e.mjs',
+      'test/moodle-extension.e2e.mjs',
+    ],
     {
       windowsHide: true,
       stdio: 'inherit',

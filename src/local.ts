@@ -4,6 +4,8 @@ import { resolve, extname, sep } from 'node:path'
 import { openLocalDatabase } from './server/local-db'
 import { handle, maxBody } from './server/app'
 import { clearExpired } from './server/identity'
+import { scheduledMoodleSync } from './server/moodle-sync'
+import { scheduledCalendars } from './server/feeds'
 import { runCheckIns } from './server/checkin-dispatch'
 import { pushConfig } from './server/push'
 import { studyOptions } from './server/study-options'
@@ -78,6 +80,7 @@ const server = createServer(async (req, res) => {
     })
     const response = await handle(request, {
       options: study,
+      lti: process.env.GRADEMY_LTI,
       moodleHosts: process.env.GRADEMY_MOODLE_HOSTS,
       feeds:
         process.env.GRADEMY_FEED_KEY && process.env.GRADEMY_FEED_HOSTS
@@ -103,12 +106,22 @@ const server = createServer(async (req, res) => {
 })
 server.listen(port, host, () => console.log('grademy listening at ' + origin))
 // Opt-in only. An always-running local instance uses the same bounded due queue as the Worker.
-if (push) {
+const feeds =
+  process.env.GRADEMY_FEED_KEY && process.env.GRADEMY_FEED_HOSTS
+    ? { key: process.env.GRADEMY_FEED_KEY, hosts: process.env.GRADEMY_FEED_HOSTS }
+    : undefined
+if (push || feeds) {
   let busy = false
   const tick = async () => {
     if (busy) return
     busy = true
     try {
+      if (feeds)
+        await Promise.all([
+          scheduledMoodleSync(db, Date.now(), process.env.GRADEMY_MOODLE_HOSTS, feeds.key),
+          scheduledCalendars(db, Date.now(), feeds, origin),
+        ])
+      if (!push) return
       const summary = await runCheckIns(db, push, { study })
       if (summary.errors) console.warn('Study checks needing another read', summary.errors)
     } catch {

@@ -702,7 +702,12 @@ function PlanDialog({ workspace, refresh, onLog, assignment, close }: Props & { 
 
 export function Academic(props: Props) {
   const { workspace: data, assignment } = props
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(
+    () =>
+      !assignment &&
+      typeof location !== 'undefined' &&
+      new URLSearchParams(location.search).get('from') === 'moodle',
+  )
   const academic = data.academic
   const linked = assignment && academic?.assessments.some((a) => a.assignmentId === assignment.id)
   const next = academic?.assessments.filter((a) => a.status !== 'done').sort((a, b) => a.dueAt - b.dueAt)[0]

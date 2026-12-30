@@ -2,8 +2,19 @@ import { useState } from 'react'
 import { api } from './api'
 import { ErrorLine, useTask } from './ui'
 import type { Workspace } from '../domain/types'
+import { MoodleSync } from './MoodleSync'
+import { MoodleExtension } from './MoodleExtension'
 type Draft = { preview: string; proposal: { modules: { name: string; objectives: { label: string }[] }[] } }
-export function Moodle({ refresh }: { workspace: Workspace; refresh: () => Promise<void> }) {
+export function Moodle({ workspace, refresh }: { workspace: Workspace; refresh: () => Promise<void> }) {
+  return (
+    <div key={workspace.profile.id}>
+      <MoodleSync timezone={workspace.profile.timezone} hasSubjects={!!workspace.subjects.length} />
+      <MoodleOutline refresh={refresh} />
+      <MoodleExtension refresh={refresh} />
+    </div>
+  )
+}
+function MoodleOutline({ refresh }: { refresh: () => Promise<void> }) {
   const { busy, error, run } = useTask()
   const [sites, setSites] = useState<string[]>()
   const [courses, setCourses] = useState<{ id: number; name: string }[]>()

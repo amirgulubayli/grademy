@@ -1,4 +1,6 @@
+import { ltiRoute } from './lti'
 import { feedsRoute } from './feeds'
+import { moodleSyncRoute } from './moodle-sync'
 import { moodleRoute } from './moodle'
 import { saveWeek, scheduleSchema } from './schedule'
 import { effortRoute } from './effort'
@@ -31,6 +33,7 @@ import { claimPass } from './study-pass'
 
 export interface Runtime {
   feeds?: { key: string; hosts: string }
+  lti?: string
   moodleHosts?: string
   push?: import('./push').PushConfig
   options?: import('./http').StudyOptions
@@ -95,7 +98,7 @@ async function route(req: Request, env: Runtime) {
         `SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table'
            AND name IN ('users','work','subjects','papers','shares','connection_status','study_updates','study_schedule',
              'study_placements','academic_plans','effort_state','effort_entries','classroom_goals',
-             'checkin_settings','checkin_devices','checkin_responses','checkin_dispatch','google_signins','routine_permissions','calendar_feeds')) +
+             'checkin_settings','checkin_devices','checkin_responses','checkin_dispatch','google_signins','routine_permissions','calendar_feeds','moodle_connections','moodle_calendar','lti_logins')) +
            (SELECT COUNT(*) FROM pragma_table_info('shares') WHERE name IN ('weekly','request_id')) +
            (SELECT COUNT(*) FROM pragma_table_info('work') WHERE name IN ('reflection','teaching_method','details')) +
            (SELECT COUNT(*) FROM pragma_table_info('subjects') WHERE name IN ('outline','materials')) +
@@ -104,8 +107,8 @@ async function route(req: Request, env: Runtime) {
       )
       .first<number>('n')
     return json(
-      { service: 'grademy', version: '0.8.2', ready: ok === 29, oauth: !!oauth },
-      ok === 29 ? 200 : 503,
+      { service: 'grademy', version: '0.9.0', ready: ok === 32, oauth: !!oauth },
+      ok === 32 ? 200 : 503,
     )
   }
   if (isPost)
@@ -119,6 +122,7 @@ async function route(req: Request, env: Runtime) {
             ? 512
             : maxBody,
     )
+  if (path === '/lti/login' || path === '/lti/launch') return ltiRoute(req, db, origin, ip, now, env.lti)
   if (path === '/api/study-pass') return claimPass(req, db, origin, ip, now)
   if (path === '/mcp' || path === '/mcp/') {
     ensure(!from || from === origin, 403, 'Connect from an MCP client.')
@@ -220,6 +224,7 @@ async function route(req: Request, env: Runtime) {
     )
   if (path === '/api/placement') return placementRoute(ctx, req)
   if (path === '/api/academic/feeds') return feedsRoute(ctx, req, env.feeds)
+  if (path === '/api/academic/moodle-sync') return moodleSyncRoute(ctx, req, env.moodleHosts, env.feeds?.key)
   if (path === '/api/academic/moodle') return moodleRoute(ctx, req, env.moodleHosts)
   if (path === '/api/academic' || path.startsWith('/api/academic/')) return academicRoute(ctx, req)
   if (path === '/api/checkins') return checkinsRoute(req, ctx, session, env.push)

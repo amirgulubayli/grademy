@@ -9,8 +9,11 @@ export default defineConfig({
     compatibilityDate: '2026-12-10',
     compatibilityFlags: ['nodejs_compat', 'global_fetch_strictly_public'],
     workersDev: true,
-    ...(reminders ? { triggers: [triggers.scheduled({ schedule: '* * * * *' })] } : {}),
+    ...(reminders || process.env.GRADEMY_FEED_HOSTS
+      ? { triggers: [triggers.scheduled({ schedule: '* * * * *' })] }
+      : {}),
     env: {
+      ...(process.env.GRADEMY_LTI ? { GRADEMY_LTI: bindings.text(process.env.GRADEMY_LTI) } : {}),
       ...(process.env.GRADEMY_FEED_HOSTS
         ? {
             GRADEMY_FEED_HOSTS: bindings.text(process.env.GRADEMY_FEED_HOSTS),

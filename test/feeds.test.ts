@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { feedsRoute } from '../src/server/feeds'
+import { scheduledCalendars, calendarTutorContext, feedsRoute } from '../src/server/feeds'
 import { openLocalDatabase } from '../src/server/local-db'
 import { getProfile } from '../src/server/identity'
 import { readAcademic } from '../src/server/academic'
@@ -198,4 +198,46 @@ test('Moodle point events become homework only after a course, estimate and expl
     url: 'https://university.example.test/calendar.ics',
   })
   assert.deepEqual(university.deadlines, [])
+})
+
+test('background calendar needs explicit opt-in, expires stale advice and removes snapshots on disconnect', async (t) => {
+  const { ctx, call } = await setup()
+  const other = await setup(ctx.db)
+  let ok = true
+  let title = 'First worksheet'
+  const mock = t.mock.method(globalThis, 'fetch', async () =>
+    ok
+      ? new Response(
+          [
+            'BEGIN:VCALENDAR',
+            'BEGIN:VEVENT',
+            'UID:assignment',
+            'DTSTART:20270114T153000Z',
+            'SUMMARY:' + title,
+            'END:VEVENT',
+            'END:VCALENDAR',
+          ].join('\r\n'),
+        )
+      : new Response('', { status: 503 }),
+  )
+  const { id } = await call(subscribe)
+  const tick = () => scheduledCalendars(ctx.db, ctx.now, config)
+  await tick()
+  assert.equal(mock.mock.callCount(), 1)
+  await call({ action: 'background', enabled: true, id })
+  await Promise.all([tick(), tick()])
+  assert.equal(mock.mock.callCount(), 2)
+  assert.equal((await calendarTutorContext(ctx))[0].title, title)
+  assert.deepEqual(await calendarTutorContext(other.ctx), [])
+  ctx.now += 3600001
+  title = 'New worksheet'
+  await tick()
+  assert.equal((await calendarTutorContext(ctx))[0].title, title)
+  ctx.now += 3600001
+  ok = false
+  await tick()
+  assert.deepEqual(await calendarTutorContext(ctx), [])
+  assert.ok((await call()).feeds[0].failed)
+  await call({ action: 'disconnect', id })
+  assert.equal(await ctx.db.prepare('SELECT COUNT(*) AS n FROM moodle_calendar').first('n'), 0)
 })

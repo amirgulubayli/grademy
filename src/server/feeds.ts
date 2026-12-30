@@ -3,10 +3,20 @@ import { z } from 'zod'
 import { applyAcademic, previewAcademic, readAcademic } from './academic'
 import { applyAcademicSchema, previewAcademicSchema } from './academic-contracts'
 import { ApiError, ensure, id, json, type Context } from './http'
-import { bytesToString, digest, stringToBytes, throttle } from './identity'
+import { getProfile, bytesToString, digest, stringToBytes, throttle } from './identity'
 
 export type FeedConfig = { key: string; hosts: string }
-type Feed = { id: string; host: string; source: 'Moodle' | 'University'; checked: number; auto: number }
+type Feed = {
+  id: string
+  host: string
+  source: 'Moodle' | 'University'
+  checked: number
+  auto: number
+  background?: number
+  refreshed?: number
+  failed?: number
+  upcoming?: ReturnType<typeof moodleDeadlines>
+}
 export type FeedList = { feeds: Feed[]; enabled: boolean; hosts: string[] }
 const input = z.discriminatedUnion('action', [
   z.strictObject({
@@ -15,6 +25,7 @@ const input = z.discriminatedUnion('action', [
     auto: z.boolean().default(false),
     url: z.string().trim().min(1).max(4096),
   }),
+  z.strictObject({ action: z.literal('background'), id: z.uuid(), enabled: z.boolean() }),
   z.strictObject({ action: z.literal('disconnect'), id: z.uuid() }),
   z.strictObject({ action: z.literal('refresh'), id: z.uuid() }),
   z.strictObject({
@@ -142,10 +153,17 @@ export async function feedsRoute(ctx: Context, req: Request, config?: FeedConfig
   const hosts = allowedHosts(config)
   if (req.method === 'GET') {
     const { results } = await db
-      .prepare('SELECT id,source,host,checked,auto FROM calendar_feeds WHERE owner=? ORDER BY checked DESC')
+      .prepare(
+        `SELECT f.id,f.source,f.host,f.checked,f.auto,m.refreshed,m.failed,m.deadlines,m.feed IS NOT NULL AS background
+FROM calendar_feeds f LEFT JOIN moodle_calendar m ON m.owner=f.owner AND m.feed=f.id WHERE f.owner=? ORDER BY f.checked DESC`,
+      )
       .bind(owner)
-      .all<Feed>()
-    return json({ feeds: results, enabled: !!hosts.length, hosts } satisfies FeedList)
+      .all<Feed & { deadlines: string | null }>()
+    return json({
+      feeds: results.map(({ deadlines, ...f }) => ({ ...f, upcoming: JSON.parse(deadlines ?? '[]') })),
+      enabled: !!hosts.length,
+      hosts,
+    } satisfies FeedList)
   }
   ensure(req.method === 'POST', 405, 'Use POST to update feeds.')
   const p = input.parse(await req.json())
@@ -153,7 +171,23 @@ export async function feedsRoute(ctx: Context, req: Request, config?: FeedConfig
     await db.prepare('DELETE FROM calendar_feeds WHERE owner=? AND id=?').bind(owner, p.id).run()
     return json({ disconnected: true })
   }
+  if (p.action === 'background' && !p.enabled) {
+    await db.prepare('DELETE FROM moodle_calendar WHERE owner=? AND feed=?').bind(owner, p.id).run()
+    return json({ enabled: false })
+  }
   ensure(config && hosts.length, 409, 'Feed access is disabled on this instance.')
+  if (p.action === 'background') {
+    {
+      const result = await db
+        .prepare(
+          "INSERT OR IGNORE INTO moodle_calendar(owner,feed,due) SELECT owner,id,? FROM calendar_feeds WHERE owner=? AND id=? AND source='Moodle'",
+        )
+        .bind(now, owner, p.id)
+        .run()
+      ensure(result.meta.changes, 409, 'Refresh the list and choose an unlinked Moodle calendar.')
+    }
+    return json({ enabled: p.enabled })
+  }
   const key = await crypto.subtle.importKey(
     'raw',
     Uint8Array.from(config.key.match(/../g)!, (x) => parseInt(x, 16)),
@@ -234,5 +268,88 @@ export async function feedsRoute(ctx: Context, req: Request, config?: FeedConfig
       .run()
     ensure(result.meta.changes, 409, expired)
   }
+  if (source === 'Moodle') await storeCalendar(db, owner, feedId, now, deadlines)
   return json({ id: feedId, ticket, preview, deadlines, before: state.rules })
+}
+
+async function storeCalendar(
+  db: D1Database,
+  owner: string,
+  feed: string,
+  now: number,
+  items: ReturnType<typeof moodleDeadlines>,
+  claim?: number,
+) {
+  const deadlines = items
+    .filter((d) => Date.parse(d.dueDate + 'T00:00Z') >= now - 86400000)
+    .sort((a, b) => (a.dueDate + a.dueTime).localeCompare(b.dueDate + b.dueTime))
+    .slice(0, 30)
+  await db
+    .prepare(
+      'UPDATE moodle_calendar SET refreshed=?,due=?,failed=NULL,deadlines=? WHERE owner=? AND feed=? AND (refreshed IS NULL OR refreshed<=?) AND (? IS NULL OR due=?)',
+    )
+    .bind(now, now + 3600000, JSON.stringify(deadlines), owner, feed, now, claim ?? null, claim ?? null)
+    .run()
+}
+export async function scheduledCalendars(
+  db: D1Database,
+  now: number,
+  config?: FeedConfig,
+  origin = 'https://grademy.io',
+) {
+  const hosts = allowedHosts(config)
+  if (!config || !hosts.length) return
+  const { results } = await db
+    .prepare(
+      'SELECT m.owner,m.feed,m.due,f.secret FROM moodle_calendar m JOIN calendar_feeds f ON m.owner=f.owner AND m.feed=f.id WHERE m.due<=? ORDER BY m.due LIMIT 4',
+    )
+    .bind(now)
+    .all<{ owner: string; feed: string; due: number; secret: string }>()
+  if (!results.length) return
+  const key = await crypto.subtle.importKey(
+    'raw',
+    Uint8Array.from(config.key.match(/../g)!, (x) => parseInt(x, 16)),
+    'AES-GCM',
+    false,
+    ['decrypt'],
+  )
+  await Promise.all(
+    results.map(async ({ owner, feed, due, secret }) => {
+      const claim = now + 900000
+      const result = await db
+        .prepare('UPDATE moodle_calendar SET due=? WHERE owner=? AND feed=? AND due=?')
+        .bind(claim, owner, feed, due)
+        .run()
+      if (!result.meta.changes) return
+      try {
+        const user = await getProfile(db, owner)
+        if (!user) return
+        const url = address(await unseal(key, 'url:' + owner + ':' + feed, secret), hosts, origin)
+        const items = moodleDeadlines(await download(url), user.timezone, url)
+        await storeCalendar(db, owner, feed, now, items, claim)
+      } catch {
+        await db
+          .prepare('UPDATE moodle_calendar SET failed=? WHERE owner=? AND feed=? AND due=?')
+          .bind(now, owner, feed, claim)
+          .run()
+      }
+    }),
+  )
+}
+export async function calendarTutorContext(ctx: Context) {
+  const { results } = await ctx.db
+    .prepare(
+      'SELECT refreshed,deadlines FROM moodle_calendar WHERE owner=? AND refreshed>=? AND failed IS NULL',
+    )
+    .bind(ctx.user.id, ctx.now - 7200000)
+    .all<{ refreshed: number; deadlines: string }>()
+  return results
+    .flatMap((r) =>
+      (JSON.parse(r.deadlines) as ReturnType<typeof moodleDeadlines>).map((d) => ({
+        ...d,
+        checked: r.refreshed,
+      })),
+    )
+    .sort((a, b) => (a.dueDate + a.dueTime).localeCompare(b.dueDate + b.dueTime))
+    .slice(0, 10)
 }

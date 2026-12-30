@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Grademy for Moodle</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        width: 355px;
+        margin: 0;
+        padding: 18px;
+        font: 14px/1.45 system-ui;
+        color: #20211d;
+        background: #fffef9;
+      }
+      h1 {
+        font-size: 19px;
+        line-height: 1.25;
+        margin: 0 0 10px;
+      }
+      p {
+        margin: 9px 0;
+      }
+      label {
+        display: flex;
+        gap: 8px;
+        padding: 4px 0;
+        align-items: baseline;
+        overflow-wrap: anywhere;
+      }
+      input {
+        accent-color: #1d6245;
+      }
+      input[type='text'] {
+        font: inherit;
+        width: 100%;
+        padding: 6px;
+      }
+      #options {
+        max-height: 234px;
+        overflow: auto;
+        margin: 12px 0;
+        border-block: 1px solid #d9d9cc;
+      }
+      .material {
+        margin-left: 20px;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        background: #20382d;
+        color: white;
+        border: none;
+        padding: 9px 15px;
+        border-radius: 5px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      #status {
+        color: #593b1d;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Import from Moodle</h1>
+    <p id="status" role="status">Looking for a course on this tab…</p>
+    <section hidden id="review">
+      <label for="name">Course name</label><input id="name" type="text" maxlength="96" />
+      <div id="options"></div>
+      <button type="button" id="download">Download outline</button>
+      <p>
+        Choose the file in Grademy under <strong>Import from your browser</strong>. Only titles are included.
+        No files, grades or links.
+      </p>
+    </section>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

@@ -8,6 +8,8 @@ Tell your connected tutor which courses you’re taking and where you’ve falle
 
 Open **Progress → Timetable and assessments**. **Moodle and university calendars** accepts a private iCalendar export URL on supported sites. Keep the URL out of chat. Review busy times before adding them. For Moodle deadlines, select the course and estimate the work. Refresh manually or allow checks when opening the timetable. Changes to saved homework need separate review. Disconnecting stops checks and keeps approved entries.
 
+**[Moodle sync](moodle.md)** checks selected courses in the background. Enable hourly deadline checks separately on a Moodle calendar. You can also [bring an outline from your browser](extension.md).
+
 **Import a Moodle course** works where your school permits web service access. Use a school-authorised token in the dashboard only. Review section names before adding a subject. Grades, files and submissions stay in Moodle. If access is unavailable, share selected materials with your tutor or import a calendar file.
 
 Under **AI connections** you can allow short lesson notes for up to an hour. This applies to every chat using that connection. Stop it there or pause AI saves. Your assistant still needs approval for changes to courses, plans and answers. A connected assistant needs to call the tools to sync. Check History to see what was saved.

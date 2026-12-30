@@ -29,7 +29,7 @@ export function moodleSites(raw = '') {
     ),
   ]
 }
-async function call(host: string, token: string, method: string, params: Record<string, string> = {}) {
+export async function call(host: string, token: string, method: string, params: Record<string, string> = {}) {
   const signal = AbortSignal.timeout(8000)
   const r = await fetch('https://' + host + '/webservice/rest/server.php', {
     method: 'POST',

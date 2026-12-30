@@ -101,7 +101,11 @@ assert.deepEqual(Object.keys(decoded), Object.keys(files))
 for (const key of Object.keys(files)) assert.deepEqual(decoded[key], files[key])
 mkdirSync('build', { recursive: true })
 writeFileSync('build/grademy-local.zip', bytes)
-const all = { 'grademy-local.zip': bytes, 'grademy.zip': readFileSync('public/grademy.zip') }
+const all = {
+  'grademy-local.zip': bytes,
+  'grademy.zip': readFileSync('public/grademy.zip'),
+  'grademy-moodle.zip': readFileSync('public/grademy-moodle.zip'),
+}
 writeFileSync(
   'build/SHA256SUMS',
   Object.entries(all)

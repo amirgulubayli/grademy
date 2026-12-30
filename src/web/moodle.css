@@ -1,0 +1,24 @@
+.moodle-sync {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.moodle-sync ul {
+  padding-inline-start: 1.2rem;
+  margin: 0.4rem 0;
+}
+.moodle-sync .tick input[type='checkbox'] {
+  width: 18px;
+}
+.moodle-sync .moodle-item {
+  padding: 0.7rem 0;
+}
+.moodle-sync .moodle-item + .moodle-item {
+  border-top: 1px solid var(--fine);
+}
+.moodle-sync .moodle-item a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.moodle-sync .moodle-item small {
+  margin-top: 0.25rem;
+}

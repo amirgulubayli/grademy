@@ -298,6 +298,43 @@ export function Feeds({
               <small>
                 Checked {stamp(f.checked, zone)} · {f.auto ? 'Checks on open' : 'Manual refresh'}
               </small>
+              {f.source === 'Moodle' && (data.enabled || f.background === 1) && (
+                <div className="stack">
+                  <label>
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={!!f.background}
+                      onChange={(e) => {
+                        const enabled = e.currentTarget.checked
+                        void run(async () => {
+                          await api(path, { action: 'background', id: f.id, enabled })
+                          setData(await api<FeedList>(path))
+                        })
+                      }}
+                    />{' '}
+                    Check hourly and share upcoming deadline titles and times with my connected tutors
+                  </label>
+                  {!!f.background && (
+                    <small>
+                      {f.failed
+                        ? 'Refresh failed. Your tutor will wait for a fresh calendar.'
+                        : f.refreshed
+                          ? 'Last synced ' + stamp(f.refreshed, zone)
+                          : 'First check queued. Refresh now to see deadlines.'}{' '}
+                      Turn this off to delete the synced list.
+                    </small>
+                  )}
+                  {!!f.background &&
+                    !f.failed &&
+                    !r &&
+                    f.upcoming?.slice(0, 4).map((d, i) => (
+                      <small key={i}>
+                        {d.title} · {d.dueDate} {d.dueTime} {d.timezone}
+                      </small>
+                    ))}
+                </div>
+              )}
               <div className="row">
                 {data.enabled && (
                   <button
