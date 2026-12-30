@@ -44,44 +44,108 @@ function FirstLesson() {
           .find((h) => ['ChatGPT', 'Claude', 'Gemini'].includes(h))
       : undefined
   const proof = status && host && connectionProof(status, host, paused)
+  const firstName = data.profile.name.trim().split(/\s+/)[0]
   const prompt =
-    'Ask what I covered today or let me share my notes. Start with one question on the most important idea and wait for my answer. ' +
+    'Use Grademy to check my progress and any open Moodle course I’ve shared. If you have browser access, find my open Moodle course tab. Use the course headings to choose a starting point. If there is no course, ask what I’m learning. Lead with one question and wait for my answer. ' +
     (proof && !proof.permission
       ? 'Ask before saving the subject, my answer and any hints in Grademy.'
       : 'Keep this lesson in chat and finish with a recap I can copy.')
   return (
-    <section aria-label="Study activity" className="progress-empty pagehead">
-      <h2>{proof ? 'Your first lesson' : 'No saved activity yet'}</h2>
-      {host && proof ? (
-        <>
-          <small>
+    <section aria-label="Study activity" className="welcome-study">
+      <div>
+        {host && proof && (
+          <small className="welcome-status">
             {host} · {proof.activity}
             {proof.permission ? ' · ' + proof.permission : ''}
           </small>
-          <p>
-            {host === 'Claude' ? 'Turn on Grademy in Connectors.' : 'Select @Grademy in your chat.'} Paste
-            this prompt to start with one question from today’s lesson.
-            {proof.permission ? ' You can paste a recap into History afterwards.' : ''}
-          </p>
-          <div className="row">
-            <Copy value={prompt} label="Copy first lesson prompt" />
-            <a href={homes[host]} target="_blank" rel="noreferrer" className="textlink">
-              Open {host} <ArrowUpRight size={15} />
-            </a>
-          </div>
-        </>
-      ) : (
-        <p>Connect your tutor to see your first saved answer here, or add a subject yourself.</p>
-      )}
-      <div className="row">
-        <button className={host ? 'textlink' : 'solid'} onClick={() => open({ kind: 'setup' })}>
-          AI setup <ArrowRight size={15} />
-        </button>
-        <button className="textlink" onClick={() => open({ kind: 'subject' })}>
-          <Plus size={15} /> Add a subject
-        </button>
+        )}
+        <h2>Welcome{firstName ? ', ' + firstName : ''}!</h2>
+        {host && proof ? (
+          <>
+            <p>
+              Start in {host} with a topic or your course notes.{' '}
+              {proof.permission
+                ? 'You can save a recap in History when you finish.'
+                : 'As you practise, you’ll see what’s improving and what to revisit here.'}
+            </p>
+            <div className="row">
+              <a href={homes[host]} target="_blank" rel="noreferrer" className="solid">
+                Open {host} <ArrowUpRight size={17} />
+              </a>
+              <Copy value={prompt} label="Copy first lesson prompt" variant="textlink" />
+            </div>
+          </>
+        ) : (
+          <>
+            <p>
+              Connect the AI you use to study. After your first lesson, you’ll see what you’ve learned and
+              what to revisit here.
+            </p>
+            <button className="solid" onClick={() => open({ kind: 'setup' })}>
+              Connect your tutor <ArrowRight size={16} />
+            </button>
+          </>
+        )}
       </div>
+      <svg
+        className="welcome-art"
+        viewBox="0 0 322 224"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <g transform="rotate(-8 150 110)">
+          <path
+            fill="var(--leaf)"
+            d="M39 68Q94 58 146 86Q190 48 265 62L274 175Q205 161 149 195Q97 169 33 179Z"
+          />
+          <path
+            fill="var(--ground)"
+            d="M45 55Q103 46 146 79Q202 43 259 49L261 161Q201 151 149 185Q98 154 45 164Z"
+          />
+          <path
+            d="M146 79L149 184M61 79Q93 77 122 94M60 96Q93 93 115 108M60 113Q82 110 96 119M169 141Q205 124 235 129M169 156Q196 142 213 144"
+            strokeWidth="2.5"
+          />
+          <path d="M174 108L190 84L204 102L222 75L240 103" stroke="var(--coral)" strokeWidth="5" />
+          <path fill="var(--coral)" d="M103 155L111 204L122 194L135 199L125 164Z" />
+        </g>
+        <g stroke="var(--coral)" strokeWidth="4">
+          <path d="M80 36L68 23M99 30L98 12M118 32L128 18M283 83Q282 104 265 105Q282 105 284 125Q285 106 302 104Q285 103 283 83Z" />
+        </g>
+        <path
+          d="M18 119Q4 123 14 134T28 132Q33 122 15 115M209 190Q241 202 255 186T251 177Q238 190 273 197"
+          strokeWidth="2.5"
+        />
+      </svg>
     </section>
+  )
+}
+
+function FirstOptions() {
+  const { data, open, refresh } = useStudy()
+  const [show, setShow] = useState(() => new URLSearchParams(location.search).get('from') === 'moodle')
+  return (
+    <div className="welcome-options">
+      <button className="textlink" onClick={() => open({ kind: 'subject' })}>
+        <Plus size={16} />
+        Add a subject
+      </button>
+      {data.features?.academic !== false && (
+        <button className="textlink" onClick={() => setShow(true)}>
+          <BookOpen size={16} />
+          Use Moodle
+        </button>
+      )}
+      {show && data.features?.academic !== false && (
+        <Modal title="Use Moodle" close={() => setShow(false)} wide>
+          <Moodle workspace={data} refresh={refresh} />
+        </Modal>
+      )}
+    </div>
   )
 }
 
@@ -443,7 +507,7 @@ export function Progress({
       )}
       <RecentProgress subjectId={selectedSubject?.id} />
       {!subjectId && <CheckInPrompt />}
-      {!courses.length && data.features?.academic !== false && <Moodle workspace={data} refresh={refresh} />}
+      {!courses.length && <FirstOptions />}
       {courses.length > 0 && (
         <>
           {data.features?.placement !== false && (

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { zipSync, strToU8 } from 'fflate'
 
-const files = ['manifest.json', 'course.js', 'popup.html', 'popup.js', 'LICENSE']
+const files = ['manifest.json', 'background.js', 'course.js', 'popup.html', 'popup.js', 'LICENSE']
 const zip = Object.fromEntries(
   files.map((name) => {
     const path = new URL('../' + (name === 'LICENSE' ? '' : 'extension/') + name, import.meta.url)

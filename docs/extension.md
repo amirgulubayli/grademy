@@ -1,18 +1,21 @@
-# Import a Moodle outline from Chrome or Edge
+# Study from an open Moodle tab
 
-Use this one-time import if your school permits copying course headings and you do not have a Moodle web service connection. It creates a new subject. It cannot read assignments in the background or refresh an existing course.
+If your assistant has permission to use your browser, ask it to find your open Moodle course. An MCP connection alone cannot inspect tabs. For a chat without browser access, use the optional Chrome or Edge extension.
 
-1. Download the [Grademy for Moodle archive](https://grademy.io/grademy-moodle.zip) and extract it. From a checkout you can use the `extension` folder directly.
-2. Open `chrome://extensions` or `edge://extensions`, enable Developer mode and choose **Load unpacked**. Pick the folder containing `manifest.json`. If your device blocks extensions, use the dashboard’s calendar import instead.
-3. Open a signed-in Moodle course on HTTPS. Expand the sections you want. Click Grademy in the Extensions menu. Review the course name, deselect unwanted headings and tick any material titles to keep. Click **Download outline**.
-4. In Grademy, choose **Import from your browser** on Progress. If you already have subjects, open **Timetable and assessments** first. Choose the downloaded JSON file, check the topics and material titles, then save. Cancel discards the preview. Delete your downloaded outline when finished.
+1. [Download Grademy for Moodle](https://grademy.io/grademy-moodle.zip), extract the folder and use **Extensions → Developer mode → Load unpacked**. Select the folder containing manifest.json. In an existing unpacked installation, replace its files and click Reload.
+2. While signed in at [Grademy](https://grademy.io/app), click the extension, choose **Link this browser** and approve the two sites. One browser can be linked per account.
+3. Leave your UCL Moodle course page open. In a connected chat, ask “What should I study from my open Moodle course?” The next general study context can include recent course headings. Ask again in a minute if the page was still loading.
 
-## Privacy and limits
+The extension checks up to four recently used, non-private UCL Moodle course tabs, with up to twelve visible sections and four material titles per section. It shares those titles with Grademy and connected tutors, never the files, forms, cookies or browsing history. A course heading alone is no evidence of what you learned. The browser key can only replace or clear this temporary list. You can stop sharing via the extension, under Use Moodle, or by signing out of the linked Grademy session. Snapshots stop appearing after 150 seconds without a refresh. Information already received by an assistant may remain with that provider.
 
-The extension uses activeTab and scripting only while you invoke it. It reads displayed titles on a standard Moodle course page. It does not request passwords, fetch files, copy links, read grades, or send data over the network. The file stays on your device until you approve the import in your signed-in dashboard. Treat course names and headings as private. Check the file before sharing it.
+## One-time outline
 
-Custom themes may hide headings or use an unsupported layout. Up to 80 distinct headings of 130 characters each can be selected. Material titles are optional and go into the course notes, with their section names, within the course notes limit. The tutor has the titles only. It needs the actual material before it can teach from the contents.
+On a supported Moodle course page, open the extension and choose sections and any material titles to include. Download the outline and review it in **Use Moodle → Import from your browser** before saving a subject. This works without background permissions. Keep the file private.
+
+## Updates
+
+Hosted MCP teaching logic and study context update on the server. You do not need to reinstall for ordinary changes. If a client caches newly added tools, refresh its tool list where supported. Unpacked extensions and locally hosted servers need their own updates.
 
 ## Build and test
 
-Run `node scripts/moodle-extension.mjs` to write `public/grademy-moodle.zip`. Only the extension manifest, popup, extractor and project licence are packaged. Run `node --import tsx --test test/moodle-extension.test.ts` and `node --test test/moodle-extension.e2e.mjs` after installing dependencies and a Playwright browser. After building the app, run `node scripts/test-browser.mjs test/moodle-browser-import.e2e.mjs` for the dashboard review, cancellation, save and duplicate checks.
+Run `node scripts/moodle-extension.mjs` to write `public/grademy-moodle.zip`. Only the extension manifest, background worker, popup, extractor and project licence are packaged. Run `node --import tsx --test test/moodle-extension.test.ts` and `node --test test/moodle-extension.e2e.mjs` after installing dependencies and a Playwright browser. After building the app, run `node scripts/test-browser.mjs test/moodle-browser-import.e2e.mjs` for the dashboard review, cancellation, save and duplicate checks.

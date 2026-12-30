@@ -66,7 +66,16 @@
     </style>
   </head>
   <body>
-    <h1>Import from Moodle</h1>
+    <h1>Grademy for Moodle</h1>
+    <section id="link" hidden>
+      <p id="intro">
+        Share visible UCL Moodle course headings and material titles with your connected tutors while those
+        courses are open. No files, answers or grades. This replaces any previous browser link.
+      </p>
+      <button type="button" id="pair">Link this browser</button>
+      <button type="button" id="stop" hidden>Stop sharing tabs</button>
+      <p id="result" role="status"></p>
+    </section>
     <p id="status" role="status">Looking for a course on this tab…</p>
     <section hidden id="review">
       <label for="name">Course name</label><input id="name" type="text" maxlength="96" />

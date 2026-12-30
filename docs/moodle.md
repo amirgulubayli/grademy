@@ -1,6 +1,6 @@
 # Connect Moodle
 
-In [Progress](https://grademy.io/app?from=moodle#progress), open **Timetable and assessments → Moodle sync**. Before your first subject, look for Moodle sync on Progress. Use a web service token issued for this purpose by your school. Keep tokens and private links out of chat. Never enter your school password in Grademy.
+In [Progress](https://grademy.io/app?from=moodle#progress), open **Timetable and assessments → Moodle sync**. Before your first subject, choose **Use Moodle** on Progress. Use a web service token issued for this purpose by your school. Keep tokens and private links out of chat. Never enter your school password in Grademy.
 
 Choose up to six enrolled courses and review what your connected tutors can read. Grademy checks for changes roughly hourly while your server runs. Refresh now for a new check. Disconnect removes the encrypted token and latest snapshot. Reconnect to change your selection. Saved subjects and confirmed homework remain yours.
 
@@ -9,11 +9,11 @@ The next general study context can include selected sections, resource titles, u
 ## If your school restricts tokens
 
 - Use **Moodle and university calendars** to save an approved private iCalendar export link. Tick the hourly option on the saved feed to share up to ten upcoming point deadlines with connected tutors. This is separate from checking when you open the timetable. Turning it off removes that list. Review changes before adding homework to the plan.
-- The [browser extension](extension.md) imports headings and selected material titles from an open course. It works one course at a time.
+- The [browser extension](extension.md) can share open UCL Moodle course headings with your connected tutor. A one-time outline import is available for other Moodle sites.
 
 ## Operator setup
 
-Apply migrations through 0021. Configure GRADEMY_MOODLE_HOSTS, GRADEMY_FEED_HOSTS and a private 32-byte GRADEMY_FEED_KEY encoded as 64 hex digits as described in [Hosting](hosting.md). Use trusted root Moodle sites only. Allow core_webservice_get_site_info, core_enrol_get_users_courses and core_course_get_contents. Optional mod_assign_get_assignments and mod_assign_get_submission_status provide additional assignment data. The minute trigger checks up to one due course connection and four due calendars per tick. Busy instances may take longer. The laptop service must stay running.
+Apply migrations through 0022. Configure GRADEMY_MOODLE_HOSTS, GRADEMY_FEED_HOSTS and a private 32-byte GRADEMY_FEED_KEY encoded as 64 hex digits as described in [Hosting](hosting.md). Use trusted root Moodle sites only. Allow core_webservice_get_site_info, core_enrol_get_users_courses and core_course_get_contents. Optional mod_assign_get_assignments and mod_assign_get_submission_status provide additional assignment data. The minute trigger checks up to one due course connection and four due calendars per tick. Busy instances may take longer. The laptop service must stay running.
 
 ## Launch from a Moodle activity
 

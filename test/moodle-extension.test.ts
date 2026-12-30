@@ -30,17 +30,12 @@ test('Moodle browser outlines reject hidden instructions in extra fields, links 
   assert.throws(() => readMoodleFile('x'.repeat(65000)))
   assert.throws(() => readMoodleFile('not JSON'))
 })
-test('Moodle extension has no standing origin grants, background script or outbound requests', () => {
+test('Moodle extension limits optional access to UCL Moodle and Grademy', () => {
   const manifest = JSON.parse(readFileSync('extension/manifest.json', 'utf8'))
   assert.equal(manifest.manifest_version, 3)
-  assert.deepEqual(manifest.permissions, ['activeTab', 'scripting'])
-  for (const key of [
-    'host_permissions',
-    'optional_host_permissions',
-    'content_scripts',
-    'background',
-    'externally_connectable',
-  ])
+  assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage', 'alarms'])
+  assert.deepEqual(manifest.optional_host_permissions, ['https://moodle.ucl.ac.uk/*', 'https://grademy.io/*'])
+  for (const key of ['host_permissions', 'content_scripts', 'externally_connectable'])
     assert.ok(!(key in manifest))
-  assert.match(manifest.content_security_policy.extension_pages, /connect-src 'none'/)
+  assert.match(manifest.content_security_policy.extension_pages, /connect-src https:\/\/grademy\.io;/)
 })

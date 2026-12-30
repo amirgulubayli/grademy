@@ -577,6 +577,11 @@ export function Policy({ path }: { path: string }) {
         </p>
         <h2>Moodle and calendars</h2>
         <p>
+          If you link the browser extension, connected tutors can see recent UCL Moodle course names, headings
+          and material titles from up to four open course tabs. Access to a snapshot expires after two and a
+          half minutes without updates. Stop sharing from the extension or Grademy. Signing out ends the link.
+        </p>
+        <p>
           One-time course imports use your school token only for that request. If you choose ongoing sync, we
           encrypt the token and keep the latest course outlines, resource titles, assignment dates, submission
           status, grades and short feedback where your school allows them. Your connected tutors can read a

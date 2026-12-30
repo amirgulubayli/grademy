@@ -67,6 +67,7 @@ test('Moodle opt-in, refresh, feedback and disconnect with simulated school resp
   try {
     await api('/api/auth/create', { name: 'Alex Sample', timezone: 'UTC', adult: true })
     await page.goto('/app#progress')
+    await page.getByRole('button', { name: 'Use Moodle', exact: true }).click()
     const panel = page.locator('.moodle-sync')
     const click = async (text) => panel.getByText(text, { exact: true }).click()
     await click('Moodle sync')
@@ -93,6 +94,7 @@ test('Moodle opt-in, refresh, feedback and disconnect with simulated school resp
     assert.deepEqual(calls, [{ action: 'connect', host, token, courseIds: [1], confirm: true }])
     await expect(input).toHaveCount(0)
     await page.reload()
+    await page.getByRole('button', { name: 'Use Moodle', exact: true }).click()
     await click('Moodle sync')
     await click('Refresh now')
     await expect(panel.getByText('Map reading deadline moved.')).toBeVisible()

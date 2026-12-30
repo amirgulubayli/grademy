@@ -21,6 +21,10 @@ type Env = {
 
 export default {
   async scheduled(_event: ScheduledController, env: Env) {
+    await env.DB.prepare("UPDATE browser_links SET courses='[]',observed=0 WHERE observed>0 AND observed<=?")
+      .bind(Date.now() - 150000)
+      .run()
+      .catch(() => console.warn('Browser cleanup delayed'))
     const config = pushConfig(env)
     const reminders = config
       ? runCheckIns(env.DB, config, { study: __GRADEMY_STUDY__ }).then((summary) => {

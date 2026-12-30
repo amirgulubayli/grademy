@@ -25,6 +25,7 @@ test('a browser outline is private through review and cancellation, then saved o
   try {
     await api('/api/auth/create', { name: 'Alex Sample', timezone: 'UTC', adult: true })
     await page.goto('/app#progress')
+    await page.getByRole('button', { name: 'Use Moodle', exact: true }).click()
     await page.getByText('Import from your browser', { exact: true }).click()
     const upload = page.getByLabel('Moodle outline (.json)')
     await upload.setInputFiles(file)

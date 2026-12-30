@@ -54,15 +54,8 @@ export function MoodleExtension({ refresh }: { refresh: () => Promise<void> }) {
       <summary>Import from your browser</summary>
       <div className="stack">
         <p>
-          If your school allows it,{' '}
-          <a href="/grademy-moodle.zip" download>
-            download the Chrome extension
-          </a>
-          . Unzip it, turn on Developer mode in Chrome’s Extensions page and choose Load unpacked.
-        </p>
-        <p>
-          Open your Moodle course, expand the sections you want and select Grademy in the toolbar. Download
-          the outline and choose it here.
+          For a one-time import, open your Moodle course and choose Download outline in the extension. Select
+          the file below to review it.
         </p>
         {!draft && (
           <label>

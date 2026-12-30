@@ -60,7 +60,56 @@ async function openCourse() {
     status.textContent = 'Open Grademy to review your file before saving.'
   }
 }
-openCourse().catch(() => {
+async function start() {
+  if (!chrome.storage?.local) return openCourse()
+  const active = (await chrome.tabs.query({ active: true, currentWindow: true }))[0]
+  const linked = !!(await chrome.storage.local.get('token')).token
+  const pair = get('pair'),
+    stop = get('stop'),
+    result = get('result')
+  const show = (enabled) => {
+    pair.hidden = enabled
+    stop.hidden = !enabled
+    get('intro').hidden = enabled
+    result.textContent = enabled ? 'Linked. Open a UCL Moodle course and ask your tutor about it.' : ''
+  }
+  get('link').hidden = false
+  show(linked)
+  pair.onclick = async () => {
+    if (!active.url?.startsWith('https://grademy.io/app')) {
+      await chrome.tabs.create({ url: 'https://grademy.io/app?from=moodle#progress' })
+      return
+    }
+    try {
+      if (
+        !(await chrome.permissions.request({
+          origins: ['https://moodle.ucl.ac.uk/*', 'https://grademy.io/*'],
+        }))
+      )
+        throw Error()
+      const response = await chrome.runtime.sendMessage({ action: 'pair' })
+      if (response?.error || !response) throw Error()
+      show(true)
+      if (response.count)
+        result.textContent = 'Linked. Your tutor can now see ' + response.count + ' open Moodle course(s).'
+    } catch {
+      result.textContent = 'Sign in to Grademy, allow both sites and try again.'
+    }
+  }
+  stop.onclick = async () => {
+    await chrome.runtime.sendMessage({ action: 'stop' })
+    show(false)
+    result.textContent = 'Tab sharing stopped.'
+  }
+  if (active.url?.startsWith('https://grademy.io/app')) {
+    status.hidden = true
+    return
+  }
+  if (!linked) pair.textContent = 'Open Grademy to link this browser'
+  if (active.url?.includes('/course/view.php')) return openCourse()
+  status.hidden = true
+}
+start().catch(() => {
   status.textContent =
     'Open a Moodle course over HTTPS, expand the sections you need and click the extension again.'
 })

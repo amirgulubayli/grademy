@@ -2,10 +2,12 @@
   "manifest_version": 3,
   "name": "Grademy for Moodle",
   "description": "Choose visible Moodle course headings and material titles to review in Grademy.",
-  "version": "1.0.0",
-  "permissions": ["activeTab", "scripting"],
+  "version": "1.1.0",
+  "permissions": ["activeTab", "scripting", "storage", "alarms"],
+  "optional_host_permissions": ["https://moodle.ucl.ac.uk/*", "https://grademy.io/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
   "action": { "default_title": "Review Moodle course", "default_popup": "popup.html" },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://grademy.io; base-uri 'none'; form-action 'none'"
   }
 }

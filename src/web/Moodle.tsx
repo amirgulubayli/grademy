@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { api } from './api'
 import { ErrorLine, useTask } from './ui'
 import type { Workspace } from '../domain/types'
@@ -8,6 +8,7 @@ type Draft = { preview: string; proposal: { modules: { name: string; objectives:
 export function Moodle({ workspace, refresh }: { workspace: Workspace; refresh: () => Promise<void> }) {
   return (
     <div key={workspace.profile.id}>
+      <TabLink />
       <MoodleSync timezone={workspace.profile.timezone} hasSubjects={!!workspace.subjects.length} />
       <MoodleOutline refresh={refresh} />
       <MoodleExtension refresh={refresh} />
@@ -136,5 +137,69 @@ function MoodleOutline({ refresh }: { refresh: () => Promise<void> }) {
       )}
       <ErrorLine message={error} />
     </details>
+  )
+}
+
+function TabLink() {
+  const [linked, setLinked] = useState<{ courses: { name: string }[] } | null>(null)
+  const { busy, error, run } = useTask()
+  const path = '/api/academic/browser'
+  useEffect(() => {
+    let active = true
+    async function check() {
+      try {
+        const { browser } = await api<{ browser: typeof linked }>(path)
+        if (active) setLinked(browser)
+      } catch {}
+    }
+    void check()
+    const timer = setInterval(check, 15000)
+    window.addEventListener('focus', check)
+    return () => {
+      active = false
+      clearInterval(timer)
+      window.removeEventListener('focus', check)
+    }
+  }, [])
+  return (
+    <section className="stack" style={{ paddingBlock: '16px' }}>
+      <h3>{linked ? 'Browser linked' : 'Study from an open tab'}</h3>
+      {linked ? (
+        <>
+          <p>
+            {linked.courses.length
+              ? 'Your tutor can see ' + linked.courses.map((c) => c.name).join(', ') + '.'
+              : 'Open a UCL Moodle course in your linked browser. It can take a minute to appear.'}
+          </p>
+          <button
+            disabled={busy}
+            className="textlink start"
+            onClick={() =>
+              void run(async () => {
+                await api(path, { action: 'stop' })
+                setLinked(null)
+              })
+            }
+          >
+            Stop sharing tabs
+          </button>
+          <ErrorLine message={error} />
+        </>
+      ) : (
+        <>
+          <p>
+            If your AI can see your browser, ask it to find your open Moodle course. Otherwise, link Chrome or
+            Edge once to share UCL course headings and material titles while the tabs are open.
+          </p>
+          <a className="solid start" href="/grademy-moodle.zip" download>
+            Get the browser extension
+          </a>
+          <small>
+            Unzip the download. In Extensions, enable Developer mode and choose Load unpacked. On this page,
+            open the extension and choose Link this browser.
+          </small>
+        </>
+      )}
+    </section>
   )
 }
