@@ -26,6 +26,12 @@ test('A programme travels across two connections and only the authorised one can
   }
   try {
     await api('/api/auth/create', { name: 'Alex Sample', timezone: 'UTC', adult: true })
+    await page.goto('/app#progress')
+    await page.getByText('Import a Moodle course', { exact: true }).click()
+    await expect(
+      page.getByText(/Your school can enable course imports|Only use a web service token/),
+    ).toBeVisible()
+    await fits(page, 'first course')
     const a = await connect('First tutor'),
       b = await connect('Second tutor')
     assert.equal((await a('get_study_context', { planning: true })).opening.action, 'review-modules')
@@ -65,8 +71,9 @@ test('A programme travels across two connections and only the authorised one can
     assert.equal(back.routineLogging, null)
     assert.ok(back.revision > next.revision)
     assert.equal((await b('get_work', { id: note.id })).activity.next, 'Try a fresh scale.')
-    await page.goto('/app#progress')
-    await page.locator('#academic-plan').click()
+    // Return to the already open dashboard after studying in a different client.
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await page.locator('#academic-plan').click({ timeout: 20000 })
     await page.getByText('Import a Moodle course', { exact: true }).click()
     await page.getByText(/Moodle and university calendars/).click()
     await fits(page, 'calendar sources')

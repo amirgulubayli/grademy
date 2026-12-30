@@ -246,9 +246,9 @@ export function Feeds({
         {data?.enabled && (
           <>
             <p>
-              Use a private iCalendar export link. This instance saves it encrypted and reads the calendar to
-              preview busy times. Moodle may also show task titles for review. Only confirmed items enter your
-              plan. Events without a duration may be skipped.
+              Use a private iCalendar export link from {data.hosts.join(', ')}. Grademy encrypts the link and
+              reads the calendar to preview busy times. Moodle may also show task titles for review. Only
+              confirmed items enter your plan. Events without a duration may be skipped.
             </p>
             <form
               className="stack"

@@ -30,6 +30,7 @@ import { PlacementPanel } from './Placement'
 import { CheckInPrompt } from './CheckIns'
 import { Effort, type TimeTarget } from './Effort'
 import { Academic } from './Academic'
+import { Moodle } from './Moodle'
 
 function FirstLesson() {
   const { data, open } = useStudy()
@@ -442,6 +443,7 @@ export function Progress({
       )}
       <RecentProgress subjectId={selectedSubject?.id} />
       {!subjectId && <CheckInPrompt />}
+      {!courses.length && data.features?.academic !== false && <Moodle workspace={data} refresh={refresh} />}
       {courses.length > 0 && (
         <>
           {data.features?.placement !== false && (

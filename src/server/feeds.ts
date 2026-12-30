@@ -7,7 +7,7 @@ import { bytesToString, digest, stringToBytes, throttle } from './identity'
 
 export type FeedConfig = { key: string; hosts: string }
 type Feed = { id: string; host: string; source: 'Moodle' | 'University'; checked: number; auto: number }
-export type FeedList = { feeds: Feed[]; enabled: boolean }
+export type FeedList = { feeds: Feed[]; enabled: boolean; hosts: string[] }
 const input = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('subscribe'),
@@ -145,7 +145,7 @@ export async function feedsRoute(ctx: Context, req: Request, config?: FeedConfig
       .prepare('SELECT id,source,host,checked,auto FROM calendar_feeds WHERE owner=? ORDER BY checked DESC')
       .bind(owner)
       .all<Feed>()
-    return json({ feeds: results, enabled: !!hosts.length } satisfies FeedList)
+    return json({ feeds: results, enabled: !!hosts.length, hosts } satisfies FeedList)
   }
   ensure(req.method === 'POST', 405, 'Use POST to update feeds.')
   const p = input.parse(await req.json())
