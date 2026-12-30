@@ -3,6 +3,20 @@ import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 import { existsSync } from 'node:fs'
 const port = process.env.PORT || '44231'
+// Keep the signup limit intact. Run the additional two-client journeys on
+// their own in-memory instance, as the Worker test runner does for D1.
+if (!process.env.GRADEMY_TEST_ORIGIN && process.argv.length === 2) {
+  const intake = spawn(
+    process.execPath,
+    [process.argv[1], 'test/session-consent.e2e.mjs', 'test/recovery.e2e.mjs'],
+    {
+      windowsHide: true,
+      stdio: 'inherit',
+    },
+  )
+  const [code] = await once(intake, 'exit')
+  if (code !== 0) throw Error('Onboarding journeys failed')
+}
 let server
 try {
   if (!process.env.GRADEMY_TEST_ORIGIN) {
@@ -36,8 +50,6 @@ try {
         ? process.argv.slice(2)
         : [
             'test/public.e2e.mjs',
-            'test/session-consent.e2e.mjs',
-            'test/recovery.e2e.mjs',
             'test/google.e2e.mjs',
             'test/study.e2e.mjs',
             'test/course.e2e.mjs',

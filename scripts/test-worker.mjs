@@ -15,6 +15,7 @@ const suites = {
   upgrade: [],
   sdk: ['--import', 'tsx', '--test', 'test/journey.test.ts'],
   oauth: ['--test', 'test/oauth.e2e.mjs'],
+  onboarding: ['scripts/test-browser.mjs', 'test/session-consent.e2e.mjs', 'test/recovery.e2e.mjs'],
   browser: ['scripts/test-browser.mjs'],
 }
 // Rehearse the previous release in the same local D1 engine as the Worker.
@@ -172,6 +173,6 @@ async function run(name) {
 }
 const args = process.argv.slice(2)
 for (const name of args.length ? args : Object.keys(suites)) {
-  if (!Object.hasOwn(suites, name)) throw Error('Choose upgrade, sdk, oauth or browser')
+  if (!Object.hasOwn(suites, name)) throw Error('Choose upgrade, sdk, oauth, onboarding or browser')
   await run(name)
 }
