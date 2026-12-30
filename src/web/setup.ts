@@ -97,12 +97,12 @@ export function setupFor(
     const guide =
       site.origin + setupLink({ host: selected, method: choice, format: 'Quiz', plain: false, connect: true })
     const prompt = [
-      'Help me study with Grademy. If you don’t have the get_study_context tool, reply with just the next two lines and no introduction.',
+      'If you don’t have the get_study_context tool, reply with the next two lines only, no introduction.',
       `[Connect Grademy to ${selected}](${guide}) to keep your progress across chats.`,
       'To start here without saving, tell me what you’re studying.',
       [
-        'If you have the tool, call it first. If it fails, use the same two lines. Never invent progress or ask for credentials. On success, suggest one next step or ask what I’m studying. Ask before saving.',
-        first || 'Once I give a topic, start with one question. Skip menus and setup.',
+        'If available, call it first (planning:true for plans). If it fails, use the same two lines. Never invent progress or ask for credentials. On success, suggest one next step or ask what I’m studying. Ask before saving unless I enabled lesson logs.',
+        first || 'Once I give a topic, start with one question.',
       ].join(' '),
     ].join('\n\n')
     return { portable, oauth, address, prompt }

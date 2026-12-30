@@ -95,6 +95,8 @@ async function previousRelease(db) {
       'checkin_responses',
       'checkin_dispatch',
       'google_signins',
+      'routine_permissions',
+      'calendar_feeds',
     ])
       assert.equal(await db.prepare('SELECT count(*) AS n FROM ' + table).first('n'), 0, table)
     assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, [])
@@ -130,7 +132,7 @@ async function run(name) {
       // Each migration in this repository consists of ordinary SQL statements.
       const sql = readFileSync('migrations/' + file, 'utf8').replace(/^--.*$/gm, '')
       const statements = sql
-        .split(';')
+        .split(/;(?!\s*END;)/i)
         .map((x) => x.trim())
         .filter(Boolean)
       await db.batch(statements.map((s) => db.prepare(s)))

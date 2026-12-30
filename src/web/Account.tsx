@@ -1,3 +1,4 @@
+import { SessionConsent } from './SessionConsent'
 import { useEffect, useState } from 'react'
 import { ReminderSettings } from './CheckIns'
 import { ArrowRight, Fingerprint, LogOut, Plus, RefreshCw } from 'lucide-react'
@@ -319,6 +320,9 @@ export function Connections() {
                   <b>{g.host}</b>
                   {g.domain && <small>{g.domain}</small>}
                   <ConnectionProof status={g} write={g.scope.includes('study:write')} />
+                  {g.scope.includes('study:write') && g.hasStatus && (
+                    <SessionConsent type="oauth" id={g.id} routineUntil={g.routineUntil} onChange={load} />
+                  )}
                 </div>
                 <button disabled={busy} className="textlink" onClick={() => revoke('oauth', g.id)}>
                   Revoke
@@ -330,6 +334,9 @@ export function Connections() {
                 <div>
                   <b>{g.label}</b>
                   <ConnectionProof status={g} write={!!g.canWrite} />
+                  {!!g.canWrite && (
+                    <SessionConsent type="key" id={g.id} routineUntil={g.routineUntil} onChange={load} />
+                  )}
                   <small>Expires {stamp(g.expiresAt, data.profile.timezone)}</small>
                 </div>
                 {rotating === g.id ? (

@@ -296,7 +296,7 @@ test('D1 preserves the original account across Google signup, key recovery and d
     .sort()) {
     const statements = readFileSync(new URL(file, dir), 'utf8')
       .replace(/^--.*$/gm, '')
-      .split(';')
+      .split(/;(?!\s*END;)/i)
       .map((s) => s.trim())
       .filter(Boolean)
     await db.batch(statements.map((s) => db.prepare(s)))

@@ -11,6 +11,15 @@ export default defineConfig({
     workersDev: true,
     ...(reminders ? { triggers: [triggers.scheduled({ schedule: '* * * * *' })] } : {}),
     env: {
+      ...(process.env.GRADEMY_FEED_HOSTS
+        ? {
+            GRADEMY_FEED_HOSTS: bindings.text(process.env.GRADEMY_FEED_HOSTS),
+            GRADEMY_FEED_KEY: bindings.secret(),
+          }
+        : {}),
+      ...(process.env.GRADEMY_MOODLE_HOSTS
+        ? { GRADEMY_MOODLE_HOSTS: bindings.text(process.env.GRADEMY_MOODLE_HOSTS) }
+        : {}),
       ...(reminders
         ? {
             GRADEMY_PUSH_ENABLED: bindings.text('on'),

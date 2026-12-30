@@ -36,6 +36,8 @@ try {
         ? process.argv.slice(2)
         : [
             'test/public.e2e.mjs',
+            'test/session-consent.e2e.mjs',
+            'test/recovery.e2e.mjs',
             'test/google.e2e.mjs',
             'test/study.e2e.mjs',
             'test/course.e2e.mjs',

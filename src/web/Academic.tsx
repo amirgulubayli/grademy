@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Feeds } from './Feeds'
+import { Moodle } from './Moodle'
 import { CalendarDays, ChevronRight } from 'lucide-react'
 import {
   addDays,
@@ -644,7 +646,26 @@ function PlanDialog({ workspace, refresh, onLog, assignment, close }: Props & { 
               Back to timetable
             </button>
           )}
-          {screen.kind === 'home' && <Overview {...shared} show={show} log={log} />}
+          {screen.kind === 'home' && (
+            <>
+              <Overview {...shared} show={show} log={log} />
+              <Feeds
+                preview={preview}
+                workspace={workspace}
+                refresh={async () => {
+                  await refresh()
+                  close()
+                }}
+              />
+              <Moodle
+                workspace={workspace}
+                refresh={async () => {
+                  await refresh()
+                  close()
+                }}
+              />
+            </>
+          )}
           {screen.kind === 'target' && (
             <AssessmentForm
               {...shared}

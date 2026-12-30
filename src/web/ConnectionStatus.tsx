@@ -5,7 +5,12 @@ import type { PassInfo } from './StudyPass'
 import { api } from './api'
 import { stamp } from './ui'
 
-export type ConnectionStatus = { readAt?: number | null; savedAt?: number | null; hasStatus?: boolean }
+export type ConnectionStatus = {
+  routineUntil?: number | null
+  readAt?: number | null
+  savedAt?: number | null
+  hasStatus?: boolean
+}
 export type ConnectionsData = {
   pass: PassInfo | null
   oauth: boolean

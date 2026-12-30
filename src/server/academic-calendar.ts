@@ -17,7 +17,7 @@ import { ensure } from './http'
 type Property = { value: string; tz?: string }
 type Event = Map<string, Property[]>
 const one = (entry: Event, name: string) => entry.get(name)?.[0]
-function events(text: string) {
+export function calendarEvents(text: string, includeSummary = false) {
   const components: Event[] = []
   let event: Event | undefined,
     depth = 0
@@ -36,6 +36,7 @@ function events(text: string) {
     'RDATE',
     'EXRULE',
   ])
+  if (includeSummary) permitted.add('SUMMARY')
   for (const line of text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
     if (line.toUpperCase() === 'BEGIN:VEVENT') {
       event = new Map()
@@ -197,7 +198,7 @@ export async function importCalendar(
   defaultZone: string,
   makeId: () => string,
 ) {
-  const raw = events(snapshot.ics)
+  const raw = calendarEvents(snapshot.ics)
   const groups = new Map<string, Event[]>()
   let skipped = 0,
     unchanged = 0,
@@ -301,3 +302,5 @@ export async function importCalendar(
   }
   return { rules, skipped, unchanged, stale }
 }
+
+export { parse as parseCalendarTime }

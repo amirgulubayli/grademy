@@ -177,7 +177,7 @@ try {
     const sql = readFileSync('migrations/' + file, 'utf8').replace(/^--.*$/gm, '')
     await db.batch(
       sql
-        .split(';')
+        .split(/;(?!\s*END;)/i)
         .map((s) => s.trim())
         .filter(Boolean)
         .map((s) => db.prepare(s)),

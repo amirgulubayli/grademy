@@ -2,14 +2,21 @@ import { z } from 'zod'
 import { ensure, json, id, type Context } from './http'
 import { digest, getProfile, random, recent, string, type Session } from './identity'
 import type { OAuth } from './oauth'
+import { sessionConsent, routineExpiries, clearRoutinePermission } from './session-consent'
 import { serveMcp } from './mcp'
 import { briefFor, createPass } from './study-pass'
 
 export async function connections(req: Request, ctx: Context, session: Session, auth?: OAuth) {
   const { db, user, now } = ctx
   const path = new URL(req.url).pathname
-  const clearStatus = (connection: string) =>
-    db.prepare('DELETE FROM connection_status WHERE owner=? AND connection=?').bind(user.id, connection).run()
+  if (path === '/api/connections/session-consent') return sessionConsent(req, ctx, auth)
+  const clearStatus = async (connection: string) => {
+    await clearRoutinePermission(ctx, connection)
+    await db
+      .prepare('DELETE FROM connection_status WHERE owner=? AND connection=?')
+      .bind(user.id, connection)
+      .run()
+  }
   const currentPass = () =>
     db
       .prepare(
@@ -45,6 +52,7 @@ export async function connections(req: Request, ctx: Context, session: Session, 
         .bind(user.id)
         .all<{ connection: string; readAt: number; savedAt: number }>(),
     ])
+    const until = await routineExpiries(ctx)
     const times = new Map(
       status.results.map(({ connection, readAt, savedAt }) => [
         connection,
@@ -52,11 +60,16 @@ export async function connections(req: Request, ctx: Context, session: Session, 
       ]),
     )
     return json({
-      keys: keys.results.map((k) => ({ ...k, ...times.get('key:' + k.id) })),
+      keys: keys.results.map((k) => ({
+        ...k,
+        routineUntil: until.get('key:' + k.id),
+        ...times.get('key:' + k.id),
+      })),
       passkeys: passkeys.results,
       providers: providers.map(({ statusId, ...g }) => ({
         ...g,
         hasStatus: !!statusId,
+        routineUntil: statusId ? until.get('oauth:' + statusId) : undefined,
         ...(statusId ? times.get('oauth:' + statusId) : {}),
       })),
       pass,

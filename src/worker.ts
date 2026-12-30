@@ -8,7 +8,13 @@ declare const __GRADEMY_GOOGLE__: (import('./server/google').GoogleConfig & { or
 declare const __GRADEMY_EDGE__: TrustedEdge | undefined
 
 declare const __GRADEMY_STUDY__: import('./server/http').StudyOptions
-type Env = { DB: D1Database; ASSETS: Fetcher } & PushEnvironment
+type Env = {
+  GRADEMY_FEED_KEY?: string
+  GRADEMY_FEED_HOSTS?: string
+  GRADEMY_MOODLE_HOSTS?: string
+  DB: D1Database
+  ASSETS: Fetcher
+} & PushEnvironment
 
 export default {
   async scheduled(_event: ScheduledController, env: Env) {
@@ -27,6 +33,11 @@ export default {
     return handle(req, {
       db: env.DB,
       push: pushConfig(env),
+      moodleHosts: env.GRADEMY_MOODLE_HOSTS,
+      feeds:
+        env.GRADEMY_FEED_KEY && env.GRADEMY_FEED_HOSTS
+          ? { key: env.GRADEMY_FEED_KEY, hosts: env.GRADEMY_FEED_HOSTS }
+          : undefined,
       options: __GRADEMY_STUDY__,
       origin,
       google: __GRADEMY_GOOGLE__?.origin === origin ? __GRADEMY_GOOGLE__ : undefined,

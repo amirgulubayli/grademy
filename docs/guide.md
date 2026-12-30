@@ -2,6 +2,16 @@
 
 [Get started](https://grademy.io/setup) · [Dashboard](https://grademy.io/app) · [Run locally](../README.md#run-locally) · [Host your own](hosting.md)
 
+## Catch up across several courses
+
+Tell your connected tutor which courses you’re taking and where you’ve fallen behind. Share a syllabus if you have one. It can review up to 20 new modules together, show dependencies and ask before adding them. A month such as April stays an exam window until you confirm a date. Your degree and year are optional and appear in the approved course sources.
+
+Open **Progress → Timetable and assessments**. **Moodle and university calendars** accepts a private iCalendar export URL on supported sites. Keep the URL out of chat. Review busy times before adding them. For Moodle deadlines, select the course and estimate the work. Refresh manually or allow checks when opening the timetable. Changes to saved homework need separate review. Disconnecting stops checks and keeps approved entries.
+
+**Import a Moodle course** works where your school permits web service access. Use a school-authorised token in the dashboard only. Review section names before adding a subject. Grades, files and submissions stay in Moodle. If access is unavailable, share selected materials with your tutor or import a calendar file.
+
+Under **AI connections** you can allow short lesson notes for up to an hour. This applies to every chat using that connection. Stop it there or pause AI saves. Your assistant still needs approval for changes to courses, plans and answers. A connected assistant needs to call the tools to sync. Check History to see what was saved.
+
 ## A first session
 
 Start with one thing you want to do. [See a five-minute language lesson and other examples](practice.md). For an existing course you can change a topic’s practice approach in **Subjects → Update course → How to practise**.

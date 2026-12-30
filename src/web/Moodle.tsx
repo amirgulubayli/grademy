@@ -1,0 +1,129 @@
+import { useState } from 'react'
+import { api } from './api'
+import { ErrorLine, useTask } from './ui'
+import type { Workspace } from '../domain/types'
+type Draft = { preview: string; proposal: { modules: { name: string; objectives: { label: string }[] }[] } }
+export function Moodle({ refresh }: { workspace: Workspace; refresh: () => Promise<void> }) {
+  const { busy, error, run } = useTask()
+  const [sites, setSites] = useState<string[]>()
+  const [courses, setCourses] = useState<{ id: number; name: string }[]>()
+  const [draft, setDraft] = useState<Draft & { operationId: string }>()
+  return (
+    <details
+      onToggle={(e) => {
+        if (!e.currentTarget.open) {
+          setDraft(undefined)
+          setCourses(undefined)
+          e.currentTarget.querySelector('form')?.reset()
+        } else if (!sites)
+          void run(async () => setSites((await api<{ sites: string[] }>('/api/academic/moodle')).sites))
+      }}
+    >
+      <summary>Import a Moodle course</summary>
+      {sites && !sites.length && (
+        <p>Your school can enable course imports. You can also share your syllabus with your tutor.</p>
+      )}
+      {!!sites?.length && !draft && (
+        <form
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const form = e.currentTarget
+            const f = new FormData(form)
+            void run(async () => {
+              const body = { host: f.get('host'), token: f.get('token') }
+              if (!courses) {
+                const result = await api<{ courses: { id: number; name: string }[] }>(
+                  '/api/academic/moodle',
+                  body,
+                )
+                if (!result.courses.length) throw Error('No courses available to import.')
+                setCourses(result.courses)
+              } else {
+                const result = await api<Draft>('/api/academic/moodle', {
+                  ...body,
+                  courseId: Number(f.get('course')),
+                })
+                form.reset()
+                setDraft({ ...result, operationId: crypto.randomUUID() })
+                setCourses(undefined)
+              }
+            })
+          }}
+        >
+          <p>
+            Only use a web service token your school authorises for Grademy. Grademy sends it to the selected
+            Moodle site to read your course list and section names. It isn’t saved. Never use your password.
+          </p>
+          <label>
+            Moodle site
+            <select name="host" onChange={() => setCourses(undefined)}>
+              {sites.map((h) => (
+                <option key={h}>{h}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Web service token
+            <input
+              name="token"
+              type="password"
+              autoComplete="off"
+              required
+              minLength={16}
+              maxLength={256}
+              onChange={() => setCourses(undefined)}
+            />
+          </label>
+          {courses && (
+            <label>
+              Course
+              <select name="course">
+                {courses.map((c) => (
+                  <option value={c.id} key={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button className="solid start" disabled={busy}>
+            {courses ? 'Review outline' : 'Find my courses'}
+          </button>
+        </form>
+      )}
+      {draft && (
+        <div className="stack">
+          <h3>{draft.proposal.modules[0].name}</h3>
+          <ul>
+            {draft.proposal.modules[0].objectives.map((o) => (
+              <li key={o.label}>{o.label}</li>
+            ))}
+          </ul>
+          <p>
+            Only these topic names and the Moodle course reference will be saved. Grades and files stay in
+            Moodle.
+          </p>
+          <div className="row">
+            <button
+              disabled={busy}
+              className="solid"
+              onClick={() =>
+                run(async () => {
+                  await api('/api/academic/moodle', { action: 'apply', input: { ...draft, confirm: true } })
+                  await refresh()
+                })
+              }
+            >
+              Add course
+            </button>
+            <button className="textlink" disabled={busy} onClick={() => setDraft(undefined)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      <ErrorLine message={error} />
+    </details>
+  )
+}

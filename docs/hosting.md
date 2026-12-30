@@ -2,6 +2,14 @@
 
 [Back to grademy](../README.md) · [User guide](guide.md) · [Report a problem](../SECURITY.md)
 
+## Updating to 0.8.0
+
+Apply [0017](../migrations/0017_feeds.sql) and [0018](../migrations/0018_consent.sql) in order before updating the Worker. Both are additive. Keep them on rollback. Earlier versions cannot manage new subscriptions or temporary permissions.
+
+Calendar subscriptions and Moodle imports are optional. Set GRADEMY_FEED_HOSTS and GRADEMY_MOODLE_HOSTS separately to comma-separated lists of trusted, exact public HTTPS hostnames. Only enable Moodle for root installations permitting core_webservice_get_site_info, core_enrol_get_users_courses and core_course_get_contents. Avoid wildcards, untrusted hosting or private network destinations. The Worker restricts global fetches to public addresses and refuses redirects. Self-hosters should restrict outbound network access too.
+
+For subscriptions supply GRADEMY_FEED_KEY as a private 32-byte random value encoded as 64 hex characters. Retain the same key across releases. Losing it requires reconnecting feeds. Node reads these variables at runtime. For Cloudflare set the host lists before building and provision the key via a Worker secret. Never commit it. Automatic checks run when the learner opens their timetable, at most once per 15 minutes. Reviews expire after ten minutes. Limits are eight feeds per person, 110 KB and 160 events per feed.
+
 ## Updating to 0.7.1
 
 The hosted prompt sends learners to your own `/setup` page with a public AI choice and `step=connect`. Serve that route with its query string intact. It contains no proof of access. Real access still requires authorisation and a successful tool call. The laptop edition keeps its local connection instructions. No database change is needed from 0.7.0.

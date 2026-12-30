@@ -78,6 +78,11 @@ const server = createServer(async (req, res) => {
     })
     const response = await handle(request, {
       options: study,
+      moodleHosts: process.env.GRADEMY_MOODLE_HOSTS,
+      feeds:
+        process.env.GRADEMY_FEED_KEY && process.env.GRADEMY_FEED_HOSTS
+          ? { key: process.env.GRADEMY_FEED_KEY, hosts: process.env.GRADEMY_FEED_HOSTS }
+          : undefined,
       push,
       db,
       origin,

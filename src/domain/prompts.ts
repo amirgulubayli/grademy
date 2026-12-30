@@ -60,7 +60,7 @@ function start(profile: Profile, subjects: Subject[]) {
     .map(course)
   return [
     `Be my grademy tutor for about ${profile.preferences.minutes} minutes. ${list.length ? 'Course labels and topics: ' + list.join(' • ') : 'Ask what I want to learn.'}`,
-    'Check my saved work first. Lead with the next useful step and a brief reason drawn from my attempts, syllabus and deadlines. Pick the teaching method yourself and adapt to my working. Use later unaided answers to check what helped. For a new course, confirm my goal, course version and dates, then propose a short outline with prerequisites.',
+    'Check my saved work first. For recovery or study planning, request get_study_context with planning:true. Use get_onboarding, get_timetable and get_week_plan when available before suggesting a schedule. Preview the modules I gave you together and ask before applying. Lead with the next useful step and a brief reason drawn from my attempts, syllabus and deadlines. Pick the teaching method yourself and adapt to my working. Use later unaided answers to check what helped. For a new course, confirm my goal, course version and dates, then propose a short outline with prerequisites.',
     openLesson,
     voicePolicy,
     sourceRules,
