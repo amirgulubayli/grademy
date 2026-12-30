@@ -7,7 +7,7 @@
 Start with one thing you want to do. [See a five-minute language lesson and other examples](practice.md). For an existing course you can change a topic’s practice approach in **Subjects → Update course → How to practise**.
 
 1. [Get started](https://grademy.io/setup), choose your AI and select **Copy this prompt**. Paste it into the chat where you want to study. If you [try a lesson](https://grademy.io/#try) first, **Try on my topic** brings the teaching method into your prompt without copying your example answers.
-2. If you’re connected, the tutor can start straight away. Otherwise, follow the setup link in its reply or open **Setup help**. To try a lesson without saving, tell the tutor what you’re studying. Keep sign-in keys out of chat.
+2. If you’re connected, the tutor can start straight away. Otherwise, follow the steps beneath the prompt. The link in your chat opens the same page, so you can skip straight to **Copy address**. To try a lesson without saving, tell the tutor what you’re studying. Keep sign-in keys out of chat.
 3. Sign in to Grademy and review the permissions before approving. You can choose Google or open **Use a saved key** for a passkey or private sign-in key. New users confirm their name, role and agreement to the terms. If you create a sign-in key, store it in a password manager while it’s visible.
 4. Tell the tutor what you’re studying, share a worksheet or pick up an unfinished question. For a new course, check the suggested subject, topics and any dates before agreeing to save them.
 
@@ -17,7 +17,7 @@ Start with one thing you want to do. [See a five-minute language lesson and othe
 
 **View progress** shows one next step, why it matters and your most recent work. Open **Last 7 days** for totals or **Overview** for trends. Before your first lesson, copy the first question prompt for your approved tutor or add a subject yourself. To practise a particular subject, open it in **Subjects** and select **Suggested practice**. You can also follow **See suggested practice** from a saved answer in History.
 
-If your assistant can’t connect, choose **Setup help → Use without connecting**. When you finish, ask your tutor for a recap and review it in **History → Paste a recap** before saving. Add a subject first if you don’t have one yet.
+If your assistant can’t connect, choose **Use without connecting**. When you finish, ask your tutor for a recap and review it in **History → Paste a recap** before saving. Add a subject first if you don’t have one yet.
 
 In Subjects, open **AI workspace prompt** for a course. Ask the assistant to use a project for that subject, with chats for lessons, practice and revision if useful. Some products only let you create those folders or chats yourself. The tutor can give you text to paste.
 
@@ -43,7 +43,7 @@ https://grademy.io/mcp
 
 **Check access.** Ask “Use grademy to check my subjects.” Look for a successful `get_study_context` call. An empty subject list is a valid result for a new account. If there is no tool call, the assistant has yet to verify access. You can still study and save a summary yourself.
 
-**Gemini.** On the [Gemini setup page](https://grademy.io/setup?ai=Gemini), choose **Copy this prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Setup help → Use without connecting**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
+**Gemini.** On the [Gemini setup page](https://grademy.io/setup?ai=Gemini), choose **Copy this prompt**. If available, use the Gemini website’s **Settings → Connected Apps → Custom apps** with the server URL above. Approve access, then select grademy with @. Google currently limits custom apps to the US, English, personal accounts aged 18 or over with History enabled. On other accounts select **Use without connecting**. [Google’s eligibility and setup instructions](https://support.google.com/gemini/answer/17209137?hl=en)
 
 **NotebookLM / Gemini Notebook.** Start in ChatGPT or Claude, or use Gemini. Choose a format on the [NotebookLM setup page](https://grademy.io/setup?ai=NotebookLM). Copy the prompt into your usual tutor chat and provide materials for one course. With your approval a connected tutor can use the course outline and recent work. For a plain chat, include only what you choose from **Subjects → a subject → Study summary**.
 

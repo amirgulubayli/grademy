@@ -31,8 +31,8 @@ export function StudyStory() {
             <div>
               <h3>Connect your AI</h3>
               <p>
-                Paste the <a href="/setup">setup prompt</a> into your usual chat. Follow the link to save your
-                progress, or start studying straight away.
+                Paste the <a href="/setup">setup prompt</a> into your usual chat. You can start a lesson
+                straight away. Connect Grademy once so your tutor can use your saved progress in future chats.
               </p>
             </div>
           </article>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
-import { chooseKey, fits, openBrowser, visit } from './browser-kit.mjs'
+import { chooseKey, fits, openBrowser, visit, local } from './browser-kit.mjs'
 
 test('A first visit and setup still work when the optional session check fails', async (t) => {
   const browser = await openBrowser(t)
@@ -32,12 +32,14 @@ test('A first visit and setup still work when the optional session check fails',
     await expect(button('Claude')).toHaveAttribute('aria-pressed', 'true')
     await button('View prompt').click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/get_study_context/)
-    await button('Setup help').focus()
-    await page.keyboard.press('Enter')
-    await expect(button('Back to setup')).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(button('Setup help')).toBeFocused()
-    await button('Setup help').click()
+    if (local) {
+      await button('Setup help').focus()
+      await page.keyboard.press('Enter')
+      await expect(button('Back to setup')).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(button('Setup help')).toBeFocused()
+      await button('Setup help').click()
+    } else await expect(link('Open Claude Connectors')).toBeVisible()
     await button('Use without connecting').click()
     await button('View prompt').click()
     await expect(page.getByLabel('Suggested prompt')).toHaveValue(/one useful question/)

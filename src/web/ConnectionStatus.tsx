@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react'
 import type { Profile } from '../domain/types'
 import type { PassInfo } from './StudyPass'
 import { api } from './api'
-import { homes, stamp } from './ui'
+import { stamp } from './ui'
 
 export type ConnectionStatus = { readAt?: number | null; savedAt?: number | null; hasStatus?: boolean }
 export type ConnectionsData = {
@@ -99,32 +99,18 @@ export function ConnectionStatusLine({
   oauth,
   intro,
   guide,
+  children,
 }: {
   profile: Profile
   host: string
   watch: boolean
   oauth: boolean
   intro: string
+  children: React.ReactNode
   guide?: React.ReactNode
 }) {
   const { status, error, check } = useConnections(profile, watch)
   const proof = status && connectionProof(status, host, profile.preferences.pauseSaves, oauth)
-  if (guide && (!proof || error))
-    return error ? (
-      <>
-        <p role="alert">
-          Couldn’t check access.{' '}
-          <button className="textlink" onClick={() => check((i) => i + 1)}>
-            Check again
-          </button>
-        </p>
-        {guide}
-      </>
-    ) : status ? (
-      guide
-    ) : (
-      <p role="status">Checking access…</p>
-    )
   let advice = intro
   if (error) {
     advice = 'Check your connection again before relying on your tutor to save this lesson.'
@@ -167,17 +153,7 @@ export function ConnectionStatusLine({
       <p className="setup-intro" role="status">
         {advice}
       </p>
-      {guide && (
-        <a className="solid start" href={homes[host]} target="_blank" rel="noreferrer">
-          Open {host} <span aria-hidden="true">↗</span>
-        </a>
-      )}
-      {guide && (
-        <details>
-          <summary>Set up again</summary>
-          {guide}
-        </details>
-      )}
+      {children}
       {showStatus && (
         <div className="connection-line row">
           <small role="status">{label}</small>
@@ -186,6 +162,15 @@ export function ConnectionStatusLine({
           </button>
         </div>
       )}
+      {guide &&
+        (proof && !error ? (
+          <details className="setup-repeat">
+            <summary>Set up again</summary>
+            {guide}
+          </details>
+        ) : (
+          guide
+        ))}
     </>
   )
 }

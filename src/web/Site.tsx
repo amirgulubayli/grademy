@@ -169,18 +169,18 @@ function ConnectionSteps({
   return (
     <ol className="connection-steps">
       <li>
-        <h2>Copy the server address</h2>
+        <h3>Copy the server address</h3>
         <div className="server-url">
           <code>{address}</code>
           <Copy label="Copy address" value={address} />
         </div>
       </li>
       <li>
-        <h2>
+        <h3>
           <a href={url} rel="noreferrer" target="_blank">
             Open {label} <ArrowUpRight size={16} />
           </a>
-        </h2>
+        </h3>
         {host === 'ChatGPT' ? (
           <>
             <p>
@@ -204,11 +204,11 @@ function ConnectionSteps({
         <p>Sign in to Grademy when prompted and review access.</p>
       </li>
       <li>
-        <h2>
+        <h3>
           <a href={homes[host]} target="_blank" rel="noreferrer">
             Start a new chat <ArrowUpRight size={16} />
           </a>
-        </h2>
+        </h3>
         <p>
           {host === 'Claude' ? (
             <>
@@ -246,15 +246,42 @@ export function SetupGuide({
   const notebook = host === 'NotebookLM'
   const desktop = !oauth && !portable
   const direct = oauth && !portable
-  const help = openedHere || !!choice.connect
+  const help = !direct && (openedHere || !!choice.connect)
   const canToggle = !notebook && (oauth || host !== 'Gemini')
   const intro = portable
     ? `Paste the prompt into ${host} to study without connecting. You can save a recap in History when you finish.`
     : desktop
       ? 'Paste this prompt into an AI app on this laptop. It will guide you through connecting to your local study record.'
-      : copiedPrompt
-        ? `Open ${host}, paste the prompt and send it. If you need to connect Grademy, follow the link in the reply.`
-        : `Paste this prompt into ${host}. Your tutor will pick up your progress or show you how to connect Grademy.`
+      : choice.connect
+        ? `Already sent the prompt in ${host}? Skip to “Copy address” below to connect Grademy and keep your progress across chats.`
+        : `Paste this prompt into ${host} to start a lesson. To pick up where you left off in future chats, connect Grademy once using the steps below.`
+  const controls = (
+    <PromptControls
+      value={prompt}
+      onCopied={() => {
+        onSelect(choice)
+        copied(true)
+        count(profile, 'copy_prompt')
+      }}
+    >
+      {desktop ? (
+        <a href="/app#connections" className="textlink">
+          Connection keys <ArrowRight size={15} />
+        </a>
+      ) : (
+        <a className="textlink" href={homes[host]} target="_blank" rel="noreferrer">
+          Open {host} <ArrowUpRight size={15} />
+        </a>
+      )}
+    </PromptControls>
+  )
+  const guide =
+    direct && host !== 'NotebookLM' ? (
+      <section className="inline-connection">
+        <h2>Connect Grademy to {host}</h2>
+        <ConnectionSteps host={host} address={address} method={method} />
+      </section>
+    ) : undefined
   const helpButton = useRef<HTMLButtonElement>(null)
   const returning = useRef(false)
   useEffect(() => {
@@ -269,7 +296,7 @@ export function SetupGuide({
   }
   function showHelp(open: boolean) {
     setOpenedHere(open)
-    if (direct || choice.connect) select({ ...choice, connect: open })
+    if (choice.connect) select({ ...choice, connect: open })
   }
   function change(fields: Partial<SetupChoice>) {
     select({ ...choice, connect: false, ...fields })
@@ -328,33 +355,17 @@ export function SetupGuide({
             </>
           ) : !portable ? (
             <>
-              {desktop ? (
-                <>
-                  <h2>Connect on this laptop</h2>
-                  <div className="server-url">
-                    <code>{address}</code>
-                    <Copy label="Copy address" value={address} variant="textlink" />
-                  </div>
-                  <p>
-                    Choose Streamable HTTP in your desktop app and put a{' '}
-                    <a href="/app#connections">connection key</a> in its private bearer token field. Never
-                    paste a key into a chat.
-                  </p>
-                  <p>To check the connection, ask your tutor, “Which subjects can you see in Grademy?”</p>
-                </>
-              ) : profile ? (
-                <ConnectionStatusLine
-                  profile={profile}
-                  key={profile.id + host}
-                  host={host}
-                  oauth
-                  watch
-                  intro=""
-                  guide={<ConnectionSteps host={host} address={address} method={method} />}
-                />
-              ) : (
-                <ConnectionSteps host={host} address={address} method={method} />
-              )}
+              <h2>Connect on this laptop</h2>
+              <div className="server-url">
+                <code>{address}</code>
+                <Copy label="Copy address" value={address} variant="textlink" />
+              </div>
+              <p>
+                Choose Streamable HTTP in your desktop app and put a{' '}
+                <a href="/app#connections">connection key</a> in its private bearer token field. Never paste a
+                key into a chat.
+              </p>
+              <p>To check the connection, ask your tutor, “Which subjects can you see in Grademy?”</p>
               {canToggle && (
                 <div className="setup-alternative row">
                   <button className="textlink start" onClick={() => change({ plain: true })}>
@@ -410,39 +421,34 @@ export function SetupGuide({
                   key={profile.id + host}
                   profile={profile}
                   host={host}
-                  watch={copiedPrompt}
+                  watch={copiedPrompt || !!choice.connect}
                   oauth={oauth}
                   intro={intro}
-                />
+                  guide={guide}
+                >
+                  {controls}
+                </ConnectionStatusLine>
               ) : (
-                <p className="setup-intro" role="status">
-                  {intro}
-                </p>
+                <>
+                  <p className="setup-intro" role="status">
+                    {intro}
+                  </p>
+                  {controls}
+                  {guide}
+                </>
               )}
-              <PromptControls
-                value={prompt}
-                onCopied={() => {
-                  onSelect(choice)
-                  copied(true)
-                  count(profile, 'copy_prompt')
-                }}
-              >
-                {desktop ? (
-                  <a href="/app#connections" className="textlink">
-                    Connection keys <ArrowRight size={15} />
-                  </a>
-                ) : (
-                  <a className="textlink" href={homes[host]} target="_blank" rel="noreferrer">
-                    Open {host} <ArrowUpRight size={15} />
-                  </a>
-                )}
-              </PromptControls>
             </div>
           )}
           <div className="setup-end apart">
-            <button ref={helpButton} type="button" className="textlink" onClick={() => showHelp(true)}>
-              Setup help <ArrowRight size={14} />
-            </button>
+            {direct ? (
+              <button className="textlink" onClick={() => change({ plain: true })}>
+                Use without connecting <ArrowRight size={14} />
+              </button>
+            ) : (
+              <button ref={helpButton} type="button" className="textlink" onClick={() => showHelp(true)}>
+                Setup help <ArrowRight size={14} />
+              </button>
+            )}
             {portable && canToggle ? (
               <button type="button" className="textlink" onClick={() => change({ plain: false })}>
                 Connect instead
@@ -475,13 +481,7 @@ export function Setup({ profile }: { profile: Profile | null }) {
       <Header profile={profile} signIn={setupLink(choice, 'login')} />
       <main className="reading connect-page">
         <div className="public-heading">
-          <h1>
-            {choice.host === 'NotebookLM'
-              ? 'Set up NotebookLM'
-              : choice.connect
-                ? 'Connect ' + choice.host
-                : 'Connect your AI'}
-          </h1>
+          <h1>{choice.host === 'NotebookLM' ? 'Set up NotebookLM' : 'Connect your AI'}</h1>
           <Sketch kind="chat" />
         </div>
         <SetupGuide profile={profile || undefined} choice={choice} onSelect={setSelected} />

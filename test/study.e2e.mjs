@@ -38,8 +38,15 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     else {
       const guide = prompt.match(/\[Connect Grademy to ChatGPT\]\(([^)]+)\)/)?.[1]
       assert.equal(guide, origin + '/setup?ai=ChatGPT&step=connect')
+      await expect(page.locator('.connection-steps li')).toHaveCount(3)
+      const steps = await page.locator('.connection-steps').innerText()
+      const heading = await page.locator('h1').innerText()
       await page.goto(guide)
-      await expect(button('Copy this prompt')).toHaveCount(0)
+      await expect(button('Copy this prompt')).toBeVisible()
+      await expect(page.locator('h1')).toHaveText(heading)
+      await expect(page.locator('.setup-intro')).toContainText('Already sent the prompt in ChatGPT?')
+      assert.equal(await page.locator('.connection-steps').innerText(), steps)
+      await expect(button('Back to setup')).toHaveCount(0)
       await expect(link('Open ChatGPT Plugins')).toHaveAttribute('href', 'https://chatgpt.com/plugins')
       await expect(link('Sign in')).toHaveAttribute('href', '/app?setup=1&ai=ChatGPT&step=connect')
       await expect(link('Start a new chat')).toHaveAttribute('href', 'https://chatgpt.com/')
@@ -82,7 +89,6 @@ test('Copy a setup prompt, recover from a blocked clipboard and switch assistant
     if (!local) {
       await button('View prompt').click()
       await expect(page.getByLabel('Suggested prompt')).toHaveValue(/ai=Gemini&step=connect/)
-      await button('Setup help').click()
       await button('Use without connecting').click()
     }
     await button('View prompt').click()

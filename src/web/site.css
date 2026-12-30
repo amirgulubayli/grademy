@@ -335,6 +335,24 @@
   padding-bottom: 9px;
   gap: 2px 9px;
 }
+.inline-connection {
+  border-top: 1px solid var(--fine);
+  margin-top: 20px;
+  padding-top: 20px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.inline-connection h2 {
+  font-size: 22px;
+  margin-bottom: 16px;
+}
+.setup-repeat {
+  margin-top: 16px;
+  font-size: 14px;
+}
+.setup-repeat summary {
+  cursor: pointer;
+}
 .connection-steps {
   margin: 0;
   padding-left: 1.55rem;
@@ -350,17 +368,17 @@
   font-weight: 850;
   font-variant-numeric: tabular-nums;
 }
-.connection-steps h2 {
+.connection-steps h3 {
   font-size: 18px;
   line-height: 1.35;
 }
-.connection-steps h2 a {
+.connection-steps h3 a {
   text-underline-offset: 4px;
   text-decoration: underline;
   text-decoration-color: var(--coral);
   text-decoration-thickness: 1.5px;
 }
-.connection-steps h2 svg {
+.connection-steps h3 svg {
   vertical-align: middle;
 }
 .connection-steps p {
