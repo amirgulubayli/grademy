@@ -31,6 +31,7 @@ import { CheckInPrompt } from './CheckIns'
 import { Effort, type TimeTarget } from './Effort'
 import { Academic } from './Academic'
 import { Moodle } from './Moodle'
+import { SkillMap } from './SkillMap'
 
 function FirstLesson() {
   const { data, open } = useStudy()
@@ -506,6 +507,7 @@ export function Progress({
         </section>
       )}
       <RecentProgress subjectId={selectedSubject?.id} />
+      <SkillMap workspace={data} subjectId={subjectId} />
       {!subjectId && <CheckInPrompt />}
       {!courses.length && <FirstOptions />}
       {courses.length > 0 && (

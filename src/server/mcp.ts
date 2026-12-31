@@ -7,6 +7,7 @@ import { lessonLoop, tutorLead } from '../domain/tutor'
 import { recovery } from '../domain/recovery'
 import { registerOnboarding } from './onboarding'
 import { routinePermission, requireRoutinePermission } from './session-consent'
+import { registerSkillTools, skillPlan, skillList, intentSchema, studentMaps } from './skill-map'
 import { registerEffortTools } from './effort'
 import { registerPlacement } from './placement'
 import { placementContext } from '../domain/placement'
@@ -114,7 +115,7 @@ const planningInstructions = [
   'For personalised checks call get_paper_plan, verify sources and conditions, then prepare_paper with approval. Review a released response against its exact criterion. Keep model and learner judgements provisional.',
   'Use only tools present here. When disconnected hand back an editable dated summary.',
 ].join(' ')
-const uri = 'ui://grademy/practice-v2.html'
+const uri = 'ui://grademy/practice-v3.html'
 const mime = 'text/html;profile=mcp-app'
 const decisionFocus = focus.extend({
   resumeId: z
@@ -154,7 +155,7 @@ export async function serveMcp(
       .run()
   }
   const server = new McpServer(
-    { name: 'grademy', version: '0.9.2' },
+    { name: 'grademy', version: '0.10.0' },
     { instructions: guide + planningInstructions },
   )
   function tool<S extends z.ZodObject>(
@@ -227,8 +228,11 @@ export async function serveMcp(
           if (name === 'get_study_context') await remember('read').catch(() => {})
           else if (!readOnly && result.savedAt === ctx.now) await remember('save').catch(() => {})
           if (name === 'present_question') {
-            const { hint, ...question } = args as z.infer<typeof questionSchema>
-            return { ...content({ question, ...result }), _meta: { ...(hint && { hint }) } }
+            const { hint, hints, ...question } = args as z.infer<typeof questionSchema>
+            return {
+              ...content({ question, ...result }),
+              _meta: { ...(hint && { hint }), ...(hints && { hints }) },
+            }
           }
           if (
             [
@@ -351,6 +355,7 @@ export async function serveMcp(
         : undefined
       return {
         asOf: data.now,
+        skillFocus: (await studentMaps(ctx, subjects)).find((m) => matchesFocus(m.topic)),
         recovery: recoveryPlan,
         ...(!activeSubject &&
           data.features?.academic !== false && {
@@ -553,6 +558,12 @@ export async function serveMcp(
     'get_lesson_plan',
     'Get teaching guidance for any skill. For a new goal give objective and infer approach from the intended outcome, for example language for conversation. For saved work pass subjectId and topic. The host constructs the task. No changes.',
     focus.extend({
+      skills: skillList
+        .optional()
+        .describe(
+          'Infer short checkable skills in prerequisite order from this objective or the provided lesson.',
+        ),
+      intent: intentSchema.optional(),
       task: z.enum(taskNames).optional(),
       approach: approach.optional(),
       languageFocus: languageFocus.optional(),
@@ -576,7 +587,18 @@ export async function serveMcp(
       voice: z.boolean().default(false),
     }),
     true,
-    async ({ task, objective, material, voice, approach, languageFocus, feedbackOnly, ...opts }) => {
+    async ({
+      task,
+      objective,
+      material,
+      voice,
+      approach,
+      languageFocus,
+      feedbackOnly,
+      skills,
+      intent,
+      ...opts
+    }) => {
       const data = await workspace(ctx, opts)
       const running = data.work.find((w) => w.status === 'open' && w.paperId && w.paperDeadline)
       if (running)
@@ -626,8 +648,20 @@ export async function serveMcp(
         (approach && approach !== next?.practice?.approach)
           ? practiceFocus(approach ?? 'language', [], next?.kind ?? 'new', languageFocus)
           : next?.practice
+      const map =
+        target && !next?.assessmentId && !task && !voice
+          ? await skillPlan(
+              ctx,
+              data.subjects.find((s) => s.id === (opts.subjectId ?? next?.subjectId)),
+              target,
+              skills,
+              intent,
+            )
+          : undefined
       return {
+        ...(map && { skillPlan: map }),
         ...recipe(task ?? chooseTask(next, practice), next, practice, !!task),
+        ...(map?.skills.length && { first: map.next.instruction }),
         ...(!task && next?.teaching && next.assessmentId
           ? {
               first: next.teaching.first,
@@ -822,6 +856,7 @@ export async function serveMcp(
       return { summary, savedAt: summary.created, open: ctx.origin + '/app#papers/' + summary.id }
     },
   )
+  registerSkillTools(tool, ctx)
   registerEffortTools(tool, ctx)
   if (ctx.options?.placement !== false) registerPlacement(tool, ctx)
   if (ctx.options?.academic !== false) {
@@ -866,7 +901,7 @@ export async function serveMcp(
     },
   )
   // Hosts can retain the previous output template until their next tool refresh.
-  for (const template of [uri, 'ui://grademy/practice-v1.html'])
+  for (const template of [uri, 'ui://grademy/practice-v2.html', 'ui://grademy/practice-v1.html'])
     server.registerResource(
       template === uri ? 'grademy practice' : 'grademy practice (previous clients)',
       template,

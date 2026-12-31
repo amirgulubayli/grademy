@@ -7,6 +7,7 @@ import { saveWeek, scheduleSchema } from './schedule'
 import { effortRoute } from './effort'
 import { placementRoute } from './placement'
 import { academicRoute } from './academic'
+import { studentMaps } from './skill-map'
 import { checkinsRoute, checkInView } from './checkins'
 import { previewSchema, applySchema, previewCourse, applyCourse } from './courses'
 import { syncStatus } from './sync'
@@ -99,7 +100,7 @@ async function route(req: Request, env: Runtime) {
         `SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table'
            AND name IN ('users','work','subjects','papers','shares','connection_status','study_updates','study_schedule',
              'study_placements','academic_plans','effort_state','effort_entries','classroom_goals',
-             'checkin_settings','checkin_devices','checkin_responses','checkin_dispatch','google_signins','routine_permissions','calendar_feeds','moodle_connections','moodle_calendar','lti_logins','browser_links')) +
+             'checkin_settings','checkin_devices','checkin_responses','checkin_dispatch','google_signins','routine_permissions','calendar_feeds','moodle_connections','moodle_calendar','lti_logins','browser_links','skill_maps')) +
            (SELECT COUNT(*) FROM pragma_table_info('shares') WHERE name IN ('weekly','request_id')) +
            (SELECT COUNT(*) FROM pragma_table_info('work') WHERE name IN ('reflection','teaching_method','details')) +
            (SELECT COUNT(*) FROM pragma_table_info('subjects') WHERE name IN ('outline','materials')) +
@@ -108,8 +109,8 @@ async function route(req: Request, env: Runtime) {
       )
       .first<number>('n')
     return json(
-      { service: 'grademy', version: '0.9.2', ready: ok === 33, oauth: !!oauth },
-      ok === 33 ? 200 : 503,
+      { service: 'grademy', version: '0.10.0', ready: ok === 34, oauth: !!oauth },
+      ok === 34 ? 200 : 503,
     )
   }
   if (isPost)
@@ -258,7 +259,12 @@ async function route(req: Request, env: Runtime) {
           checkins: { prompt: null },
         })
       }
-      return json({ ...data, sync, checkins: await checkInView(ctx, data) })
+      return json({
+        ...data,
+        sync,
+        skillMaps: await studentMaps(ctx, data.subjects),
+        checkins: await checkInView(ctx, data),
+      })
     }
 
     if (path === '/api/work')

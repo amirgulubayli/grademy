@@ -62,6 +62,23 @@ test('A programme travels across two connections and only the authorised one can
     })
     assert.equal(first.question.choices.length, 2)
     assert.equal((await api('/api/workspace')).work.length, 0)
+    const scope = { subjectId: saved.created[0].subjectId, topic: 'Maps' }
+    const skills = ['Compare two map scales', 'Convert map distances']
+    const lesson = await a('get_lesson_plan', { ...scope, skills })
+    assert.equal(lesson.skillPlan.skills.length, 2)
+    await a('record_skill_check', {
+      ...scope,
+      skills,
+      skill: skills[0],
+      version: 0,
+      operationId: crypto.randomUUID(),
+      confirm: true,
+      question: 'Compare two scales',
+      check: 'diagnostic',
+      help: 'independent',
+      outcome: 'correct',
+    })
+    assert.equal((await b('get_study_context', scope)).skillFocus.version, 1)
     const next = await b('get_study_context', { planning: true })
     assert.equal(next.recovery.moduleCount, 2)
     assert.equal(next.recovery.subjectsWithDate, 0)
@@ -85,6 +102,9 @@ test('A programme travels across two connections and only the authorised one can
     assert.equal((await b('get_work', { id: note.id })).activity.next, 'Try a fresh scale.')
     // Return to the already open dashboard after studying in a different client.
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await page.getByText(/1 of 2 skills checked/).click({ timeout: 20000 })
+    await expect(page.getByText('Compare two map scales', { exact: true })).toBeVisible()
+    await fits(page, 'skill progress')
     await page.locator('#academic-plan').click({ timeout: 20000 })
     await page.getByText('Import a Moodle course', { exact: true }).click()
     await page.getByText(/Moodle and university calendars/).click()

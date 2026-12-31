@@ -189,3 +189,9 @@ Use **Copy return prompt** in the learning guide. Give your usual tutor the ques
 See [the test results and boundaries](verification.md).
 
 The release suite exercises the web app in Chrome, two independent MCP SDK clients, a sandboxed MCP Apps widget, OAuth registration and consent, refresh, revocation, private sharing, learner and teacher flows and an extracted laptop build. It uses fictional accounts. This verifies the service and client protocol. Consumer app availability, native mode controls, browsing, installer permissions and widget display vary by provider. It does not establish learning outcomes or public directory approval.
+
+## Adaptive lessons
+
+Infer a short sequence of observable skills from the learner’s goal and materials. Pass these to get_lesson_plan or get_skill_map and teach one step at a time. Use the saved map when available. Follow the recommended move, including a direct explanation when requested. Present one interactive question, with optional progressive hints or shuffled steps. If a tool is unavailable, continue privately in chat.
+
+Only call record_skill_check for a specifically approved observation. Send a short question description, outcome, help and any supported mistake category. Omit the answer and personal details. Use the returned next step. Refresh the map on a conflict or when switching chats. Treat the result as a tutor estimate. Check unaided performance, delayed recall, a new application and a mixed assessment before reporting secure understanding.

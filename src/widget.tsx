@@ -5,7 +5,7 @@ import type { Question } from './domain/question'
 import type { Work } from './domain/types'
 import { useWorking } from './web/Parts'
 
-const app = new App({ name: 'grademy', version: '0.9.2' })
+const app = new App({ name: 'grademy', version: '0.10.0' })
 const root = createRoot(document.getElementById('root')!)
 const fallback = 'Continue in the chat. Ask your tutor to reopen the latest saved question before submitting.'
 function ChatAction({
@@ -13,17 +13,20 @@ function ChatAction({
   label,
   disabled = false,
   onSent,
+  onBusy,
 }: {
   message: string
   label: string
   disabled?: boolean
   onSent?: () => void
+  onBusy?: (busy: boolean) => void
 }) {
   const [status, set] = useState<'ready' | 'busy' | 'sent' | 'manual'>('ready')
   const [fallbackText, show] = useState('')
   async function send() {
     if (disabled || status === 'busy' || status === 'sent') return
     set('busy')
+    onBusy?.(true)
     try {
       const result = await app.sendMessage(
         { role: 'user', content: [{ type: 'text', text: message }] },
@@ -35,6 +38,8 @@ function ChatAction({
     } catch {
       show(message)
       set('manual')
+    } finally {
+      onBusy?.(false)
     }
   }
   return (
@@ -42,7 +47,7 @@ function ChatAction({
       <button disabled={disabled || status === 'busy' || status === 'sent'} onClick={send}>
         {status === 'busy' ? 'Sending…' : status === 'sent' ? 'Sent to chat' : label}
       </button>
-      {status === 'manual' && (
+      {status === 'manual' && fallbackText === message && (
         <div role="status">
           <p>If your reply hasn’t appeared, paste this into the chat.</p>
           <textarea
@@ -57,34 +62,97 @@ function ChatAction({
     </div>
   )
 }
-function QuickQuestion({ q, hint }: { q: Question; hint?: string }) {
+function Sequence({
+  steps,
+  chosen,
+  change,
+  disabled,
+}: {
+  steps: string[]
+  chosen: string[]
+  change: (v: string[]) => void
+  disabled: boolean
+}) {
+  return (
+    <fieldset className="sequence" disabled={disabled}>
+      <legend>Choose each step in order</legend>
+      {chosen.length > 0 && (
+        <ol>
+          {chosen.map((step, i) => (
+            <li key={step}>
+              <span>{step}</span>
+              <button
+                aria-label={'Remove step ' + (i + 1)}
+                onClick={() => change(chosen.filter((x) => x !== step))}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="order-status">
+        <small role="status">
+          {chosen.length === steps.length
+            ? 'All steps placed'
+            : 'Step ' + (chosen.length + 1) + ' of ' + steps.length}
+        </small>
+        {!!chosen.length && <button onClick={() => change([])}>Start over</button>}
+      </div>
+      <div className="picks">
+        {steps
+          .filter((step) => !chosen.includes(step))
+          .map((step) => (
+            <button key={step} onClick={() => change([...chosen, step])}>
+              {step}
+            </button>
+          ))}
+      </div>
+    </fieldset>
+  )
+}
+function QuickQuestion({ q, hints }: { q: Question; hints: string[] }) {
   const [selected, pick] = useState<Record<number, string>>({})
+  const [sequence, arrange] = useState<string[]>([])
   const [reason, write] = useState('')
-  const [helped, reveal] = useState(false)
+  const [shown, reveal] = useState(0)
   const [sent, finish] = useState(false)
+  const [busy, wait] = useState(false)
+  const [explained, explain] = useState(false)
+  const locked = sent || busy
   const rows = q.items ?? ['']
-  const ready = q.choices ? rows.every((_, i) => selected[i]) : !!reason.trim()
-  const answer = q.choices
-    ? rows.map((row, i) => (row ? row + ' → ' : '') + (selected[i] ?? '')).join('\n')
-    : ''
+  const ready = q.order
+    ? sequence.length === q.order.length
+    : q.choices
+      ? rows.every((_, i) => selected[i])
+      : !!reason.trim()
+  const answer = q.order
+    ? sequence.map((step, i) => i + 1 + '. ' + step).join('\n')
+    : q.choices
+      ? rows.map((row, i) => (row ? row + ' → ' : '') + (selected[i] ?? '')).join('\n')
+      : ''
+  const focus = [q.topic, q.skill !== q.topic ? q.skill : undefined].filter(Boolean).join(' · ')
   const reply = [
-    'Grademy, check my attempt and guide the next step.',
-    q.topic + ' · ' + q.prompt,
+    'My attempt at ' + focus,
+    q.prompt,
     answer,
     reason.trim(),
-    helped ? 'I used a hint.' : '',
+    shown === 1 ? 'I used a hint.' : shown > 1 ? 'I used ' + shown + ' hints.' : '',
+    explained ? 'I asked for an explanation first.' : '',
+    'I’m practising in chat without saving this answer.',
   ]
     .filter(Boolean)
     .join('\n')
   return (
     <article className="quick">
       <small>
-        <b>Grademy</b> · {q.topic}
+        <b>Grademy</b> · {focus}
       </small>
       <h2>{q.prompt}</h2>
+      {q.order && <Sequence steps={q.order} chosen={sequence} change={arrange} disabled={locked} />}
       {q.choices &&
         rows.map((row, i) => (
-          <fieldset key={i} disabled={sent}>
+          <fieldset key={i} disabled={locked}>
             <legend>{row || 'Choose one'}</legend>
             <div className="picks">
               {q.choices!.map((choice) => (
@@ -99,45 +167,66 @@ function QuickQuestion({ q, hint }: { q: Question; hint?: string }) {
             </div>
           </fieldset>
         ))}
-      {(!q.choices || q.reasoning) && (
+      {((!q.choices && !q.order) || q.reasoning) && (
         <label className="why">
           {q.reasoning || 'Your answer'}
           <textarea
-            disabled={sent}
+            disabled={locked}
             rows={2}
             maxLength={1800}
             value={reason}
             onChange={(e) => write(e.target.value)}
-            placeholder={q.choices ? 'Add your reasoning (optional)' : 'Write your attempt'}
+            placeholder={q.choices || q.order ? 'Add your reasoning (optional)' : 'Write your attempt'}
           />
         </label>
       )}
-      {helped && hint && (
-        <p className="cue" role="status">
-          {hint}
+      {hints.slice(0, shown).map((hint, i) => (
+        <p key={i} className="cue" role="status">
+          <b>Hint {i + 1}</b> {hint}
         </p>
-      )}
+      ))}
       <footer>
         <ChatAction
           label="Send answer to tutor"
           message={reply}
-          disabled={!ready || sent}
+          disabled={!ready || locked}
+          onBusy={wait}
           onSent={() => finish(true)}
         />
-        {!sent && hint && !helped && <button onClick={() => reveal(true)}>Get a hint</button>}
+        {!sent && shown < hints.length && (
+          <button disabled={busy} onClick={() => reveal(shown + 1)}>
+            {shown ? 'Next hint' : 'Get a hint'}
+          </button>
+        )}
         {!sent && (
           <ChatAction
             label="Explain first"
-            message={
-              'Grademy, show me a simpler example before I try this. Topic and question: ' +
-              q.topic +
-              ' · ' +
-              q.prompt
-            }
+            disabled={busy}
+            onBusy={wait}
+            onSent={() => explain(true)}
+            message={'Could I see a simpler worked example of ' + focus + ' before trying this question?'}
           />
         )}
       </footer>
-      <p>This check stays in chat. It won’t add an attempt to History.</p>
+      <div className="difficulty" role="group" aria-label="Change difficulty">
+        <ChatAction
+          label="Easier"
+          disabled={busy}
+          onBusy={wait}
+          message={'I’d like a simpler question on ' + focus + ' in this chat.'}
+        />
+        <ChatAction
+          label="Harder"
+          disabled={busy}
+          onBusy={wait}
+          message={'I’d like a more challenging question on ' + focus + ' in this chat.'}
+        />
+      </div>
+      <p>
+        {sent
+          ? 'Your tutor can review your answer in this chat.'
+          : 'This check stays in chat. Your answer won’t be added to Grademy History.'}
+      </p>
     </article>
   )
 }
@@ -286,9 +375,9 @@ function Activity({ item }: { item: Work }) {
           <ChatAction
             label="Review with my tutor"
             message={
-              'Grademy, review my saved answer using get_work for ' +
+              'Could we review my saved answer for ' +
               item.id +
-              '. Explain the deciding step, then give me one interactive follow-up. Do not submit it again.'
+              '? I’d like to understand the deciding step and try another question.'
             }
           />
         </footer>
@@ -308,7 +397,13 @@ app.ontoolresult = (result) => {
       <QuickQuestion
         key={JSON.stringify(data.question)}
         q={data.question}
-        hint={typeof result._meta?.hint === 'string' ? result._meta.hint : undefined}
+        hints={
+          Array.isArray(result._meta?.hints)
+            ? result._meta.hints.filter((h): h is string => typeof h === 'string').slice(0, 3)
+            : typeof result._meta?.hint === 'string'
+              ? [result._meta.hint]
+              : []
+        }
       />,
     )
   else if (data?.activity)

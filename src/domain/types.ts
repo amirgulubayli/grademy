@@ -258,6 +258,16 @@ export type Plan = {
 }
 export type StudyFeatures = { decisions: boolean; placement: boolean; academic: boolean; classroom: boolean }
 export type Workspace = {
+  skillMaps?: {
+    subjectId: string
+    topic: string
+    version: number
+    skills: import('./competency').SkillProgress[]
+    focus?: string | null
+    secure: boolean
+    readyForAssessment: boolean
+    updatedAt: number
+  }[]
   features?: StudyFeatures
   prerequisiteEvidence?: Record<string, boolean>
   partialHistory?: boolean

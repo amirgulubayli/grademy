@@ -219,6 +219,52 @@ test('An SDK host opens the served widget and records a draft, help and an answe
     assert.match(answer, /I used a hint/)
     assert.match(answer, /I substituted/)
     assert.equal((await api('/api/workspace')).work.length, 2)
+    const ordered = await client.callTool({
+      name: 'present_question',
+      arguments: {
+        subjectId,
+        topic: 'Differentiation',
+        skill: 'Chain rule',
+        prompt: 'Place these steps in order to find the slope at a point.',
+        order: ['Evaluate', 'Differentiate', 'Simplify'],
+        hints: ['Which operation gives a slope function?', 'First find the derivative.'],
+      },
+    })
+    assert(!ordered.isError)
+    assert.equal(ordered.structuredContent.question.hints, undefined)
+    assert.equal(ordered._meta.hints.length, 2)
+    await page.reload()
+    await page.addScriptTag({ content: host.outputFiles[0].text })
+    await page.evaluate((props) => window.mount(props), { html, result: ordered })
+    const press = (name) => quick.getByRole('button', { name, exact: true }).click()
+    await expect(send).toBeDisabled()
+    await press('Evaluate')
+    await press('Remove step 1')
+    await press('Simplify')
+    await press('Start over')
+    await press('Differentiate')
+    await press('Simplify')
+    await expect(send).toBeDisabled()
+    await press('Evaluate')
+    await press('Get a hint')
+    await expect(quick.getByText(/Which operation/)).toBeVisible()
+    await expect(quick.getByText(/First find/)).toHaveCount(0)
+    await press('Next hint')
+    await expect(quick.getByText(/First find/)).toBeVisible()
+    await press('Explain first')
+    await expect.poll(() => page.evaluate(() => window.reply)).toContain('simpler worked example')
+    await send.click()
+    await expect.poll(() => page.evaluate(() => window.reply)).toContain('1. Differentiate')
+    const response = await page.evaluate(() => window.reply)
+    assert.ok(!response.includes(subjectId))
+    assert.match(response, /used 2 hints/)
+    assert.match(response, /asked for an explanation/)
+    assert.match(response, /2. Simplify\n3. Evaluate/)
+    await press('Harder')
+    await expect.poll(() => page.evaluate(() => window.reply)).toContain('more challenging')
+    await press('Easier')
+    await expect.poll(() => page.evaluate(() => window.reply)).toContain('simpler question')
+    assert.equal((await api('/api/workspace')).work.length, 2)
     assert.deepEqual(errors, [])
   } catch (e) {
     if (errors.length) t.diagnostic(errors.join(', '))

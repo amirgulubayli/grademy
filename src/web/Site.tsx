@@ -619,10 +619,11 @@ export function Policy({ path }: { path: string }) {
         </p>
         <p>
           You can save class progress, lesson checkpoints, confidence, timetable entries, assessments and
-          study periods. A time estimate, a timer and your own report are recorded separately. Connected
-          tutors can use this information to plan the next session. Sharing a class answer lets your teacher
-          see that submission. Your private practice, confidence and timetable stay outside the class and
-          family views.
+          study periods. With your approval, tutors can save skill names, a short question description, the
+          result, help used and the type of mistake. These estimates stay private to you and your connected
+          tutors. A time estimate, a timer and your own report are recorded separately. Connected tutors can
+          use this information to plan the next session. Sharing a class answer lets your teacher see that
+          submission. Your private practice, confidence and timetable stay outside the class and family views.
         </p>
         <h2>Check-ins and devices</h2>
         <p>
